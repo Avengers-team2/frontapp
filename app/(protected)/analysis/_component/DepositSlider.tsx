@@ -107,6 +107,8 @@ interface HandleProps {
 
 function Handle({ label, value, limit, step, position, text, showBubble, onChange, onActivate }: HandleProps) {
     const carrierRef = useRef<HTMLSpanElement>(null);
+    const bubbleRef = useRef<HTMLSpanElement>(null);
+    const [shift, setShift] = useState({ bubble: 0, arrow: 0 });
     const [hover, setHover] = useState(false);
     const [drag, setDrag] = useState(false);
     const [focus, setFocus] = useState(false);
@@ -116,6 +118,23 @@ function Handle({ label, value, limit, step, position, text, showBubble, onChang
     useLayoutEffect(() => {
         carrierRef.current?.animate([{ translate: `${position}% 0` }], { duration: 0, fill: "forwards" });
     }, [position]);
+
+    useLayoutEffect(() => {
+        const bubble = bubbleRef.current;
+        const track = carrierRef.current?.parentElement;
+        if (!bubble || !track) return;
+        const measure = () => {
+            const width = track.clientWidth;
+            const half = bubble.offsetWidth / 2;
+            const x = (position / 100) * width;
+            const bubbleShift = Math.min(Math.max(x, half), width - half) - x;
+            const arrowRoom = Math.max(0, half - 16);
+            setShift({ bubble: bubbleShift, arrow: Math.min(arrowRoom, Math.max(-arrowRoom, -bubbleShift)) });
+        };
+        measure();
+        window.addEventListener("resize", measure);
+        return () => window.removeEventListener("resize", measure);
+    }, [position, text]);
 
     const release = () => setDrag(false);
 
@@ -155,11 +174,18 @@ function Handle({ label, value, limit, step, position, text, showBubble, onChang
                     className={`absolute right-0 top-1/2 -mr-4 -mt-4 size-8 rounded-full bg-white transition-[scale,box-shadow] duration-300 ease-[cubic-bezier(.34,1.45,.64,1)] motion-reduce:transition-none ${drag ? RING_DRAG : `${focus ? RING_FOCUS : RING} ${hover ? "scale-[1.08]" : ""}`}`}
                 />
                 <span className="absolute bottom-7 right-0 flex w-0 justify-center">
-                    <span className={`relative shrink-0 transition-opacity duration-300 motion-reduce:transition-none ${showBubble ? "opacity-100" : "opacity-0"}`}>
-                        <span className="block whitespace-nowrap rounded-[14px] bg-main px-3.5 py-[9px] text-[16px] font-bold tabular-nums leading-tight text-white shadow-[0_12px_24px_-12px_rgba(31,58,95,.5)]">
+                    <span
+                        ref={bubbleRef}
+                        style={{ translate: `${shift.bubble}px 0` }}
+                        className={`relative shrink-0 transition-opacity duration-300 motion-reduce:transition-none ${showBubble ? "opacity-100" : "opacity-0"}`}
+                    >
+                        <span className="block whitespace-nowrap rounded-[14px] bg-main px-3.5 py-[9px] text-[14px] font-bold tabular-nums leading-tight text-white shadow-[0_12px_24px_-12px_rgba(31,58,95,.5)]">
                             {text}
                         </span>
-                        <span className="absolute -bottom-[5px] left-1/2 -ml-1.5 size-3 rotate-45 rounded-[2px] bg-main" />
+                        <span
+                            style={{ translate: `${shift.arrow}px 0` }}
+                            className="absolute -bottom-[5px] left-1/2 -ml-1.5 size-3 rotate-45 rounded-[2px] bg-main"
+                        />
                     </span>
                 </span>
             </span>

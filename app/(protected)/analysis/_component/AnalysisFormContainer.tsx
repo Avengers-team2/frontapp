@@ -250,7 +250,7 @@ export default function AnalysisFormContainer() {
                 </div>
             </section>
 
-            <div className="bg-white px-[5%]">
+            <div className="bg-white px-[5%] overflow-x-clip">
                 <div className="mx-auto flex w-full max-w-[1440px] gap-16 pb-24">
                     <SectionNav />
 

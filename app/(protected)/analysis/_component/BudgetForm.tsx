@@ -58,7 +58,7 @@ export default function BudgetForm({ value, onChange, fieldId, shake, messageOf 
                 onChangeMin={(n) => set({ depositMin: Math.min(n, value.depositMax) })}
                 onChangeMax={(n) => set({ depositMax: Math.max(n, value.depositMin) })}
             />
-            <p className="mt-2 text-[13px] text-ink-400">단위: 만원 · 3억원이 넘으면 칸에 직접 입력해 주세요</p>
+            <p className="mt-2 text-[14px] text-ink-400">단위: 만원 · 3억원이 넘으면 칸에 직접 입력해 주세요</p>
         </div>
     );
 }
