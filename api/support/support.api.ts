@@ -1,5 +1,3 @@
-import { MY_ANALYSIS_MOCK, PROGRAM_MOCK } from "./support.mock";
-
 export type SupportProgram = {
     source: string;
     sourceId: string;
@@ -49,7 +47,6 @@ export type ProgramSearchParams = {
     analysis?: MyAnalysisOption | null;
 };
 
-const USE_MOCK = process.env.NEXT_PUBLIC_SUPPORT_USE_MOCK !== "false";
 const BASE_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
 
 const toProgram = (p: SupportProgramResponse): SupportProgram => ({
@@ -66,25 +63,7 @@ const toProgram = (p: SupportProgramResponse): SupportProgram => ({
     detailUrl: p.detail_url,
 });
 
-const has = (text: string | null, keyword: string) =>
-    !!text && text.replace(/\s/g, "").toLowerCase().includes(keyword.replace(/\s/g, "").toLowerCase());
-
-function matchKeyword(p: SupportProgram, keyword: string, scope: SearchScope) {
-    if (!keyword.trim()) return true;
-    if (scope === "title") return has(p.title, keyword);
-    if (scope === "organization") return has(p.organization, keyword);
-    return has(p.title, keyword) || has(p.organization, keyword) || has(p.summary, keyword) || p.tags.some((t) => has(t, keyword));
-}
-
-function matchAnalysis(p: SupportProgram, analysis?: MyAnalysisOption | null) {
-    if (!analysis) return true;
-    return (analysis.keywords ?? []).some((k) => p.tags.includes(k) || p.regions.includes(k));
-}
-
 export async function searchPrograms({ keyword, scope, analysis }: ProgramSearchParams): Promise<SupportProgram[]> {
-    if (USE_MOCK) {
-        return PROGRAM_MOCK.filter((p) => matchKeyword(p, keyword, scope) && matchAnalysis(p, analysis));
-    }
     const query = new URLSearchParams({ keyword, scope });
     if (analysis) query.set("input_id", String(analysis.inputId));
     const res = await fetch(`${BASE_URL}/support?${query.toString()}`, { credentials: analysis ? "include" : "same-origin" });
@@ -95,7 +74,6 @@ export async function searchPrograms({ keyword, scope, analysis }: ProgramSearch
 }
 
 export async function getMyAnalyses(): Promise<MyAnalysisOption[]> {
-    if (USE_MOCK) return MY_ANALYSIS_MOCK;
     const res = await fetch(`${BASE_URL}/analyses/me`, { credentials: "include" });
     if (!res.ok) return [];
     const list: MyAnalysisResponse[] = (await res.json()).data ?? [];
