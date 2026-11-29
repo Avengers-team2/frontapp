@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     bookmarkKey, getMyAnalyses, getMyBookmarkKeys, LoginRequiredError, MyAnalysisOption,
     searchPrograms, SearchScope, SUPPORT_BOOKMARKS_QUERY_KEY, SupportProgram, toggleSupportBookmark,
@@ -9,6 +9,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import AnalysisFilter from "./AnalysisFilter";
 import ProgramCard from "./ProgramCard";
 import SearchBar from "./SearchBar";
+
+const PAGE_SIZE = 12;
 
 export default function SupportContainer() {
     const [keyword, setKeyword] = useState("");
@@ -19,6 +21,8 @@ export default function SupportContainer() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [bookmarks, setBookmarks] = useState<Set<string>>(new Set());
+    const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+    const sentinelRef = useRef<HTMLDivElement>(null);
     const queryClient = useQueryClient();
 
     useEffect(() => {
@@ -31,13 +35,32 @@ export default function SupportContainer() {
         setLoading(true);
         setError("");
         searchPrograms({ keyword, scope, analysis: selected })
-            .then((list) => !cancelled && setPrograms(list))
+            .then((list) => {
+                if (cancelled) return;
+                setPrograms(list);
+                setVisibleCount(PAGE_SIZE);
+            })
             .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "목록을 불러오지 못했어요."))
             .finally(() => !cancelled && setLoading(false));
         return () => {
             cancelled = true;
         };
     }, [keyword, scope, selected]);
+
+    const hasMore = visibleCount < programs.length;
+
+    useEffect(() => {
+        const el = sentinelRef.current;
+        if (!el || loading || !hasMore) return;
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting) setVisibleCount((n) => Math.min(n + PAGE_SIZE, programs.length));
+            },
+            { rootMargin: "400px 0px" },
+        );
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [loading, hasMore, visibleCount, programs.length]);
 
     const flipBookmark = (key: string) => {
         setBookmarks((prev) => {
@@ -61,7 +84,7 @@ export default function SupportContainer() {
     };
 
     const columns: SupportProgram[][] = [[], [], []];
-    programs.forEach((p, i) => columns[i % 3].push(p));
+    programs.slice(0, visibleCount).forEach((p, i) => columns[i % 3].push(p));
 
     return (
         <div className="relative min-h-screen overflow-hidden bg-white">
@@ -93,23 +116,30 @@ export default function SupportContainer() {
                             <p className="mt-3 text-[19px] text-ink-400">검색어를 바꾸거나 분석 필터를 해제해 보세요.</p>
                         </div>
                     ) : (
-                        <div className="grid grid-cols-3 gap-x-20">
-                            {columns.map((col, c) => (
-                                <div key={c} className={`flex flex-col gap-20 ${c === 1 ? "pt-40" : ""}`}>
-                                    {col.map((p) => {
-                                        const key = bookmarkKey(p.source, p.sourceId);
-                                        return (
-                                            <ProgramCard
-                                                key={key}
-                                                program={p}
-                                                bookmarked={bookmarks.has(key)}
-                                                onToggleBookmark={() => toggleBookmark(p)}
-                                            />
-                                        );
-                                    })}
+                        <>
+                            <div className="grid grid-cols-3 gap-x-20">
+                                {columns.map((col, c) => (
+                                    <div key={c} className={`flex flex-col gap-20 ${c === 1 ? "pt-40" : ""}`}>
+                                        {col.map((p) => {
+                                            const key = bookmarkKey(p.source, p.sourceId);
+                                            return (
+                                                <ProgramCard
+                                                    key={key}
+                                                    program={p}
+                                                    bookmarked={bookmarks.has(key)}
+                                                    onToggleBookmark={() => toggleBookmark(p)}
+                                                />
+                                            );
+                                        })}
+                                    </div>
+                                ))}
+                            </div>
+                            {hasMore && (
+                                <div ref={sentinelRef} className="py-16 text-center text-[17px] text-ink-400">
+                                    지원사업을 더 불러오는 중이에요…
                                 </div>
-                            ))}
-                        </div>
+                            )}
+                        </>
                     )}
                 </section>
             </main>

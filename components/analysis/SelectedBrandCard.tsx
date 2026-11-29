@@ -1,15 +1,13 @@
 type SelectedBrandCardProps = {
     brandName: string;
     category: string;
-    disclosureUrl?: string;
-    onChange?: () => void;
+    onRemove?: () => void;
 };
 
 export default function SelectedBrandCard({
     brandName,
     category,
-    disclosureUrl,
-    onChange,
+    onRemove,
 }: SelectedBrandCardProps) {
     return (
         <section className="w-full rounded-2xl bg-sub-50 px-[30px] py-[30px] font-ibm">
@@ -21,28 +19,15 @@ export default function SelectedBrandCard({
             <h2 className="text-[26px] font-bold text-ink-900">
                 {brandName}
             </h2>
-        <div className="flex flex-wrap items-center gap-6">
-            {disclosureUrl && (
-            <a
-                href={disclosureUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[19px] font-semibold text-sub-700 hover:underline"
-            >
-                정보공개서 보기 ↗
-            </a>
-            )}
-
-            {onChange && (
+            {onRemove && (
             <button
                 type="button"
-                onClick={onChange}
+                onClick={onRemove}
                 className="text-[19px] font-semibold text-ink-800 underline"
             >
-                변경
+                삭제
             </button>
             )}
-            </div>
         </div>
 
         <p className="mt-1 text-[18px] text-ink-400">

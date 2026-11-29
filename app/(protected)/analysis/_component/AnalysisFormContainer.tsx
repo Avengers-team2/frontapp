@@ -8,15 +8,17 @@ import { toLoginHref } from "@/lib/loginRedirect";
 import { useForm, useWatch } from "react-hook-form";
 import { ApiError, createAnalysisInput, getAreaIndustries, type IndustryStatus } from "@/api/analysis/analysis.api";
 import {
-    AnalysisFormValues, BUSINESS_STATUSES, DEFAULT_VALUES, FORM_DRAFT_KEY, FORM_RESTORE_KEY, NOTE_MAX,
-    OPERATING_TIMES, SECTIONS, TARGET_AGES, TARGET_GENDERS,
+    AnalysisFormValues, BUSINESS_STATUSES, DEFAULT_VALUES, FORM_DRAFT_KEY, FORM_RESTORE_KEY, MAX_ANALYSES, NOTE_MAX,
+    OPERATING_SLOT_HOURS, OPERATING_TIMES, SECTIONS, TARGET_AGES, TARGET_GENDERS,
 } from "./analysis.data";
+import AnalysisSummaryRow from "./AnalysisSummaryRow";
 import BudgetForm from "./BudgetForm";
 import ChipGroup from "./ChipGroup";
 import FormSection from "./FormSection";
 import FranchiseField from "./FranchiseField";
 import IndustrySelect from "./IndustrySelect";
 import LiquidSubmitButton from "./LiquidSubmitButton";
+import OperatingTimeField from "./OperatingTimeField";
 import ProgressCard from "./ProgressCard";
 import SectionNav from "./SectionNav";
 import StoreSizeSelect from "./StoreSizeSelect";
@@ -34,7 +36,8 @@ function getFields(v: AnalysisFormValues) {
         { name: "brand", section: "franchise", message: "브랜드를 검색해서 선택해 주세요.", missing: v.isFranchise === "예" && v.franchiseBrand === "" },
         { name: "deposit", section: "budget", message: "보증금을 입력해 주세요.", missing: !(v.depositMax > 0) },
         { name: "size", section: "size", message: "매장 규모를 선택해 주세요.", missing: v.storeSize === "" },
-        { name: "time", section: "time", message: "운영 시간을 선택해 주세요.", missing: v.operatingTimes.length === 0 },
+        { name: "time", section: "time", message: "영업 시작·종료 시간을 골라 주세요.", missing: !v.timeUndecided && (v.openTime === "" || v.closeTime === "" || v.openTime === v.closeTime) },
+        { name: "days", section: "time", message: "영업 요일을 선택해 주세요.", missing: v.operatingDays.length === 0 },
         { name: "ages", section: "target", message: "연령대를 선택해 주세요.", missing: v.targetAges.length === 0 },
         { name: "gender", section: "target", message: "성별을 선택해 주세요.", missing: v.targetGenders.length === 0 },
         { name: "note", section: "note", message: `${NOTE_MAX}자 이하로 줄여 주세요.`, missing: v.extraNote.length > NOTE_MAX },
@@ -43,14 +46,88 @@ function getFields(v: AnalysisFormValues) {
 type FieldName = ReturnType<typeof getFields>[number]["name"];
 const fieldId = (name: string) => `analysis-field-${name}`;
 
+const missingOf = (v: AnalysisFormValues) => getFields(v).filter((f) => f.missing);
+const doneOf = (v: AnalysisFormValues) => {
+    const missing = missingOf(v);
+    return SECTIONS.filter((s) => s.required && !missing.some((f) => f.section === s.id)).length;
+};
+const freshValues = (): AnalysisFormValues => structuredClone(DEFAULT_VALUES);
+
+const hourOf = (time: string) => Number(time.slice(0, 2));
+
+function scrollToY(target: number) {
+    const from = window.scrollY;
+    const to = Math.max(0, target);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || Math.abs(to - from) < 2) {
+        window.scrollTo({ top: to, behavior: "instant" });
+        return;
+    }
+    const duration = 600;
+    const start = performance.now();
+    const step = (now: number) => {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        window.scrollTo({ top: from + (to - from) * eased, behavior: "instant" });
+        if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+}
+
+function toSlots(v: AnalysisFormValues) {
+    if (v.timeUndecided) return ["미정"];
+    const start = hourOf(v.openTime);
+    const close = hourOf(v.closeTime);
+    const end = close <= start ? close + 24 : close;
+    const covered = new Set<number>();
+    for (let h = start; h < end; h++) covered.add(h % 24);
+    return OPERATING_TIMES.filter((slot) => {
+        const range = OPERATING_SLOT_HOURS[slot];
+        if (!range) return false;
+        for (let h = range[0]; h < range[1]; h++) if (covered.has(h % 24)) return true;
+        return false;
+    });
+}
+
+function summarize(v: AnalysisFormValues) {
+    const money = (n: number) => (n >= 10000 ? `${(n / 10000).toLocaleString()}억` : `${n.toLocaleString()}만`);
+    const detail = [
+        v.industrySmall && `${v.industryMid} › ${v.industrySmall}`,
+        v.depositMax > 0 && `보증금 ${money(v.depositMin)}~${money(v.depositMax)}`,
+    ].filter(Boolean);
+    return { title: v.areaName || "희망 지역 미선택", detail: detail.join(" · ") };
+}
+
+function toPayload(v: AnalysisFormValues) {
+    return {
+        trdar_cd: v.areaCode,
+        industry_large: v.industryLarge,
+        industry_mid: v.industryMid,
+        industry_small: v.industrySmall,
+        deposit_min: v.depositMin,
+        deposit_max: v.depositMax,
+        monthly_rent_max: null,
+        interior_budget_max: null,
+        store_size: v.storeSize || null,
+        operating_times: toSlots(v),
+        target_ages: v.targetAges,
+        target_gender: toGender(v.targetGenders),
+        business_status: v.businessStatus,
+        is_franchise: v.isFranchise || null,
+        franchise_brand: v.franchiseBrand || null,
+        extra_note: v.extraNote.trim() || null,
+    };
+}
+
 function toGender(genders: string[]) {
     if (genders.length === 0) return null;
     return genders.length === 1 ? genders[0] : "상관없음";
 }
 
-function restoreDraft(saved: Partial<AnalysisFormValues> & { targetGender?: string }): AnalysisFormValues {
+function restoreDraft(saved: Partial<AnalysisFormValues> & { targetGender?: string; operatingTimes?: string[] }): AnalysisFormValues {
     const { targetGender, ...rest } = saved;
-    const merged = { ...DEFAULT_VALUES, ...rest };
+    delete rest.operatingTimes;
+    const merged = { ...freshValues(), ...rest };
     const genders = merged.targetGenders.length > 0 ? merged.targetGenders
         : targetGender === "상관없음" ? [...TARGET_GENDERS]
         : targetGender && TARGET_GENDERS.includes(targetGender) ? [targetGender] : [];
@@ -132,6 +209,67 @@ export default function AnalysisFormContainer() {
     const errorOf = (name: FieldName) => markedNames.includes(name) && missing.some((f) => f.name === name);
     const messageOf = (name: FieldName) => (errorOf(name) ? fields.find((f) => f.name === name)?.message : null);
     const shake = (name: FieldName) => shakeClass(shakeKey, errorOf(name));
+    const [analyses, setAnalyses] = useState<AnalysisFormValues[]>(() => [freshValues()]);
+    const [openIndex, setOpenIndex] = useState(0);
+    const [focusRequest, setFocusRequest] = useState<{ id: string; n: number } | null>(null);
+    const list = analyses.map((a, i) => (i === openIndex ? values : a));
+
+    useEffect(() => {
+        if (!focusRequest) return;
+        const timer = window.setTimeout(() => {
+            if (focusRequest.id !== "analysis-open") {
+                goToField(focusRequest.id);
+                return;
+            }
+            const el = document.getElementById("analysis-open");
+            if (el) scrollToY(el.getBoundingClientRect().top + window.scrollY - 128);
+        }, 200);
+        return () => window.clearTimeout(timer);
+    }, [focusRequest]);
+    const requestFocus = (id: string) => setFocusRequest((prev) => ({ id, n: (prev?.n ?? 0) + 1 }));
+
+    const openAnalysis = (index: number, marks: FieldName[] = []) => {
+        if (index === openIndex && marks.length === 0) return;
+        setAnalyses(list);
+        reset(list[index]);
+        setOpenIndex(index);
+        setMarkedNames(marks);
+        if (marks.length > 0) setShakeKey((k) => k + 1);
+        requestFocus(marks.length > 0 ? fieldId(marks[0]) : "analysis-open");
+    };
+
+    const markCurrent = () => {
+        setMarkedNames(missing.map((f) => f.name));
+        setShakeKey((k) => k + 1);
+        requestFocus(fieldId(missing[0].name));
+    };
+
+    const addAnalysis = () => {
+        if (missing.length > 0) {
+            markCurrent();
+            return;
+        }
+        if (list.length >= MAX_ANALYSES) return;
+        const next = [...list, freshValues()];
+        setAnalyses(next);
+        reset(next[next.length - 1]);
+        setOpenIndex(next.length - 1);
+        setMarkedNames([]);
+        requestFocus("analysis-open");
+    };
+
+    const removeAnalysis = (index: number) => {
+        if (!window.confirm(`분석 ${index + 1}을(를) 삭제할까요? 입력한 내용이 사라집니다.`)) return;
+        const next = list.filter((_, i) => i !== index);
+        const nextOpen = index < openIndex ? openIndex - 1 : index === openIndex ? Math.min(index, next.length - 1) : openIndex;
+        setAnalyses(next);
+        setOpenIndex(nextOpen);
+        if (index === openIndex) {
+            reset(next[nextOpen]);
+            setMarkedNames([]);
+        }
+    };
+
     // 벗어났다 돌아오면 오류 표시는 지운다 (입력한 값은 그대로 남는다)
     useEffect(() => {
         return () => {
@@ -160,34 +298,27 @@ export default function AnalysisFormContainer() {
     const [isNavigating, startNavigation] = useTransition();
     const busy = submitting || isNavigating;
 
-    const onSubmit = async (data: AnalysisFormValues) => {
+    const onSubmit = async (current: AnalysisFormValues) => {
+        const all = list.map((v, i) => (i === openIndex ? current : v));
         // 빈 칸이 있으면 흔들고 첫 번째 빈 칸으로 부드럽게 이동한다
-        if (missing.length > 0) {
-            setMarkedNames(missing.map((f) => f.name));
-            setShakeKey((k) => k + 1);
-            window.setTimeout(() => goToField(fieldId(missing[0].name)), 200);
+        const firstBad = all.findIndex((v) => missingOf(v).length > 0);
+        if (firstBad === openIndex) {
+            markCurrent();
             return;
         }
+        if (firstBad >= 0) {
+            openAnalysis(firstBad, missingOf(all[firstBad]).map((f) => f.name));
+            return;
+        }
+        const data = all[0];
         setSubmitting(true);
         try {
-            const { input_id } = await createAnalysisInput({
-                trdar_cd: data.areaCode,
-                industry_large: data.industryLarge,
-                industry_mid: data.industryMid,
-                industry_small: data.industrySmall,
-                deposit_min: data.depositMin,
-                deposit_max: data.depositMax,
-                monthly_rent_max: null,
-                interior_budget_max: null,
-                store_size: data.storeSize || null,
-                operating_times: data.operatingTimes,
-                target_ages: data.targetAges,
-                target_gender: toGender(data.targetGenders),
-                business_status: data.businessStatus,
-                is_franchise: data.isFranchise || null,
-                franchise_brand: data.franchiseBrand || null,
-                extra_note: data.extraNote.trim() || null,
-            });
+            const ids: number[] = [];
+            for (const v of all) {
+                const { input_id } = await createAnalysisInput(toPayload(v));
+                ids.push(input_id);
+            }
+            const input_id = ids[0];
             // "조건 수정"으로 돌아올 때 되살릴 수 있게 입력값을 남긴다
             try {
                 sessionStorage.setItem(FORM_DRAFT_KEY, JSON.stringify(data));
@@ -250,7 +381,7 @@ export default function AnalysisFormContainer() {
                 </div>
             </section>
 
-            <div className="bg-white px-[5%]">
+            <div className="bg-white px-[5%] overflow-x-clip">
                 <div className="mx-auto flex w-full max-w-[1440px] gap-16 pb-24">
                     <SectionNav />
 
@@ -263,6 +394,22 @@ export default function AnalysisFormContainer() {
                         noValidate
                         className="min-w-0 flex-1 pt-10"
                     >
+                        <div id="analysis-open" className="scroll-mt-32 space-y-3">
+                            {list.map((v, i) => (
+                                <AnalysisSummaryRow
+                                    key={i}
+                                    index={i}
+                                    open={i === openIndex}
+                                    {...summarize(v)}
+                                    done={i === openIndex ? done : doneOf(v)}
+                                    total={REQUIRED_TOTAL}
+                                    canRemove={list.length > 1}
+                                    onOpen={() => openAnalysis(i)}
+                                    onRemove={() => removeAnalysis(i)}
+                                />
+                            ))}
+                        </div>
+
                         <FormSection id="status" title="분석 목적" required>
                             <div id={fieldId("status")} className={shake("status")}>
                                 <ChipGroup options={BUSINESS_STATUSES} value={values.businessStatus}
@@ -329,13 +476,20 @@ export default function AnalysisFormContainer() {
                             <FieldMessage message={messageOf("size")} />
                         </FormSection>
 
-                        <FormSection id="time" title="운영 시간" hint="복수 선택" required>
-                            <div id={fieldId("time")} className={shake("time")}>
-                                <ChipGroup multiple allLabel="전체" allExclude={["미정"]} options={OPERATING_TIMES}
-                                    value={values.operatingTimes} invalid={errorOf("time")}
-                                    onChange={(v) => set({ operatingTimes: v })} />
-                            </div>
-                            <FieldMessage message={messageOf("time")} />
+                        <FormSection id="time" title="운영 시간" required>
+                            <OperatingTimeField
+                                value={{
+                                    openTime: values.openTime,
+                                    closeTime: values.closeTime,
+                                    timeUndecided: values.timeUndecided,
+                                    operatingDays: values.operatingDays,
+                                }}
+                                onChange={(patch) => set(patch)}
+                                fieldId={fieldId}
+                                shake={shake}
+                                errorOf={errorOf}
+                                messageOf={messageOf}
+                            />
                         </FormSection>
 
                         <FormSection id="target" title="주요 타깃 고객층" required>
@@ -377,12 +531,28 @@ export default function AnalysisFormContainer() {
                             )}
                         </FormSection>
 
+                        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-dashed border-line px-6 py-5">
+                            <p className="text-[15px] text-ink-400">
+                                {list.length >= MAX_ANALYSES
+                                    ? `분석은 최대 ${MAX_ANALYSES}개까지 한 번에 요청할 수 있어요.`
+                                    : `다른 상권·업종도 함께 보고 싶다면 분석을 추가하세요. (최대 ${MAX_ANALYSES}개)`}
+                            </p>
+                            <button
+                                type="button"
+                                onClick={addAnalysis}
+                                disabled={list.length >= MAX_ANALYSES || busy}
+                                className="rounded-xl border border-main px-5 py-2.5 text-[16px] font-semibold text-main transition-colors hover:bg-main hover:text-white disabled:cursor-not-allowed disabled:border-line disabled:text-ink-300 disabled:hover:bg-transparent"
+                            >
+                                + 분석 저장 및 추가
+                            </button>
+                        </div>
+
                         {/* 스크롤하는 동안 화면 오른쪽 아래에 붙어 따라다니고, 폼 끝에서는 제자리에 멈춘다 (푸터를 덮지 않는다) */}
                         <div className="pointer-events-none sticky bottom-14 z-20 mt-6">
                             <LiquidSubmitButton
                                 state={sent ? "ok" : busy ? "load" : "idle"}
                                 disabled={busy || sent}
-                                label="분석 시작하기 →"
+                                label={list.length > 1 ? `분석 ${list.length}개 시작하기 →` : "분석 시작하기 →"}
                                 doneLabel="분석 요청 완료"
                                 expanded={docked}
                             />

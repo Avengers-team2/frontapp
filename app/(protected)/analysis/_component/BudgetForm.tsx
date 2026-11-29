@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { FieldMessage } from "@/components/form/FormMotion";
 import { BUDGET_MAX } from "./analysis.data";
 import DepositSlider from "./DepositSlider";
@@ -33,6 +34,12 @@ const toNumber = (text: string) => Math.max(0, Number(text.replace(/[^0-9]/g, ""
 
 export default function BudgetForm({ value, onChange, fieldId, shake, messageOf }: BudgetFormProps) {
     const set = (patch: Partial<BudgetValue>) => onChange({ ...value, ...patch });
+    const fitMax = () => {
+        if (value.depositMin > value.depositMax) set({ depositMax: value.depositMin });
+    };
+    const fitMin = () => {
+        if (value.depositMax < value.depositMin) set({ depositMin: value.depositMax });
+    };
 
     return (
         <div>
@@ -42,15 +49,17 @@ export default function BudgetForm({ value, onChange, fieldId, shake, messageOf 
                 </p>
             </div>
             <div id={fieldId("deposit")} className={`mt-3 flex items-center gap-3 ${shake("deposit")}`}>
-                <MoneyInput invalid={!!messageOf("deposit")} value={value.depositMin} onChange={(n) => set({ depositMin: Math.min(n, value.depositMax) })} />
+                <MoneyInput label="보증금 최소" invalid={!!messageOf("deposit")} value={value.depositMin}
+                    onChange={(n) => set({ depositMin: n })} onDone={fitMax} />
                 <span className="text-ink-300">–</span>
-                <MoneyInput invalid={!!messageOf("deposit")} value={value.depositMax} onChange={(n) => set({ depositMax: Math.max(n, value.depositMin) })} />
+                <MoneyInput label="보증금 최대" invalid={!!messageOf("deposit")} value={value.depositMax}
+                    onChange={(n) => set({ depositMax: n })} onDone={fitMin} />
             </div>
             <FieldMessage message={messageOf("deposit")} />
 
             <DepositSlider
-                min={value.depositMin}
-                max={value.depositMax}
+                min={Math.min(value.depositMin, value.depositMax)}
+                max={Math.max(value.depositMin, value.depositMax)}
                 limit={BUDGET_MAX}
                 step={500}
                 ticks={TICKS}
@@ -58,19 +67,51 @@ export default function BudgetForm({ value, onChange, fieldId, shake, messageOf 
                 onChangeMin={(n) => set({ depositMin: Math.min(n, value.depositMax) })}
                 onChangeMax={(n) => set({ depositMax: Math.max(n, value.depositMin) })}
             />
-            <p className="mt-2 text-[13px] text-ink-400">단위: 만원 · 3억원이 넘으면 칸에 직접 입력해 주세요</p>
+            <p className="mt-2 text-[14px] text-ink-400">단위: 만원 · 3억원이 넘으면 칸에 직접 입력해 주세요</p>
         </div>
     );
 }
 
-function MoneyInput({ value, onChange, invalid }: { value: number; onChange: (n: number) => void; invalid?: boolean }) {
+type MoneyInputProps = {
+    label: string;
+    value: number;
+    onChange: (n: number) => void;
+    onDone: () => void;
+    invalid?: boolean;
+};
+
+function MoneyInput({ label, value, onChange, onDone, invalid }: MoneyInputProps) {
+    const [text, setText] = useState<string | null>(null);
+
+    const finish = () => {
+        setText(null);
+        onDone();
+    };
+
     return (
-        <label className={`flex flex-1 items-center gap-2 rounded-lg border bg-white px-4 py-3 transition-colors ${invalid ? "border-danger" : "border-line"}`}>
+        <label className={`flex flex-1 items-center gap-2 rounded-lg border bg-white px-4 py-3 transition-colors focus-within:border-sub ${invalid ? "border-danger" : "border-line"}`}>
             <input
                 inputMode="numeric"
+                aria-label={label}
                 aria-invalid={invalid}
-                value={value.toLocaleString()}
-                onChange={(e) => onChange(toNumber(e.target.value))}
+                value={text ?? value.toLocaleString()}
+                onFocus={(e) => {
+                    setText(value === 0 ? "" : String(value));
+                    const input = e.currentTarget;
+                    requestAnimationFrame(() => input.select());
+                }}
+                onChange={(e) => {
+                    const digits = e.target.value.replace(/[^0-9]/g, "");
+                    setText(digits);
+                    onChange(toNumber(digits));
+                }}
+                onBlur={finish}
+                onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                        e.preventDefault();
+                        e.currentTarget.blur();
+                    }
+                }}
                 className="w-full bg-transparent text-right text-[16px] font-semibold text-ink-900 outline-none"
             />
             <span className="shrink-0 text-[14px] text-ink-300">만원</span>
