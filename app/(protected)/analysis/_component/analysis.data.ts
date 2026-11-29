@@ -7,7 +7,10 @@ export type AnalysisFormValues = {
     depositMin: number;
     depositMax: number;
     storeSize: string;
-    operatingTimes: string[];
+    openTime: string;
+    closeTime: string;
+    timeUndecided: boolean;
+    operatingDays: string[];
     targetAges: string[];
     targetGenders: string[];
     businessStatus: string;
@@ -23,10 +26,13 @@ export const DEFAULT_VALUES: AnalysisFormValues = {
     industryLarge: "",
     industryMid: "",
     industrySmall: "",
-    depositMin: 0,
-    depositMax: 0,
+    depositMin: 1000,
+    depositMax: 5000,
     storeSize: "",
-    operatingTimes: [],
+    openTime: "",
+    closeTime: "",
+    timeUndecided: false,
+    operatingDays: [],
     targetAges: [],
     targetGenders: [],
     businessStatus: "",
@@ -59,6 +65,7 @@ export const SECTIONS = [
     { id: "note", label: "추가 의견", required: false },
 ] as const;
 
+export const MAX_ANALYSES = 3;
 export const BUDGET_MAX = 30000;
 export const NOTE_MAX = 500;
 
@@ -69,6 +76,15 @@ export const STORE_SIZES = [
 ];
 
 export const OPERATING_TIMES = ["아침 07~11시", "점심 11~15시", "오후 15~22시", "저녁 22~02시", "새벽 02~07시", "미정"];
+export const OPERATING_SLOT_HOURS: Record<string, [number, number]> = {
+    "아침 07~11시": [7, 11],
+    "점심 11~15시": [11, 15],
+    "오후 15~22시": [15, 22],
+    "저녁 22~02시": [22, 26],
+    "새벽 02~07시": [2, 7],
+};
+export const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`);
+export const OPERATING_DAYS = ["월", "화", "수", "목", "금", "토", "일", "미정"];
 export const TARGET_AGES = ["10대", "20대", "30대", "40대", "50대", "60대 이상"];
 export const TARGET_GENDERS = ["여성", "남성"];
 export const BUSINESS_STATUSES = ["창업 예정", "운영 중"];

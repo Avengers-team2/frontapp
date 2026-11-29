@@ -19,8 +19,6 @@ type FranchiseFieldProps = {
     messageOf: (name: "franchise" | "brand") => string | null | undefined;
 };
 
-const FTC_URL = "https://franchise.ftc.go.kr";
-
 export default function FranchiseField({
     isFranchise, brand, brandCategory, onChangeIsFranchise, onChangeBrand, fieldId, shake, errorOf, messageOf,
 }: FranchiseFieldProps) {
@@ -63,9 +61,8 @@ export default function FranchiseField({
                     >
                         <SelectedBrandCard
                             brandName={brand}
-                            category={`${brandCategory} · 정보공개서 등록 브랜드`}
-                            disclosureUrl={FTC_URL}
-                            onChange={() => onChangeBrand({ name: "", category: "" })}
+                            category={brandCategory}
+                            onRemove={() => onChangeBrand({ name: "", category: "" })}
                         />
                     </div>
                 ) : (
@@ -75,10 +72,6 @@ export default function FranchiseField({
                 )}
 
                 <FieldMessage message={messageOf("brand")} />
-
-                <p className="mt-3 text-[15px] text-ink-300">
-                    브랜드 목록: 공정거래위원회 가맹사업거래 정보공개서 (franchise.ftc.go.kr)
-                </p>
             </div>
         </div>
     );
