@@ -32,7 +32,7 @@ export default function AnalysisSummaryRow({ index, open, title, detail, done, t
                     {detail && <span className="text-ink-400"> · {detail}</span>}
                 </span>
                 <span
-                    className={`shrink-0 rounded-full px-3 py-1 text-[13px] font-semibold ${
+                    className={`shrink-0 rounded-full px-3 py-1 text-[14px] font-medium ${
                         complete ? "bg-main text-white" : "bg-line-light text-ink-600"
                     }`}
                 >
