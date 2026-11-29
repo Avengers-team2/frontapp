@@ -153,18 +153,18 @@ export default function ReportJob({ resumeJobId }: Props) {
 
     // 분석 취소 → 업로드 화면 처음 상태로
     const handleCancel = () => {
-    if (!confirm("분석을 취소하고 다시 업로드할까요?")) return;
+        if (!confirm("분석을 취소하고 다시 업로드할까요?")) return;
 
-    setPolling(false);   // 상태 확인 멈춤
-    setModal(null);      // 진행 모달 닫기
-    setJob(null);        // 올린 파일 비우기
-    setPendingFile(null);
-    setUploadError(false);
-    setStatus("PENDING");
+        setPolling(false);   // 상태 확인 멈춤
+        setModal(null);      // 진행 모달 닫기
+        setJob(null);        // 올린 파일 비우기
+        setPendingFile(null);
+        setUploadError(false);
+        setStatus("PENDING");
 
-    // 다시 검토하기로 들어온 경우 주소의 ?resume=번호 지우기
-    if (resumeJobId !== null) router.replace("/report-job");
-};
+        // 다시 검토하기로 들어온 경우 주소의 ?resume=번호 지우기
+        if (resumeJobId !== null) router.replace("/report-job");
+    };
 
     // 분석 시작하기
     const handleStart = async () => {
@@ -257,13 +257,14 @@ export default function ReportJob({ resumeJobId }: Props) {
                     </div>
 
                     {/* 기획서 작성 가이드 (양식 · 예시 내려받기) */}
-                    <div className="mt-[16px] flex justify-end">
+                    <div className="mt-[16px] flex flex-col items-end">
+                        <p className="text-[16px] text-[#6b6b6b]">어떻게 써야 하나요?</p>
                         <button
                             type="button"
                             onClick={() => setModal("guide")}
-                            className="text-[17px] font-semibold text-[#0b7468] underline underline-offset-[4px] cursor-pointer transition-opacity hover:opacity-70"
+                            className="mt-[8px] h-[44px] px-[20px] rounded-full border border-[#0b7468] bg-white text-[16px] font-semibold text-[#0b7468] cursor-pointer hover:bg-[#eaf8f6]"
                         >
-                            어떻게 써야 하나요? 기획서 양식 · 작성 예시 보기 →
+                            기획서 양식 · 작성 예시 보기 →
                         </button>
                     </div>
 

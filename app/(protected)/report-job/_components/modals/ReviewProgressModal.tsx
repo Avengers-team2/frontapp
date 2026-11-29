@@ -60,7 +60,7 @@ export default function ReviewProgressModal({ fileName, status, onCancel }: Prop
         {
             title: "AI 검토",
             wait: "파일 확인이 끝나면 시작해요.",
-            active: "기획서 내용을 상권 데이터와 대조하고 있어요.",
+            active: "기획서 문단을 항목별로 나누고 재무 수치를 확인하고 있어요.",
             done: "AI 검토를 마쳤어요.",
             doneLabel: "완료",
         },
