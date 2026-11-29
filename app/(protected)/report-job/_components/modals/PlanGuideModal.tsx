@@ -75,7 +75,25 @@ export default function PlanGuideModal({ onClose }: Props) {
                                 <p className="text-[19px] font-semibold leading-[1.5] text-[#111]">{file.label}</p>
                                 <p className="text-[15px] leading-[1.5] text-[#8a94a6]">{file.sub}</p>
                             </div>
-                            <span className="text-[22px] text-[#0b7468] transition-transform group-hover:translate-y-[2px]">↓</span>
+                            <span className="flex items-center justify-center w-[44px] h-[44px] rounded-full bg-[#eaf8f6] text-[#0b7468] transition-colors group-hover:bg-[#0b7468] group-hover:text-white">
+                                <svg
+                                    width="20"
+                                    height="20"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden
+    >
+        <path
+            d="M12 4v11M7 10l5 5 5-5"
+            className="transition-transform duration-300 group-hover:translate-y-[2px] motion-reduce:transition-none"
+        />
+        <path d="M5 20h14" />
+    </svg>
+</span>
                         </a>
                     ))}
                 </div>

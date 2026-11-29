@@ -11,7 +11,7 @@ import ScrollTopButton from "./_components/shared/ScrollTopButton";
 export default function AboutPage() {
     return (
         // 첫 화면 배경이 헤더 뒤까지 올라가므로 위 여백을 두지 않는다
-        <div className="pt-[80px] overflow-x-hidden">
+        <div className="pt-[80px] overflow-x-clip">
             <div>
                 <AboutHero />
                 <AboutTarget />

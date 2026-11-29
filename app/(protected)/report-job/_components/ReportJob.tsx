@@ -262,9 +262,12 @@ export default function ReportJob({ resumeJobId }: Props) {
                         <button
                             type="button"
                             onClick={() => setModal("guide")}
-                            className="mt-[8px] h-[44px] px-[20px] rounded-full border border-[#0b7468] bg-white text-[16px] font-semibold text-[#0b7468] cursor-pointer hover:bg-[#eaf8f6]"
+                            className="group mt-[8px] inline-flex items-center gap-[6px] pb-[4px] text-[16px] font-semibold text-[#0b7468] cursor-pointer transition-colors hover:text-[#075a51] hover:border-[#075a51]"
                         >
-                            기획서 양식 · 작성 예시 보기 →
+                            기획서 양식 · 작성 예시 보기
+                            <span className="inline-block transition-transform duration-300 group-hover:translate-x-[4px] motion-reduce:transition-none">
+                                →
+                            </span>
                         </button>
                     </div>
 

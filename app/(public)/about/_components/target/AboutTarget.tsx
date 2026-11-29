@@ -1,27 +1,128 @@
-import TargetRoller from "./TargetRoller";
-import { Rise, RiseTitle } from "../shared/Rise";
+"use client";
+
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+
+// 대상 목록 (기존 aboutData의 문구·아이콘 경로로 바꿔 주세요)
+const TARGETS = [
+    { label: "첫 창업을 시작하는 예비 창업자", icon: "/assets/icons/about_icon1.svg" },
+    { label: "폐업을 고민하는 사장님", icon: "/assets/icons/about_icon2.svg" },
+    { label: "매출이 떨어져 고민인 사장님", icon: "/assets/icons/about_icon3.svg" },
+    { label: "이전/확장을 고민하는 사장님", icon: "/assets/icons/about_icon4.svg" },
+];
+
+const HEADER_H = 80; // 헤더 높이
+const STEP_PX = 360; // 항목 하나를 넘기는 데 필요한 스크롤 거리
+const ITEM_H = 80; // 목록 한 줄 높이
 
 export default function AboutTarget() {
+    const sectionRef = useRef<HTMLElement>(null);
+    const [active, setActive] = useState(0);
+    const count = TARGETS.length;
+
+    useEffect(() => {
+        let raf = 0;
+
+        const update = () => {
+            raf = 0;
+            const el = sectionRef.current;
+            if (!el) return;
+            // 섹션이 헤더 아래에 고정된 뒤 얼마나 스크롤했는지
+            const scrolled = HEADER_H - el.getBoundingClientRect().top;
+            const next = Math.min(count - 1, Math.max(0, Math.floor(scrolled / STEP_PX)));
+            setActive(next);
+        };
+
+        const onScroll = () => {
+            if (!raf) raf = requestAnimationFrame(update);
+        };
+
+        update();
+        window.addEventListener("scroll", onScroll, { passive: true });
+        window.addEventListener("resize", onScroll);
+        return () => {
+            window.removeEventListener("scroll", onScroll);
+            window.removeEventListener("resize", onScroll);
+            cancelAnimationFrame(raf);
+        };
+    }, [count]);
+
     return (
-        <section className="w-full h-[817px] pt-[159px] bg-white">
-            <h2 className="text-center font-bold text-[72px] leading-[1.5] text-[#111111]">
-                <RiseTitle
-                    lines={[[
-                        { text: "이런 분들이 " },
-                        { text: "StartFit", className: "bg-linear-to-r from-[#023684] to-[#018fed] bg-clip-text text-transparent" },
-                        { text: "을 써요", className: "text-black" },
-                    ]]}
-                />
-            </h2>
+        <section
+            ref={sectionRef}
+            className="relative bg-white"
+            // 고정 화면 높이 + 항목 수만큼의 스크롤 거리
+            style={{ height: `calc(100vh - ${HEADER_H}px + ${STEP_PX * count}px)` }}
+        >
+            <div className="sticky top-[80px] h-[calc(100vh-80px)] flex flex-col items-center justify-start pt-[120px] px-[24px]">
+                <h2 className="text-[56px] leading-[72px] font-bold text-[#111] text-center">
+                    이런 분들이{" "}
+                    <span className="bg-linear-to-r from-[#1d3f8f] to-[#3f8fe8] bg-clip-text text-transparent">
+                        StartFit
+                    </span>
+                    을 써요
+                </h2>
+                <p className="mt-[24px] text-[30px] leading-[40px] text-[#5b6b85] text-center">
+                    사업자들의 고민, StartFit이 줄여드립니다.
+                </p>
 
-            <Rise delay={550}>
-            <p className="mt-[12px] text-center font-medium text-[38px] leading-[1.5] text-[#5b6b80]">
-                사업자들의 고민, StartFit이 줄여드립니다.
-            </p>
-            </Rise>
+                {/* 대상 목록: 활성 항목이 맨 위, 다음 항목들은 아래로 옅어짐 */}
+                <div
+                    className="relative mt-[88px] w-full max-w-[900px] overflow-hidden"
+                    style={{ height: ITEM_H * 3 }}
+                >
+                    <ul
+                        className="absolute inset-x-0 top-0 transition-transform duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                        style={{ transform: `translateY(${-active * ITEM_H}px)` }}
+                    >
+                        {TARGETS.map((t, i) => {
+                            const diff = i - active;
+                            const isActive = diff === 0;
+                            const opacity = diff < 0 ? 0 : diff === 0 ? 1 : diff === 1 ? 0.3 : diff === 2 ? 0.12 : 0;
 
-            <div className="mt-[66px]">
-                <TargetRoller />
+                            return (
+                                <li
+                                    key={t.label}
+                                    className="flex items-center justify-center gap-[24px] transition-[opacity,filter,color] duration-[700ms] motion-reduce:transition-none"
+                                    style={{
+                                        height: ITEM_H,
+                                        opacity,
+                                        filter: diff >= 2 ? "blur(6px)" : "none",
+                                    }}
+                                >
+                                    <span
+                                        className={`text-[38px] leading-[48px] font-bold transition-colors duration-[700ms] ${
+                                            isActive ? "text-[#13284a]" : "text-[#9aa3af]"
+                                        }`}
+                                    >
+                                        {t.label}
+                                    </span>
+                                    {isActive && (
+                                        <Image
+                                            src={t.icon}
+                                            alt=""
+                                            width={68}
+                                            height={68}
+                                            className="animate-in fade-in zoom-in-75 duration-500"
+                                        />
+                                    )}
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </div>
+
+                {/* 진행 표시: 5개 중 몇 번째인지 */}
+                <div className="mt-[24px] flex items-center gap-[8px]" aria-hidden>
+                    {TARGETS.map((t, i) => (
+                        <span
+                            key={t.label}
+                            className={`h-[6px] rounded-full transition-all duration-[500ms] ${
+                                i === active ? "w-[32px] bg-[#13284a]" : i < active ? "w-[6px] bg-[#13284a]/40" : "w-[6px] bg-[#d5dae2]"
+                            }`}
+                        />
+                    ))}
+                </div>
             </div>
         </section>
     );
