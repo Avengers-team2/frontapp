@@ -45,6 +45,7 @@ function getFields(v: AnalysisFormValues) {
 }
 type FieldName = ReturnType<typeof getFields>[number]["name"];
 const fieldId = (name: string) => `analysis-field-${name}`;
+const LOADING_MS = 1200; // 제출 버튼의 로딩을 보여주는 최소 시간
 
 const missingOf = (v: AnalysisFormValues) => getFields(v).filter((f) => f.missing);
 const doneOf = (v: AnalysisFormValues) => {
@@ -312,6 +313,9 @@ export default function AnalysisFormContainer() {
         }
         const data = all[0];
         setSubmitting(true);
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        // 서버가 빨리 답해도 로딩 모양(줄어드는 동그라미)이 끝까지 보이게, 요청과 함께 최소 시간을 잰다
+        const minLoading = new Promise((resolve) => setTimeout(resolve, reduced ? 0 : LOADING_MS));
         try {
             const ids: number[] = [];
             for (const v of all) {
@@ -335,10 +339,10 @@ export default function AnalysisFormContainer() {
             if (data.isFranchise === "예" && data.franchiseBrand) query.set("brand", data.franchiseBrand);
             // 요청은 끝났으니 submitting 은 풀고, 화면 이동이 끝날 때까지는 isNavigating 이 버튼을 막는다.
             // (이동 뒤 입력 화면으로 돌아와도 "요청 중" 상태가 남지 않게 하려고)
+            await minLoading;
             setSubmitting(false);
             // 버튼의 완료 체크가 보이도록 잠깐 기다렸다가 이동한다
             setSent(true);
-            const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             await new Promise((resolve) => setTimeout(resolve, reduced ? 100 : 400));
             // 기다리는 사이에 다른 페이지로 나갔으면 결과 화면으로 끌고 가지 않는다
             if (window.location.pathname !== "/analysis") {
