@@ -1,5 +1,6 @@
 import ModalShell from "./ModalShell";
 import type { ReportJobStatus } from "../../_lib/reportJob";
+import { useEffect, useState } from "react";
 
 type Props = {
     fileName: string;
@@ -16,6 +17,34 @@ const CURRENT: Record<ReportJobStatus, number> = {
     COMPLETED: 3,
     FAILED: 0,
 };
+
+// 예상 소요 시간 안내 (모델 모드 실측: 업로드 → 결과 약 15초, Gemini 재무 추출이 느릴 때를 감안)
+const ESTIMATE_TEXT = "보통 30초 안팎 걸려요";
+const SLOW_SECONDS = 90; // 이 시간을 넘으면 '조금 더 걸리고 있어요' 안내
+
+// 경과 시간 (컴포넌트 밖에 두어야 상태 조회 때마다 0초로 초기화되지 않는다)
+function ElapsedTime({ running }: { running: boolean }) {
+    const [seconds, setSeconds] = useState(0);
+
+    useEffect(() => {
+        if (!running) return;
+        const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
+        return () => clearInterval(timer);
+    }, [running]);
+
+    const m = Math.floor(seconds / 60);
+    const s = String(seconds % 60).padStart(2, "0");
+    const slow = seconds >= SLOW_SECONDS;
+
+    return (
+        <p className="mt-[6px] text-[14px] leading-[1.5] text-[#8a94a6]">
+            {slow
+                ? "요청이 많아 조금 더 걸리고 있어요. 창을 닫아도 마이페이지에서 결과를 볼 수 있어요."
+                : ESTIMATE_TEXT}
+            <span className="ml-[8px] font-semibold text-[#0b7468] tabular-nums">경과 시간 {m}:{s}</span>
+        </p>
+    );
+}
 
 export default function ReviewProgressModal({ fileName, status, onCancel }: Props) {
     const current = CURRENT[status];
@@ -53,7 +82,7 @@ export default function ReviewProgressModal({ fileName, status, onCancel }: Prop
                     30% { opacity: 1; }
                 }
             `}</style>
-            <div className="w-[912px] p-[48px] rounded-[24px] bg-white shadow-[0_30px_80px_rgba(7,16,31,0.3)]">
+            <div className="w-[912px] p-[48px] pb-[64px] rounded-[24px] bg-white shadow-[0_30px_80px_rgba(7,16,31,0.3)]">
                 {/* 상단 */}
                 <div className="flex items-center gap-[29px]">
                     <div className="shrink-0 flex items-center justify-center w-[77px] h-[77px] rounded-[20px] bg-[#eaf8f6]">
@@ -65,6 +94,8 @@ export default function ReviewProgressModal({ fileName, status, onCancel }: Prop
                     <div>
                         <p className="text-[34px] font-bold leading-[1.5] text-[#111]">AI 검토 중이에요</p>
                         <p className="text-[20px] leading-[1.5] text-[#6b6b6b]">완료되면 검토 결과 화면으로 넘어가요.</p>
+                        {/* 예상 소요 시간 · 경과 시간 */}
+                        <ElapsedTime running={status !== "COMPLETED" && status !== "FAILED"} />
                     </div>
                 </div>
 
@@ -130,9 +161,9 @@ export default function ReviewProgressModal({ fileName, status, onCancel }: Prop
                 <button
                     type="button"
                     onClick={onCancel}
-                    className="mt-[34px] w-[324px] h-[67px] rounded-[12px] border border-[#e3e8ef] bg-white shadow-[0_4px_14px_rgba(11,27,51,0.05)] text-[19px] font-semibold text-[#3a4456] cursor-pointer transition-colors hover:bg-[#f7f9fb]"
+                    className="mt-[34px] px-[32px] h-[67px] pb-[8px] rounded-[12px] border border-[#e3e8ef] bg-white shadow-[0_4px_14px_rgba(11,27,51,0.05)] text-[19px] font-semibold text-[#3a4456] cursor-pointer transition-colors hover:bg-[#f7f9fb]"
                 >
-                    ← 분석 취소 · 다시 업로드하기
+                    ← 분석 취소
                 </button>
             </div>
         </ModalShell>

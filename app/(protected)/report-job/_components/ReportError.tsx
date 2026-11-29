@@ -29,6 +29,9 @@ export default function ReportError({ jobId }: Props) {
         } catch (e) {
             alert(e instanceof Error ? e.message : "다시 검토를 시작하지 못했어요.");
             router.push("/report-job");
+        } finally {
+            // 페이지를 떠나도 화면 상태가 남아 있어서(cacheComponents), 다시 왔을 때 '요청 중...'에 멈추지 않게 되돌린다
+            setRetrying(false);
         }
     };
 

@@ -18,11 +18,12 @@ import FileDropBox from "./FileDropBox";
 import GridBeams from "./GridBeams";
 import FileItem from "./FileItem";
 import ReviewProgressModal from "./modals/ReviewProgressModal";
+import PlanGuideModal from "./modals/PlanGuideModal";
 import LoginRequiredModal from "./modals/LoginRequiredModals";
 import PremiumModal from "./modals/PremiumModal";
 import LiquidSubmitButton from "@/app/(protected)/analysis/_component/LiquidSubmitButton";
 
-type ModalType = null | "progress" | "login" | "premium";
+type ModalType = null | "progress" | "login" | "premium" | "guide";
 
 // 페이지 축소(FIT)를 되돌려, 버튼이 상권분석 입력 화면과 같은 크기로 보이게 한다 (FIT 값의 역수)
 const UNFIT =
@@ -255,6 +256,17 @@ export default function ReportJob({ resumeJobId }: Props) {
                         />
                     </div>
 
+                    {/* 기획서 작성 가이드 (양식 · 예시 내려받기) */}
+                    <div className="mt-[16px] flex justify-end">
+                        <button
+                            type="button"
+                            onClick={() => setModal("guide")}
+                            className="text-[17px] font-semibold text-[#0b7468] underline underline-offset-[4px] cursor-pointer transition-opacity hover:opacity-70"
+                        >
+                            어떻게 써야 하나요? 기획서 양식 · 작성 예시 보기 →
+                        </button>
+                    </div>
+
                     {shownFile && (
                         <div className="mt-[25px]">
                             <FileItem
@@ -295,6 +307,7 @@ export default function ReportJob({ resumeJobId }: Props) {
             )}
             {modal === "login" && <LoginRequiredModal onClose={() => setModal(null)} />}
             {modal === "premium" && <PremiumModal onClose={() => setModal(null)} />}
+            {modal === "guide" && <PlanGuideModal onClose={() => setModal(null)} />}
         </div>
     );
 }
