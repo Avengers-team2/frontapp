@@ -18,11 +18,12 @@ import FileDropBox from "./FileDropBox";
 import GridBeams from "./GridBeams";
 import FileItem from "./FileItem";
 import ReviewProgressModal from "./modals/ReviewProgressModal";
+import PlanGuideModal from "./modals/PlanGuideModal";
 import LoginRequiredModal from "./modals/LoginRequiredModals";
 import PremiumModal from "./modals/PremiumModal";
 import LiquidSubmitButton from "@/app/(protected)/analysis/_component/LiquidSubmitButton";
 
-type ModalType = null | "progress" | "login" | "premium";
+type ModalType = null | "progress" | "login" | "premium" | "guide";
 
 // 페이지 축소(FIT)를 되돌려, 버튼이 상권분석 입력 화면과 같은 크기로 보이게 한다 (FIT 값의 역수)
 const UNFIT =
@@ -152,18 +153,18 @@ export default function ReportJob({ resumeJobId }: Props) {
 
     // 분석 취소 → 업로드 화면 처음 상태로
     const handleCancel = () => {
-    if (!confirm("분석을 취소하고 다시 업로드할까요?")) return;
+        if (!confirm("분석을 취소하고 다시 업로드할까요?")) return;
 
-    setPolling(false);   // 상태 확인 멈춤
-    setModal(null);      // 진행 모달 닫기
-    setJob(null);        // 올린 파일 비우기
-    setPendingFile(null);
-    setUploadError(false);
-    setStatus("PENDING");
+        setPolling(false);   // 상태 확인 멈춤
+        setModal(null);      // 진행 모달 닫기
+        setJob(null);        // 올린 파일 비우기
+        setPendingFile(null);
+        setUploadError(false);
+        setStatus("PENDING");
 
-    // 다시 검토하기로 들어온 경우 주소의 ?resume=번호 지우기
-    if (resumeJobId !== null) router.replace("/report-job");
-};
+        // 다시 검토하기로 들어온 경우 주소의 ?resume=번호 지우기
+        if (resumeJobId !== null) router.replace("/report-job");
+    };
 
     // 분석 시작하기
     const handleStart = async () => {
@@ -255,6 +256,18 @@ export default function ReportJob({ resumeJobId }: Props) {
                         />
                     </div>
 
+                    {/* 기획서 작성 가이드 (양식 · 예시 내려받기) */}
+                    <div className="mt-[16px] flex flex-col items-end">
+                        <p className="text-[16px] text-[#6b6b6b]">어떻게 써야 하나요?</p>
+                        <button
+                            type="button"
+                            onClick={() => setModal("guide")}
+                            className="mt-[8px] h-[44px] px-[20px] rounded-full border border-[#0b7468] bg-white text-[16px] font-semibold text-[#0b7468] cursor-pointer hover:bg-[#eaf8f6]"
+                        >
+                            기획서 양식 · 작성 예시 보기 →
+                        </button>
+                    </div>
+
                     {shownFile && (
                         <div className="mt-[25px]">
                             <FileItem
@@ -295,6 +308,7 @@ export default function ReportJob({ resumeJobId }: Props) {
             )}
             {modal === "login" && <LoginRequiredModal onClose={() => setModal(null)} />}
             {modal === "premium" && <PremiumModal onClose={() => setModal(null)} />}
+            {modal === "guide" && <PlanGuideModal onClose={() => setModal(null)} />}
         </div>
     );
 }

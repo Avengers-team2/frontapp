@@ -1,0 +1,96 @@
+import ModalShell from "./ModalShell";
+
+type Props = {
+    onClose: () => void;
+};
+
+// AI가 채점하는 6개 항목 + 재무 표 (백엔드 검토 기준과 같은 순서)
+const CHECKLIST = [
+    { title: "사업 아이템 및 차별성", desc: "무엇을 팔고, 경쟁 업체와 무엇이 다른지" },
+    { title: "시장성 및 고객 분석", desc: "주요 고객, 상권 특징, 직접 조사한 수요 근거" },
+    { title: "사업 모델 및 수익성", desc: "객단가 × 하루 고객 × 영업일 = 월 매출, 운영 비용 표" },
+    { title: "마케팅 전략", desc: "시기별 홍보 방법과 예산, 숫자로 된 목표" },
+    { title: "운영 및 실행 계획", desc: "영업시간, 인력, 오픈까지의 일정" },
+    { title: "위험 관리", desc: "생길 수 있는 위험과 대비책" },
+];
+
+// public/report-job 안의 파일 (download 속성에 내려받을 때의 파일 이름)
+const FILES = [
+    { href: "/report-job/startfit_plan_template.docx", name: "StartFit_사업계획서_양식.docx", label: "빈 양식 내려받기", sub: "DOCX · 목차와 표가 준비돼 있어요" },
+    { href: "/report-job/startfit_plan_example.pdf", name: "StartFit_사업계획서_작성예시.pdf", label: "작성 예시 보기", sub: "PDF · 다온 베이커리 예시" },
+];
+
+export default function PlanGuideModal({ onClose }: Props) {
+    return (
+        <ModalShell onClose={onClose}>
+            <div className="w-[912px] p-[48px] rounded-[24px] bg-white shadow-[0_30px_80px_rgba(7,16,31,0.3)]">
+                {/* 상단 */}
+                <div className="flex items-center gap-[29px]">
+                    <div className="shrink-0 flex items-center justify-center w-[77px] h-[77px] rounded-[20px] bg-[#eaf8f6]">
+                        <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#0b7468" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+                            <path d="M14 3v5h5M9 13h6M9 17h4" />
+                        </svg>
+                    </div>
+                    <div>
+                        <p className="text-[34px] font-bold leading-[1.5] text-[#111]">이렇게 쓰면 정확하게 검토돼요</p>
+                        <p className="text-[20px] leading-[1.5] text-[#6b6b6b]">AI는 아래 6개 항목과 재무 숫자를 기준으로 검토해요.</p>
+                    </div>
+                </div>
+
+                <div className="mt-[34px] h-[1.2px] bg-[#e6ebf1]" />
+
+                {/* 체크리스트 */}
+                <ul className="mt-[20px] grid grid-cols-2 gap-x-[24px]">
+                    {CHECKLIST.map((item, i) => (
+                        <li key={item.title} className="flex gap-[16px] py-[16px] border-b-[1.2px] border-[#eef1f4]">
+                            <span className="shrink-0 flex items-center justify-center w-[32px] h-[32px] rounded-full bg-[#eaf8f6] text-[15px] font-bold text-[#0b7468]">
+                                {i + 1}
+                            </span>
+                            <div>
+                                <p className="text-[19px] font-semibold leading-[1.5] text-[#111]">{item.title}</p>
+                                <p className="mt-[2px] text-[16px] leading-[1.5] text-[#6b6b6b]">{item.desc}</p>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+
+                {/* 꼭 지켜야 하는 조건 */}
+                <p className="mt-[24px] text-[16px] leading-[1.6] text-[#6b6b6b]">
+                    10MB 이하의 PDF·DOCX 사업계획서만 검토할 수 있어요. 스캔한 이미지처럼 글자를 읽을 수 없는 파일은 제외돼요.
+                    <br />
+                    검토 보고서나 이력서처럼 사업계획서가 아닌 문서는 검토되지 않아요.
+                </p>
+
+                {/* 양식 · 예시 내려받기 */}
+                <div className="mt-[28px] grid grid-cols-2 gap-[16px]">
+                    {FILES.map((file) => (
+                        <a
+                            key={file.href}
+                            href={file.href}
+                            download={file.name}
+                            className="group flex items-center justify-between h-[88px] px-[24px] rounded-[14px] border border-[#e3e8ef] bg-white shadow-[0_4px_14px_rgba(11,27,51,0.05)] transition-colors hover:bg-[#f7f9fb]"
+                        >
+                            <div>
+                                <p className="text-[19px] font-semibold leading-[1.5] text-[#111]">{file.label}</p>
+                                <p className="text-[15px] leading-[1.5] text-[#8a94a6]">{file.sub}</p>
+                            </div>
+                            <span className="text-[22px] text-[#0b7468] transition-transform group-hover:translate-y-[2px]">↓</span>
+                        </a>
+                    ))}
+                </div>
+
+                {/* 닫기 */}
+                <div className="mt-[32px] flex justify-end">
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="px-[32px] h-[67px] rounded-full bg-[#13284a] text-[19px] font-bold text-white cursor-pointer transition-colors hover:bg-[#1d3a66]"
+                    >
+                        확인했어요
+                    </button>
+                </div>
+            </div>
+        </ModalShell>
+    );
+}
