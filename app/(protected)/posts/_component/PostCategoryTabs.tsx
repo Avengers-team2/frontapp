@@ -24,8 +24,8 @@ export default function PostCategoryTabs({category, onCategoryClick}: PostCatego
                         onClick={() => onCategoryClick(tab.value)}
                         className={`rounded-full px-4.5 py-2.5 text-base ${
                             isActive
-                                ? "bg-main-dark font-bold text-white"
-                                : "border border-line bg-white font-medium text-ink-500"
+                                ? "border border-main-dark bg-main-dark font-bold text-white hover:bg-white hover:text-main-dark"
+                                : "border border-line bg-white font-medium text-ink-500 hover:border-main-dark hover:bg-main-dark hover:text-white"
                         }`}
                     >
                         {tab.label}
