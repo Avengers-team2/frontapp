@@ -243,6 +243,7 @@ export default function AnalysisFormContainer() {
                     window.setTimeout(() => {
                         setMotion("open");
                         switching.current = false;
+                        requestAnimationFrame(syncDock);
                     }, 600);
                 }),
             );
@@ -263,7 +264,10 @@ export default function AnalysisFormContainer() {
             setCollapsed(true);
             setMotion("hidden");
             setMarkedNames([]);
-            switching.current = false;
+            window.setTimeout(() => {
+                switching.current = false;
+                syncDock();
+            }, 600);
         };
         switching.current = true;
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -355,10 +359,16 @@ export default function AnalysisFormContainer() {
     // 아래 56px 은 버튼의 bottom-14 와 같고, 위는 크게 잡아 화면 위로 지나간 경우도 도착으로 본다
     const dockRef = useRef<HTMLDivElement>(null);
     const [docked, setDocked] = useState(false);
+    const syncDock = () => {
+        const el = dockRef.current;
+        if (el) setDocked(el.getBoundingClientRect().top < window.innerHeight - 56);
+    };
     useEffect(() => {
         const el = dockRef.current;
         if (!el) return;
-        const observer = new IntersectionObserver(([entry]) => setDocked(entry.isIntersecting), {
+        const observer = new IntersectionObserver(([entry]) => {
+            if (!switching.current) setDocked(entry.isIntersecting);
+        }, {
             rootMargin: "100000px 0px -56px 0px",
         });
         observer.observe(el);
@@ -457,7 +467,7 @@ export default function AnalysisFormContainer() {
             <div className="bg-white px-[5%] overflow-x-clip">
                 <div className="mx-auto flex w-full max-w-[1440px] gap-16 pb-24">
                     <div className={`shrink-0 transition-opacity duration-300 ${collapsed ? "pointer-events-none opacity-30" : ""}`}>
-                        <SectionNav />
+                        <SectionNav key={openIndex} />
                     </div>
 
                     <form
