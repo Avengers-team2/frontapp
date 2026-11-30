@@ -91,7 +91,7 @@ export default function SubscriptionComplete() {
                     기획서 올리러 가기 <span aria-hidden>→</span>
                 </Link>
                 <Link
-                    href="/mypage"
+                    href="/my-page"
                     className="flex h-[64px] items-center rounded-full border border-[#e3e8ef] bg-white px-[32px] text-[18px] font-semibold text-[#111] transition-colors hover:bg-[#f7f9fb]"
                 >
                     구독 관리 (마이페이지)

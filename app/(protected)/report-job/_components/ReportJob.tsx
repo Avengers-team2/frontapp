@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { FIT } from "../_lib/fit";
 import { getMySubscription, isPremium as checkPremium } from "../../subscription/_lib/subscription";
 import {
-    MOCK,
     ApiError,
     validateFile,
     uploadReportFile,
@@ -23,6 +22,7 @@ import PlanGuideModal from "./modals/PlanGuideModal";
 import LoginRequiredModal from "./modals/LoginRequiredModals";
 import PremiumModal from "./modals/PremiumModal";
 import LiquidSubmitButton from "@/app/(protected)/analysis/_component/LiquidSubmitButton";
+import useAuthStore from "@/stores/useAuthStore";
 
 type ModalType = null | "progress" | "login" | "premium" | "guide";
 
@@ -43,8 +43,14 @@ const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
 export default function ReportJob({ resumeJobId }: Props) {
     const router = useRouter();
 
-    // TODO: 팀 로그인 상태 · 구독 여부로 교체 (지금은 _lib/reportJob.ts의 MOCK 값)
-    const isLoggedIn = MOCK.loggedIn;
+    // 팀 auth store의 로그인 상태. 저장된 값은 브라우저에서만 읽히므로
+    // HeaderAuth처럼 mounted 이후에만 사용해 서버 렌더링과 어긋나지 않게 한다
+    const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+    const [mounted, setMounted] = useState(false);
+    useEffect(() => {
+        setMounted(true);
+    }, []);
+    const isLoggedIn = mounted && isAuthenticated;
     // 구독 여부 (null = 확인 중)
     const [premium, setPremium] = useState<boolean | null>(null);
 
@@ -263,6 +269,7 @@ export default function ReportJob({ resumeJobId }: Props) {
                             error={uploadError}
                             canUpload={isLoggedIn && premium === true}
                             onBlocked={() => setModal(isLoggedIn ? "premium" : "login")}
+                            onFile={handleFile}
                         />
                     </div>
 
