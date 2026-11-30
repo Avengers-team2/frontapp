@@ -42,7 +42,8 @@ export default function IndustrySelect({ value, invalid, onChange, statusOf }: I
                             {col.items.map((item) => {
                                 const selected = col.selected === item;
                                 // 상태는 소분류 칸에만 붙인다
-                                const status = !col.hasNext ? statusOf?.(value.large, value.mid, item) : undefined;
+                                const raw = !col.hasNext ? statusOf?.(value.large, value.mid, item) : undefined;
+                                const status = raw === "analyzed" ? undefined : raw;
                                 return (
                                     <li key={item}>
                                         <button
