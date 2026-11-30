@@ -35,7 +35,7 @@ export default function PostSearchBar({keyword, sort, onKeywordChange, onSortCha
     }
 
     return (
-        <div className="flex items-center gap-3">
+        <div className="flex items-stretch gap-3">
             <form onSubmit={handleSubmit} className="flex w-84 items-center gap-2.25 rounded-full border border-[#CFE9E4] bg-white px-4.5 py-3.5 focus-within:border-sub">
                 <Search className="size-4.5 shrink-0 text-ink-500" />
                 <input
@@ -52,7 +52,7 @@ export default function PostSearchBar({keyword, sort, onKeywordChange, onSortCha
                 <select
                     value={sort}
                     onChange={(e) => onSortChange(e.target.value as PostSort)}
-                    className="h-9.5 w-34 appearance-none rounded-xl border border-line bg-white pl-4.5 pr-8 text-base text-ink-700 focus:outline-none"
+                    className="h-full w-34 appearance-none rounded-xl border border-line bg-white pl-4.5 pr-8 text-base text-ink-700 focus:outline-none"
                 >
                     {Object.values(PostSort).map((s) => (
                         <option key={s} value={s}>{PostSortLabel[s]}</option>
@@ -64,7 +64,7 @@ export default function PostSearchBar({keyword, sort, onKeywordChange, onSortCha
             <button
                 type="button"
                 onClick={handleWriteClick}
-                className="h-9.5 rounded-full bg-linear-to-r from-main-dark via-[#1D5466] via-55% to-sub px-5 text-base font-bold text-white"
+                className="rounded-full bg-linear-to-r from-main-dark via-[#1D5466] via-55% to-sub px-5 text-base font-bold text-white"
             >
                 글쓰기
             </button>
