@@ -6,6 +6,7 @@ export type AnalysisFormValues = {
     industrySmall: string;
     depositMin: number;
     depositMax: number;
+    budgetTouched: boolean;
     storeSize: string;
     openTime: string;
     closeTime: string;
@@ -28,6 +29,7 @@ export const DEFAULT_VALUES: AnalysisFormValues = {
     industrySmall: "",
     depositMin: 1000,
     depositMax: 5000,
+    budgetTouched: false,
     storeSize: "",
     openTime: "",
     closeTime: "",
