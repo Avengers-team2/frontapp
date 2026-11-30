@@ -4,9 +4,20 @@ import Reveal from "./shared/Reveal";
 import { Rise, RiseTitle } from "./shared/Rise";
 import { analysisPoints } from "../_data/aboutData";
 
+const FADE_MASK =
+    "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.04) 4%, rgba(0,0,0,0.16) 8%, rgba(0,0,0,0.38) 12%, rgba(0,0,0,0.64) 16%, rgba(0,0,0,0.86) 20%, #000 24%, #000 76%, rgba(0,0,0,0.86) 80%, rgba(0,0,0,0.64) 84%, rgba(0,0,0,0.38) 88%, rgba(0,0,0,0.16) 92%, rgba(0,0,0,0.04) 96%, transparent 100%)";
+
 export default function AboutAnalysis() {
     return (
-        <section className="relative w-full h-[1077px] overflow-hidden bg-linear-to-r from-[#13284a] to-[#0e3a4a]">
+        <section className="relative w-full pt-[200px] pb-[200px] overflow-hidden">
+            {/* 배경 레이어: 위·아래로 점점 투명해져 앞뒤 흰 섹션으로 녹아듦 */}
+            <div
+                aria-hidden="true"
+                className="absolute inset-0 z-0 pointer-events-none bg-linear-to-r from-[#13284a] to-[#0e3a4a]"
+                style={{ maskImage: FADE_MASK, WebkitMaskImage: FADE_MASK }}
+            />
+
+            <div className="relative z-[1] w-full h-[1077px]">
             {/* 오른쪽 지도 그래픽: 서서히 나타남 */}
             <Reveal from="fade" delay={300} className="absolute top-[135px] left-1/2 -translate-x-1/2 w-[1440px] h-[807px]">
                 <Image
@@ -61,6 +72,7 @@ export default function AboutAnalysis() {
                         </svg>
                     </Link>
                 </Rise>
+            </div>
             </div>
         </section>
     );

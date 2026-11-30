@@ -161,7 +161,7 @@ export default function ReviewProgressModal({ fileName, status, onCancel }: Prop
                 <button
                     type="button"
                     onClick={onCancel}
-                    className="mt-[34px] px-[32px] h-[67px] pb-[8px] rounded-[12px] border border-[#e3e8ef] bg-white shadow-[0_4px_14px_rgba(11,27,51,0.05)] text-[19px] font-semibold text-[#3a4456] cursor-pointer transition-colors hover:bg-[#f7f9fb]"
+                    className="block mx-auto mt-[24px] h-[40px] px-[18px] rounded-full border border-[#d5dae2] bg-transparent text-[14px] font-medium text-[#5b6b85] cursor-pointer transition-colors hover:border-[#13284a] hover:text-[#13284a] hover:bg-[#f4f6f9]"
                 >
                     ← 분석 취소
                 </button>
