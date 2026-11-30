@@ -3,7 +3,9 @@
 import { getMyPostsApi } from "@/api/post/post.api";
 import useAuthStore from "@/stores/useAuthStore";
 import { useQuery } from "@tanstack/react-query";
+import { Crown } from "lucide-react";
 import Link from "next/link";
+import { getMySubscription, isPremium } from "../../subscription/_lib/subscription";
 import { getMyAnalysesApi } from "../_lib/myAnalysis.api";
 import { getMySupportBookmarksApi, MY_SUPPORT_BOOKMARKS_QUERY_KEY } from "../_lib/myBookmark.api";
 import { BUSINESS_STATUS_OPTIONS } from "./mockData";
@@ -44,6 +46,13 @@ export default function MyPageProfile() {
     });
     const bookmarkCount = myBookmarks?.data?.length ?? 0;
 
+    // 구독 중이면 이름 옆에 Premium 배지 (구독 정보는 결제정보 화면과 같은 키로 불러옴)
+    const { data: mySubscription } = useQuery({
+        queryKey: ["mySubscription"],
+        queryFn: getMySubscription,
+    });
+    const premium = isPremium(mySubscription?.subscription ?? null);
+
     // 숫자를 누르면 해당 목록으로 이동
     const stats = [
         { label: "저장한 분석", value: analysisCount >= 10 ? "10+" : analysisCount, href: "/my-page/analyses" },
@@ -65,6 +74,12 @@ export default function MyPageProfile() {
                     <div className="flex items-center gap-3">
                         <p className="text-[34px] font-bold leading-[1.3] text-ink-900">{nickname}</p>
                         <span className="bg-[#DDF9F4] px-3 py-0.5 text-[17px] font-semibold leading-normal text-sub-700">{businessStatus}</span>
+                        {premium && (
+                            <span className="flex items-center gap-1.5 bg-sub-700 px-3 py-0.5 text-[17px] font-semibold leading-normal text-white">
+                                <Crown className="size-4" strokeWidth={2.2} />
+                                Premium
+                            </span>
+                        )}
                     </div>
                     <p className="mt-6 whitespace-pre text-[19px] leading-[1.6] text-ink-400">
                         {`${email}  ·  관심 지역 ${region}  ·  ${industry}`}
