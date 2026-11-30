@@ -41,7 +41,9 @@ export default function SubscriptionIntro() {
     return (
         <main className="pt-[176px] pb-[160px] px-[24px]">
             <div className="text-center">
-                <h1 className="text-[48px] leading-[60px] font-bold text-[#111]">StartFit Premium</h1>
+                <h1 className="text-[48px] leading-[60px] font-bold text-[#111]">Startfit
+                    <span className="text-[#0b7468]"> Premium</span>
+                </h1>
                 <p className="mt-[16px] text-[18px] leading-[28px] text-[#6b6b6b]">
                     기획서 AI 검토와 PDF 보고서는 Premium 구독으로 이용할 수 있어요.
                 </p>

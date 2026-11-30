@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { LogOut, UserRound } from "lucide-react";
+import { Crown, LogOut, UserRound } from "lucide-react";
 import { logoutApi } from "@/api/auth/auth.api";
 import { toLoginHref } from "@/lib/loginRedirect";
 import useAuthStore from "@/stores/useAuthStore";
@@ -13,11 +13,7 @@ type HeaderAuthProps = {
     variant: "dark" | "white";
 };
 
-// 메뉴 항목이 아바타 쪽에서 차례로 떠오르는 지연 (70ms + 순서 × 35ms). Tailwind 는 클래스를 문자열 그대로 찾아서 표로 둔다.
-const STAGGER = ["delay-[70ms]", "delay-[105ms]", "delay-[140ms]", "delay-[175ms]"];
-const SPRING = "ease-[cubic-bezier(0.34,1.45,0.64,1)]";
-
-// 로그인 후 아바타. 클릭하면 마이페이지, 올리면 마이페이지·로그아웃 메뉴가 아바타에서 뻗어 나온다.
+// 로그인 후 아바타. 클릭하면 마이페이지, 올리면 마이페이지·로그아웃 메뉴가 아바타 쪽에서 차분하게 나타난다.
 function ProfileMenu({ user, variant }: { user: User; variant: "dark" | "white" }) {
     const router = useRouter();
     const setUser = useAuthStore((state) => state.setUser);
@@ -72,10 +68,6 @@ function ProfileMenu({ user, variant }: { user: User; variant: "dark" | "white" 
         }
     };
 
-    const itemBase = `transition-[opacity,translate] duration-350 ${SPRING} motion-reduce:transition-none`;
-    const itemState = (order: number) =>
-        open ? `translate-y-0 opacity-100 ${STAGGER[order]}` : "-translate-y-1.5 opacity-0 delay-0";
-
     return (
         <div
             ref={wrapperRef}
@@ -93,7 +85,7 @@ function ProfileMenu({ user, variant }: { user: User; variant: "dark" | "white" 
                 aria-label="마이페이지"
                 aria-haspopup="menu"
                 aria-expanded={open}
-                className={`flex size-10 items-center justify-center overflow-hidden rounded-full font-bold transition-[box-shadow,scale] duration-300 hover:scale-105 active:scale-95 motion-reduce:transition-none ${avatarClass} ${
+                className={`flex size-10 items-center justify-center overflow-hidden rounded-full font-bold transition-[box-shadow] duration-300 motion-reduce:transition-none ${avatarClass} ${
                     open ? "ring-2 ring-sub" : ""
                 }`}
             >
@@ -107,23 +99,23 @@ function ProfileMenu({ user, variant }: { user: User; variant: "dark" | "white" 
             {/* 아바타와 메뉴 사이 틈(pt-3)도 이 영역 안이라, 포인터가 틈을 지나도 메뉴가 닫히지 않는다 */}
             <div
                 className={`absolute right-0 top-full w-58 pt-3 transition-[visibility] duration-0 ${
-                    open ? "visible delay-0" : "invisible delay-280"
+                    open ? "visible delay-0" : "invisible delay-[120ms]"
                 }`}
             >
                 <div
                     role="menu"
                     aria-label="계정 메뉴"
-                    className={`relative origin-[calc(100%-20px)_-32px] rounded-2xl bg-white p-1.5 text-[#3D4A5C] ring-1 ring-line shadow-[0_22px_44px_-18px_rgba(0,0,0,0.3),0_4px_12px_-6px_rgba(0,0,0,0.14)] motion-reduce:[transition:none] ${
+                    className={`relative origin-[calc(100%-20px)_-32px] rounded-2xl bg-white p-1.5 text-[#3D4A5C] ring-1 ring-line shadow-[0_22px_44px_-18px_rgba(0,0,0,0.3),0_4px_12px_-6px_rgba(0,0,0,0.14)] transition-[opacity,scale] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none ${
                         open
-                            ? "scale-100 opacity-100 [transition:scale_0.55s_cubic-bezier(0.34,1.45,0.64,1),opacity_0.15s]"
-                            : "scale-[0.16] opacity-0 [transition:scale_0.28s_cubic-bezier(0.2,0.8,0.2,1),opacity_0.2s]"
+                            ? "scale-100 opacity-100 duration-[180ms]"
+                            : "scale-[0.97] opacity-0 duration-[120ms]"
                     }`}
                 >
                     <span
                         aria-hidden="true"
                         className="absolute -top-[5px] right-[15px] size-2.5 rotate-45 rounded-[2px] border-l border-t border-line bg-white"
                     />
-                    <div className={`relative flex flex-col gap-0.5 px-2.5 pb-2.5 pt-2 ${itemBase} ${itemState(0)}`}>
+                    <div className="relative flex flex-col gap-0.5 px-2.5 pb-2.5 pt-2">
                         <b className="truncate text-sm font-bold text-ink-900">{user.user_nickname}</b>
                         <span className="truncate text-xs text-ink-500">{user.user_email}</span>
                     </div>
@@ -135,24 +127,37 @@ function ProfileMenu({ user, variant }: { user: User; variant: "dark" | "white" 
                         role="menuitem"
                         tabIndex={open ? 0 : -1}
                         onClick={() => setOpen(false)}
-                        className={`relative flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] font-medium text-ink-900 outline-none hover:bg-surface focus-visible:bg-surface ${itemBase} ${itemState(1)}`}
+                        className="relative flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] font-medium text-ink-900 outline-none hover:bg-surface focus-visible:bg-surface"
                     >
                         <UserRound className="size-[18px] shrink-0 text-ink-500" strokeWidth={1.6} aria-hidden="true" />
                         마이페이지
                     </Link>
+                    <Link
+                        ref={(el) => {
+                            itemRefs.current[1] = el;
+                        }}
+                        href="/subscription"
+                        role="menuitem"
+                        tabIndex={open ? 0 : -1}
+                        onClick={() => setOpen(false)}
+                        className="relative flex h-[36px] w-full items-center gap-[10px] rounded-[10px] px-[10px] text-[13.5px] font-medium text-[#0b7468] outline-none hover:bg-[#eaf8f6] focus-visible:bg-[#eaf8f6]"
+                    >
+                        <Crown className="size-[18px] shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                        구독하기
+                    </Link>
                     <div
                         role="separator"
-                        className={`relative mx-1 my-1.5 h-px bg-line ${itemBase} ${itemState(2)}`}
+                        className="relative mx-1 my-1.5 h-px bg-line"
                     />
                     <button
                         ref={(el) => {
-                            itemRefs.current[1] = el;
+                            itemRefs.current[2] = el;
                         }}
                         type="button"
                         role="menuitem"
                         tabIndex={open ? 0 : -1}
                         onClick={handleLogout}
-                        className={`relative flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[13.5px] font-medium text-danger outline-none hover:bg-danger-bg focus-visible:bg-danger-bg ${itemBase} ${itemState(3)}`}
+                        className="relative flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[13.5px] font-medium text-danger outline-none hover:bg-danger-bg focus-visible:bg-danger-bg"
                     >
                         <LogOut className="size-[18px] shrink-0" strokeWidth={1.6} aria-hidden="true" />
                         로그아웃

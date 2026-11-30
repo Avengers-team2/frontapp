@@ -62,7 +62,7 @@ export default function Checkout() {
     };
 
     return (
-        <main className="pt-[176px] pb-[160px] px-[24px]">
+        <main className="pt-[176px] pb-[160px] px-[40px]">
             <div className="text-center">
                 <h1 className="text-[48px] leading-[60px] font-bold text-[#111]">결제하기</h1>
                 <p className="mt-[16px] text-[18px] leading-[28px] text-[#6b6b6b]">
@@ -70,9 +70,9 @@ export default function Checkout() {
                 </p>
             </div>
 
-            <div className="mx-auto mt-[96px] flex w-full max-w-[1440px] items-start justify-center gap-[72px]">
+            <div className="mx-auto mt-[96px] flex w-full max-w-[1200px] items-start justify-center gap-[56px]">
                 {/* 결제 폼 */}
-                <div className="w-full max-w-[816px]">
+                <div className="flex-1 min-w-0">
                     <SectionTitle num="01" title="결제 수단" />
                     <div role="radiogroup" aria-label="결제 수단" className="mt-[28px] grid grid-cols-2 gap-[24px]">
                         {METHODS.map((m) => {
@@ -133,7 +133,7 @@ export default function Checkout() {
                 </div>
 
                 {/* 주문 요약 */}
-                <aside className="sticky top-[120px] w-full max-w-[552px] rounded-[20px] border border-[#e9edf2] bg-[#f7f9fb] p-[36px]">
+                <aside className="sticky top-[120px] w-[440px] shrink-0 rounded-[20px] border border-[#e9edf2] bg-[#f7f9fb] p-[36px]">
                     <h2 className="text-[24px] leading-[32px] font-bold text-[#111]">주문 요약</h2>
 
                     <dl className="mt-[28px] flex flex-col gap-[16px]">
