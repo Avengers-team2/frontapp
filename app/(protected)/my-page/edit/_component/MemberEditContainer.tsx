@@ -48,7 +48,6 @@ export default function MemberEditContainer() {
             <MyPageToast message={message} />
 
             <section className="border-b border-ink-900 pb-17.5">
-                <p className="text-lg leading-[1.6] text-ink-400">홈 › 마이페이지 › 회원정보 수정</p>
                 <h1 className="mt-3 text-5xl font-bold leading-[1.3] text-ink-900">회원정보 수정</h1>
             </section>
 

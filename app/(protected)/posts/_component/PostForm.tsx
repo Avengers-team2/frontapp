@@ -10,7 +10,6 @@ import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import AnalysisAttachSelect from "./AnalysisAttachSelect";
 import PostEditorToolbar from "./PostEditorToolbar";
 
 interface PostFormProps {
@@ -83,9 +82,6 @@ export default function PostForm({mode, params}: PostFormProps) {
     const handleCancelClick = () => {
         router.back()
     }
-
-    // 분석 결과 첨부 선택값 (화면만, 아직 백엔드로 보내지 않음)
-    const [selectedAnalysisId, setSelectedAnalysisId] = useState<number | null>(null);
 
     // ===== 내용 서식 버튼 =====
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -331,9 +327,6 @@ export default function PostForm({mode, params}: PostFormProps) {
                     </div>
                     {errors?.post_content && <p className={errorClass}>내용을 입력해 주세요.</p>}
                 </div>
-
-                {/* 분석 결과 첨부 (선택) — 프론트 화면만 */}
-                <AnalysisAttachSelect selectedId={selectedAnalysisId} onSelect={setSelectedAnalysisId} />
 
                 {/* 취소 / 등록 */}
                 <div className="flex items-center justify-end gap-2.75">

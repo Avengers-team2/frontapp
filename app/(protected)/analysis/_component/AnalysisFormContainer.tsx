@@ -9,7 +9,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { ApiError, createAnalysisInput, getAreaIndustries, type IndustryStatus } from "@/api/analysis/analysis.api";
 import {
     AnalysisFormValues, BUSINESS_STATUSES, DEFAULT_VALUES, FORM_DRAFT_KEY, FORM_RESTORE_KEY, MAX_ANALYSES, NOTE_MAX,
-    OPERATING_SLOT_HOURS, OPERATING_TIMES, SECTIONS, TARGET_AGES, TARGET_GENDERS,
+    OPERATING_SLOT_HOURS, OPERATING_TIMES, SECTIONS, STORE_SIZES, TARGET_AGES, TARGET_GENDERS,
 } from "./analysis.data";
 import AnalysisSummaryRow from "./AnalysisSummaryRow";
 import BudgetForm from "./BudgetForm";
@@ -34,7 +34,7 @@ function getFields(v: AnalysisFormValues) {
         { name: "franchise", section: "franchise", message: "프랜차이즈 여부를 선택해 주세요.", missing: v.isFranchise === "" },
         // 프랜차이즈가 "예"면 브랜드까지 골라야 한다
         { name: "brand", section: "franchise", message: "브랜드를 검색해서 선택해 주세요.", missing: v.isFranchise === "예" && v.franchiseBrand === "" },
-        { name: "deposit", section: "budget", message: "보증금을 입력해 주세요.", missing: !(v.depositMax > 0) },
+        { name: "deposit", section: "budget", message: "창업 예산을 확인하고 조정해 주세요.", missing: !v.budgetTouched || !(v.depositMax > 0) },
         { name: "size", section: "size", message: "매장 규모를 선택해 주세요.", missing: v.storeSize === "" },
         { name: "time", section: "time", message: "영업 시작·종료 시간을 골라 주세요.", missing: !v.timeUndecided && (v.openTime === "" || v.closeTime === "" || v.openTime === v.closeTime) },
         { name: "days", section: "time", message: "영업 요일을 선택해 주세요.", missing: v.operatingDays.length === 0 },
@@ -90,13 +90,24 @@ function toSlots(v: AnalysisFormValues) {
     });
 }
 
-function summarize(v: AnalysisFormValues) {
+function summaryLines(v: AnalysisFormValues) {
     const money = (n: number) => (n >= 10000 ? `${(n / 10000).toLocaleString()}억` : `${n.toLocaleString()}만`);
-    const detail = [
-        v.industrySmall && `${v.industryMid} › ${v.industrySmall}`,
-        v.depositMax > 0 && `보증금 ${money(v.depositMin)}~${money(v.depositMax)}`,
-    ].filter(Boolean);
-    return { title: v.areaName || "희망 지역 미선택", detail: detail.join(" · ") };
+    const size = STORE_SIZES.find((s) => s.value === v.storeSize);
+    const time = v.timeUndecided ? "미정" : v.openTime && v.closeTime ? `${v.openTime} ~ ${v.closeTime}` : "";
+    const days = v.operatingDays.join(" · ");
+    const franchise = v.isFranchise === "예" ? (v.franchiseBrand ? `예 · ${v.franchiseBrand}` : "예") : v.isFranchise;
+    const values: Record<string, string> = {
+        status: v.businessStatus,
+        area: v.areaName,
+        industry: v.industrySmall ? `${v.industryLarge} › ${v.industryMid} › ${v.industrySmall}` : "",
+        franchise,
+        budget: v.budgetTouched && v.depositMax > 0 ? `${money(v.depositMin)}원 ~ ${money(v.depositMax)}원` : "",
+        size: size ? `${size.label} (${size.desc})` : "",
+        time: [time, days].filter(Boolean).join(" / "),
+        target: [v.targetAges.join(" · "), v.targetGenders.join(" · ")].filter(Boolean).join(" / "),
+        note: v.extraNote.trim(),
+    };
+    return SECTIONS.filter((s) => s.required || values[s.id]).map((s) => ({ label: s.label, value: values[s.id] ?? "" }));
 }
 
 function toPayload(v: AnalysisFormValues) {
@@ -212,31 +223,89 @@ export default function AnalysisFormContainer() {
     const shake = (name: FieldName) => shakeClass(shakeKey, errorOf(name));
     const [analyses, setAnalyses] = useState<AnalysisFormValues[]>(() => [freshValues()]);
     const [openIndex, setOpenIndex] = useState(0);
-    const [focusRequest, setFocusRequest] = useState<{ id: string; n: number } | null>(null);
-    const list = analyses.map((a, i) => (i === openIndex ? values : a));
+    const [collapsed, setCollapsed] = useState(false);
+    const [focusRequest, setFocusRequest] = useState<{ id: string; n: number; delay: number } | null>(null);
+    const [motion, setMotion] = useState<"open" | "closing" | "hidden" | "opening">("open");
+    const switching = useRef(false);
+
+    const runSwitch = (apply: () => void) => {
+        if (switching.current) return;
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            apply();
+            return;
+        }
+        switching.current = true;
+        const expand = () => {
+            apply();
+            setMotion("hidden");
+            requestAnimationFrame(() =>
+                requestAnimationFrame(() => {
+                    setMotion("opening");
+                    window.setTimeout(() => {
+                        setMotion("open");
+                        switching.current = false;
+                        requestAnimationFrame(syncDock);
+                    }, 600);
+                }),
+            );
+        };
+        if (collapsed) {
+            expand();
+            return;
+        }
+        setMotion("closing");
+        window.setTimeout(expand, 350);
+    };
+
+    const collapseAll = () => {
+        if (switching.current || collapsed) return;
+        const snapshot = analyses.map((a, i) => (i === openIndex ? values : a));
+        const finish = () => {
+            setAnalyses(snapshot);
+            setCollapsed(true);
+            setMotion("hidden");
+            setMarkedNames([]);
+            window.setTimeout(() => {
+                switching.current = false;
+                syncDock();
+            }, 600);
+        };
+        switching.current = true;
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            finish();
+            return;
+        }
+        setMotion("closing");
+        window.setTimeout(finish, 350);
+    };
+    const list = collapsed ? analyses : analyses.map((a, i) => (i === openIndex ? values : a));
 
     useEffect(() => {
         if (!focusRequest) return;
         const timer = window.setTimeout(() => {
-            if (focusRequest.id !== "analysis-open") {
+            if (!focusRequest.id.startsWith("analysis-")) {
                 goToField(focusRequest.id);
                 return;
             }
-            const el = document.getElementById("analysis-open");
+            const el = document.getElementById(focusRequest.id);
             if (el) scrollToY(el.getBoundingClientRect().top + window.scrollY - 128);
-        }, 200);
+        }, focusRequest.delay);
         return () => window.clearTimeout(timer);
     }, [focusRequest]);
-    const requestFocus = (id: string) => setFocusRequest((prev) => ({ id, n: (prev?.n ?? 0) + 1 }));
+    const requestFocus = (id: string, delay = 200) => setFocusRequest((prev) => ({ id, n: (prev?.n ?? 0) + 1, delay }));
 
     const openAnalysis = (index: number, marks: FieldName[] = []) => {
-        if (index === openIndex && marks.length === 0) return;
-        setAnalyses(list);
-        reset(list[index]);
-        setOpenIndex(index);
-        setMarkedNames(marks);
-        if (marks.length > 0) setShakeKey((k) => k + 1);
-        requestFocus(marks.length > 0 ? fieldId(marks[0]) : "analysis-open");
+        if (!collapsed && index === openIndex && marks.length === 0) return;
+        const snapshot = list;
+        runSwitch(() => {
+            setCollapsed(false);
+            setAnalyses(snapshot);
+            reset(snapshot[index]);
+            setOpenIndex(index);
+            setMarkedNames(marks);
+            if (marks.length > 0) setShakeKey((k) => k + 1);
+            requestFocus(marks.length > 0 ? fieldId(marks[0]) : "analysis-open", marks.length > 0 ? 650 : 100);
+        });
     };
 
     const markCurrent = () => {
@@ -246,29 +315,37 @@ export default function AnalysisFormContainer() {
     };
 
     const addAnalysis = () => {
-        if (missing.length > 0) {
+        if (!collapsed && missing.length > 0) {
             markCurrent();
             return;
         }
         if (list.length >= MAX_ANALYSES) return;
         const next = [...list, freshValues()];
-        setAnalyses(next);
-        reset(next[next.length - 1]);
-        setOpenIndex(next.length - 1);
-        setMarkedNames([]);
-        requestFocus("analysis-open");
+        runSwitch(() => {
+            setCollapsed(false);
+            setAnalyses(next);
+            reset(next[next.length - 1]);
+            setOpenIndex(next.length - 1);
+            setMarkedNames([]);
+            requestFocus("analysis-list", 100);
+        });
     };
 
     const removeAnalysis = (index: number) => {
         if (!window.confirm(`분석 ${index + 1}을(를) 삭제할까요? 입력한 내용이 사라집니다.`)) return;
         const next = list.filter((_, i) => i !== index);
         const nextOpen = index < openIndex ? openIndex - 1 : index === openIndex ? Math.min(index, next.length - 1) : openIndex;
-        setAnalyses(next);
-        setOpenIndex(nextOpen);
-        if (index === openIndex) {
+        if (collapsed || index !== openIndex) {
+            setAnalyses(next);
+            setOpenIndex(nextOpen);
+            return;
+        }
+        runSwitch(() => {
+            setAnalyses(next);
+            setOpenIndex(nextOpen);
             reset(next[nextOpen]);
             setMarkedNames([]);
-        }
+        });
     };
 
     // 벗어났다 돌아오면 오류 표시는 지운다 (입력한 값은 그대로 남는다)
@@ -283,10 +360,16 @@ export default function AnalysisFormContainer() {
     // 아래 56px 은 버튼의 bottom-14 와 같고, 위는 크게 잡아 화면 위로 지나간 경우도 도착으로 본다
     const dockRef = useRef<HTMLDivElement>(null);
     const [docked, setDocked] = useState(false);
+    const syncDock = () => {
+        const el = dockRef.current;
+        if (el) setDocked(el.getBoundingClientRect().top < window.innerHeight - 56);
+    };
     useEffect(() => {
         const el = dockRef.current;
         if (!el) return;
-        const observer = new IntersectionObserver(([entry]) => setDocked(entry.isIntersecting), {
+        const observer = new IntersectionObserver(([entry]) => {
+            if (!switching.current) setDocked(entry.isIntersecting);
+        }, {
             rootMargin: "100000px 0px -56px 0px",
         });
         observer.observe(el);
@@ -303,7 +386,7 @@ export default function AnalysisFormContainer() {
         const all = list.map((v, i) => (i === openIndex ? current : v));
         // 빈 칸이 있으면 흔들고 첫 번째 빈 칸으로 부드럽게 이동한다
         const firstBad = all.findIndex((v) => missingOf(v).length > 0);
-        if (firstBad === openIndex) {
+        if (!collapsed && firstBad === openIndex) {
             markCurrent();
             return;
         }
@@ -387,7 +470,9 @@ export default function AnalysisFormContainer() {
 
             <div className="bg-white px-[5%] overflow-x-clip">
                 <div className="mx-auto flex w-full max-w-[1440px] gap-16 pb-24">
-                    <SectionNav />
+                    <div className={`shrink-0 transition-opacity duration-300 ${collapsed ? "pointer-events-none opacity-30" : ""}`}>
+                        <SectionNav key={openIndex} />
+                    </div>
 
                     <form
                         onSubmit={handleSubmit(onSubmit)}
@@ -398,157 +483,175 @@ export default function AnalysisFormContainer() {
                         noValidate
                         className="min-w-0 flex-1 pt-10"
                     >
-                        <div id="analysis-open" className="scroll-mt-32 space-y-3">
-                            {list.map((v, i) => (
-                                <AnalysisSummaryRow
-                                    key={i}
-                                    index={i}
-                                    open={i === openIndex}
-                                    {...summarize(v)}
-                                    done={i === openIndex ? done : doneOf(v)}
-                                    total={REQUIRED_TOTAL}
-                                    canRemove={list.length > 1}
-                                    onOpen={() => openAnalysis(i)}
-                                    onRemove={() => removeAnalysis(i)}
-                                />
+                        <div id="analysis-list" className="scroll-mt-32 space-y-4">
+                            {list.slice(0, collapsed ? list.length : openIndex).map((v, i) => (
+                                <AnalysisSummaryRow key={i} index={i} open={false} lines={summaryLines(v)} done={doneOf(v)} total={REQUIRED_TOTAL}
+                                    canRemove={list.length > 1} onOpen={() => openAnalysis(i)} onRemove={() => removeAnalysis(i)} />
                             ))}
+                            {!collapsed && (
+                                <div id="analysis-open" className="scroll-mt-32">
+                                    <AnalysisSummaryRow index={openIndex} open lines={[]} done={done} total={REQUIRED_TOTAL}
+                                        canRemove={list.length > 1} onOpen={collapseAll} onRemove={() => removeAnalysis(openIndex)} />
+                                </div>
+                            )}
                         </div>
 
-                        <FormSection id="status" title="분석 목적" required>
-                            <div id={fieldId("status")} className={shake("status")}>
-                                <ChipGroup options={BUSINESS_STATUSES} value={values.businessStatus}
-                                    invalid={errorOf("status")} onChange={(v) => set({ businessStatus: v })} />
+                        <div
+                            className={`grid transition-[grid-template-rows,opacity] ease-in-out ${
+                                motion === "closing" ? "duration-300" : "duration-500"
+                            } ${motion === "open" || motion === "opening" ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+                        >
+                            <div key={openIndex} className={`min-h-0 ${motion === "open" ? "" : "overflow-hidden"}`}>
+                                <FormSection id="status" title="분석 목적" required>
+                                    <div id={fieldId("status")} className={shake("status")}>
+                                        <ChipGroup options={BUSINESS_STATUSES} value={values.businessStatus}
+                                            invalid={errorOf("status")} onChange={(v) => set({ businessStatus: v })} />
+                                    </div>
+                                    <FieldMessage message={messageOf("status")} />
+                                </FormSection>
+
+                                <FormSection id="area" title="희망 지역" required>
+                                    <div id={fieldId("area")} className={shake("area")}>
+                                        <AreaSearch
+                                            areaName={values.areaName}
+                                            selected={values.areaCode !== ""}
+                                            invalid={errorOf("area")}
+                                            openRequest={areaRequest}
+                                            onSelect={(a) => set({ areaCode: a.code, areaName: a.name })}
+                                            onClear={() => set({ areaCode: "", areaName: "" })}
+                                        />
+                                    </div>
+                                    <FieldMessage message={messageOf("area")} />
+                                </FormSection>
+
+                                <FormSection id="industry" title="업종" required>
+                                    <div id={fieldId("industry")} className={shake("industry")}>
+                                        <IndustrySelect
+                                            value={{ large: values.industryLarge, mid: values.industryMid, small: values.industrySmall }}
+                                            invalid={errorOf("industry")}
+                                            onChange={(v) => set({ industryLarge: v.large, industryMid: v.mid, industrySmall: v.small })}
+                                            statusOf={statusOf}
+                                        />
+                                    </div>
+                                    <FieldMessage message={messageOf("industry")} />
+                                </FormSection>
+
+                                <FormSection id="franchise" title="프랜차이즈 여부" required>
+                                    <FranchiseField
+                                        isFranchise={values.isFranchise}
+                                        brand={values.franchiseBrand}
+                                        brandCategory={values.franchiseCategory}
+                                        onChangeIsFranchise={(v) => set({ isFranchise: v })}
+                                        onChangeBrand={(b) => set({ franchiseBrand: b.name, franchiseCategory: b.category })}
+                                        fieldId={fieldId}
+                                        shake={shake}
+                                        errorOf={errorOf}
+                                        messageOf={messageOf}
+                                    />
+                                </FormSection>
+
+                                <FormSection id="budget" title="창업 예산" required>
+                                    <BudgetForm
+                                        value={{ depositMin: values.depositMin, depositMax: values.depositMax }}
+                                        onChange={(v) => set({ ...v, budgetTouched: true })}
+                                        fieldId={fieldId}
+                                        shake={shake}
+                                        messageOf={messageOf}
+                                    />
+                                </FormSection>
+
+                                <FormSection id="size" title="매장 규모" required>
+                                    <div id={fieldId("size")} className={shake("size")}>
+                                        <StoreSizeSelect value={values.storeSize} invalid={errorOf("size")}
+                                            onChange={(v) => set({ storeSize: v })} />
+                                    </div>
+                                    <FieldMessage message={messageOf("size")} />
+                                </FormSection>
+
+                                <FormSection id="time" title="운영 시간" required>
+                                    <OperatingTimeField
+                                        value={{
+                                            openTime: values.openTime,
+                                            closeTime: values.closeTime,
+                                            timeUndecided: values.timeUndecided,
+                                            operatingDays: values.operatingDays,
+                                        }}
+                                        onChange={(patch) => set(patch)}
+                                        fieldId={fieldId}
+                                        shake={shake}
+                                        errorOf={errorOf}
+                                        messageOf={messageOf}
+                                    />
+                                </FormSection>
+
+                                <FormSection id="target" title="주요 타깃 고객층" required>
+                                    <div id={fieldId("ages")}>
+                                        <p className="mb-3 text-[15px] font-semibold text-ink-800">
+                                            연령대 <span className="ml-1 text-[13px] font-normal text-ink-300">복수 선택</span>
+                                        </p>
+                                        <div className={shake("ages")}>
+                                            <ChipGroup multiple allLabel="전체" options={TARGET_AGES} value={values.targetAges}
+                                                invalid={errorOf("ages")} onChange={(v) => set({ targetAges: v })} />
+                                        </div>
+                                        <FieldMessage message={messageOf("ages")} />
+                                    </div>
+                                    <div id={fieldId("gender")} className="mt-8">
+                                        <p className="mb-3 text-[15px] font-semibold text-ink-800">성별</p>
+                                        <div className={shake("gender")}>
+                                            <ChipGroup multiple allLabel="전체" options={TARGET_GENDERS} value={values.targetGenders}
+                                                invalid={errorOf("gender")} onChange={(v) => set({ targetGenders: v })} />
+                                        </div>
+                                        <FieldMessage message={messageOf("gender")} />
+                                    </div>
+                                </FormSection>
+
+                                <FormSection id="note" title="추가 의견" hint="선택"
+                                    description="분석할 때 함께 참고할 내용을 자유롭게 적어 주세요. 입력한 의견은 분석 요청과 함께 저장됩니다.">
+                                    <div id={fieldId("note")} className={`${shake("note")} rounded-lg border p-4 ${values.extraNote.length > NOTE_MAX ? "border-danger" : "border-line focus-within:border-sub"}`}>
+                                        <textarea
+                                            {...register("extraNote")}
+                                            rows={4}
+                                            placeholder="텍스트를 입력하세요."
+                                            className="w-full resize-none text-[15px] outline-none placeholder:text-ink-200"
+                                        />
+                                        <p className={`text-right text-[13px] ${values.extraNote.length > NOTE_MAX ? "text-danger" : "text-ink-300"}`}>
+                                            {values.extraNote.length} / {NOTE_MAX}자
+                                        </p>
+                                    </div>
+                                    {values.extraNote.length > NOTE_MAX && (
+                                        <p className="mt-2 text-[13px] text-danger">{NOTE_MAX}자까지 입력할 수 있습니다. {values.extraNote.length - NOTE_MAX}자를 줄여 주세요.</p>
+                                    )}
+                                </FormSection>
+
                             </div>
-                            <FieldMessage message={messageOf("status")} />
-                        </FormSection>
+                        </div>
 
-                        <FormSection id="area" title="희망 지역" required>
-                            <div id={fieldId("area")} className={shake("area")}>
-                                <AreaSearch
-                                    areaName={values.areaName}
-                                    selected={values.areaCode !== ""}
-                                    invalid={errorOf("area")}
-                                    openRequest={areaRequest}
-                                    onSelect={(a) => set({ areaCode: a.code, areaName: a.name })}
-                                    onClear={() => set({ areaCode: "", areaName: "" })}
-                                />
+                        {!collapsed && list.length > openIndex + 1 && (
+                            <div className="mt-10 space-y-4">
+                                {list.slice(openIndex + 1).map((v, k) => {
+                                    const i = openIndex + 1 + k;
+                                    return (
+                                        <AnalysisSummaryRow key={i} index={i} open={false} lines={summaryLines(v)} done={doneOf(v)} total={REQUIRED_TOTAL}
+                                            canRemove={list.length > 1} onOpen={() => openAnalysis(i)} onRemove={() => removeAnalysis(i)} />
+                                    );
+                                })}
                             </div>
-                            <FieldMessage message={messageOf("area")} />
-                        </FormSection>
+                        )}
 
-                        <FormSection id="industry" title="업종" required>
-                            <div id={fieldId("industry")} className={shake("industry")}>
-                                <IndustrySelect
-                                    value={{ large: values.industryLarge, mid: values.industryMid, small: values.industrySmall }}
-                                    invalid={errorOf("industry")}
-                                    onChange={(v) => set({ industryLarge: v.large, industryMid: v.mid, industrySmall: v.small })}
-                                    statusOf={statusOf}
-                                />
-                            </div>
-                            <FieldMessage message={messageOf("industry")} />
-                        </FormSection>
-
-                        <FormSection id="franchise" title="프랜차이즈 여부" required>
-                            <FranchiseField
-                                isFranchise={values.isFranchise}
-                                brand={values.franchiseBrand}
-                                brandCategory={values.franchiseCategory}
-                                onChangeIsFranchise={(v) => set({ isFranchise: v })}
-                                onChangeBrand={(b) => set({ franchiseBrand: b.name, franchiseCategory: b.category })}
-                                fieldId={fieldId}
-                                shake={shake}
-                                errorOf={errorOf}
-                                messageOf={messageOf}
-                            />
-                        </FormSection>
-
-                        <FormSection id="budget" title="창업 예산" required>
-                            <BudgetForm
-                                value={{ depositMin: values.depositMin, depositMax: values.depositMax }}
-                                onChange={(v) => set(v)}
-                                fieldId={fieldId}
-                                shake={shake}
-                                messageOf={messageOf}
-                            />
-                        </FormSection>
-
-                        <FormSection id="size" title="매장 규모" required>
-                            <div id={fieldId("size")} className={shake("size")}>
-                                <StoreSizeSelect value={values.storeSize} invalid={errorOf("size")}
-                                    onChange={(v) => set({ storeSize: v })} />
-                            </div>
-                            <FieldMessage message={messageOf("size")} />
-                        </FormSection>
-
-                        <FormSection id="time" title="운영 시간" required>
-                            <OperatingTimeField
-                                value={{
-                                    openTime: values.openTime,
-                                    closeTime: values.closeTime,
-                                    timeUndecided: values.timeUndecided,
-                                    operatingDays: values.operatingDays,
-                                }}
-                                onChange={(patch) => set(patch)}
-                                fieldId={fieldId}
-                                shake={shake}
-                                errorOf={errorOf}
-                                messageOf={messageOf}
-                            />
-                        </FormSection>
-
-                        <FormSection id="target" title="주요 타깃 고객층" required>
-                            <div id={fieldId("ages")}>
-                                <p className="mb-3 text-[15px] font-semibold text-ink-800">
-                                    연령대 <span className="ml-1 text-[13px] font-normal text-ink-300">복수 선택</span>
-                                </p>
-                                <div className={shake("ages")}>
-                                    <ChipGroup multiple allLabel="전체" options={TARGET_AGES} value={values.targetAges}
-                                        invalid={errorOf("ages")} onChange={(v) => set({ targetAges: v })} />
-                                </div>
-                                <FieldMessage message={messageOf("ages")} />
-                            </div>
-                            <div id={fieldId("gender")} className="mt-8">
-                                <p className="mb-3 text-[15px] font-semibold text-ink-800">성별</p>
-                                <div className={shake("gender")}>
-                                    <ChipGroup multiple allLabel="전체" options={TARGET_GENDERS} value={values.targetGenders}
-                                        invalid={errorOf("gender")} onChange={(v) => set({ targetGenders: v })} />
-                                </div>
-                                <FieldMessage message={messageOf("gender")} />
-                            </div>
-                        </FormSection>
-
-                        <FormSection id="note" title="추가 의견" hint="선택"
-                            description="분석할 때 함께 참고할 내용을 자유롭게 적어 주세요. 입력한 의견은 분석 요청과 함께 저장됩니다.">
-                            <div id={fieldId("note")} className={`${shake("note")} rounded-lg border p-4 ${values.extraNote.length > NOTE_MAX ? "border-danger" : "border-line focus-within:border-sub"}`}>
-                                <textarea
-                                    {...register("extraNote")}
-                                    rows={4}
-                                    placeholder="텍스트를 입력하세요."
-                                    className="w-full resize-none text-[15px] outline-none placeholder:text-ink-200"
-                                />
-                                <p className={`text-right text-[13px] ${values.extraNote.length > NOTE_MAX ? "text-danger" : "text-ink-300"}`}>
-                                    {values.extraNote.length} / {NOTE_MAX}자
-                                </p>
-                            </div>
-                            {values.extraNote.length > NOTE_MAX && (
-                                <p className="mt-2 text-[13px] text-danger">{NOTE_MAX}자까지 입력할 수 있습니다. {values.extraNote.length - NOTE_MAX}자를 줄여 주세요.</p>
-                            )}
-                        </FormSection>
-
-                        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-dashed border-line px-6 py-5">
+                        <div className="mt-6 flex flex-wrap items-center gap-5 rounded-2xl border border-dashed border-line px-6 py-5">
+                            <button
+                                type="button"
+                                onClick={addAnalysis}
+                                disabled={list.length >= MAX_ANALYSES || busy}
+                                className="rounded-xl bg-main px-6 py-3 text-[17px] font-bold text-white shadow-md transition-colors hover:bg-sub disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-300 disabled:shadow-none"
+                            >
+                                + 새 분석 추가하기
+                            </button>
                             <p className="text-[15px] text-ink-400">
                                 {list.length >= MAX_ANALYSES
                                     ? `분석은 최대 ${MAX_ANALYSES}개까지 한 번에 요청할 수 있어요.`
                                     : `다른 상권·업종도 함께 보고 싶다면 분석을 추가하세요. (최대 ${MAX_ANALYSES}개)`}
                             </p>
-                            <button
-                                type="button"
-                                onClick={addAnalysis}
-                                disabled={list.length >= MAX_ANALYSES || busy}
-                                className="rounded-xl border border-main px-5 py-2.5 text-[16px] font-semibold text-main transition-colors hover:bg-main hover:text-white disabled:cursor-not-allowed disabled:border-line disabled:text-ink-300 disabled:hover:bg-transparent"
-                            >
-                                + 분석 저장 및 추가
-                            </button>
                         </div>
 
                         {/* 스크롤하는 동안 화면 오른쪽 아래에 붙어 따라다니고, 폼 끝에서는 제자리에 멈춘다 (푸터를 덮지 않는다) */}

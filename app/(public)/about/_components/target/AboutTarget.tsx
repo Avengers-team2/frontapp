@@ -12,7 +12,8 @@ const TARGETS = [
 ];
 
 const HEADER_H = 80; // 헤더 높이
-const STEP_PX = 360; // 항목 하나를 넘기는 데 필요한 스크롤 거리
+const STEP_PX = 600; // 항목 하나를 넘기는 데 필요한 스크롤 거리
+const END_HOLD = 400; // 마지막 항목에서 머무는 여분 스크롤 거리 (px)
 const ITEM_H = 80; // 목록 한 줄 높이
 
 export default function AboutTarget() {
@@ -51,8 +52,8 @@ export default function AboutTarget() {
         <section
             ref={sectionRef}
             className="relative bg-white"
-            // 고정 화면 높이 + 항목 수만큼의 스크롤 거리
-            style={{ height: `calc(100vh - ${HEADER_H}px + ${STEP_PX * count}px)` }}
+            // 고정 화면 높이 + 항목 수만큼의 스크롤 거리 + 마지막 항목 여분 구간
+            style={{ height: `calc(100vh - ${HEADER_H}px + ${STEP_PX * count + END_HOLD}px)` }}
         >
             <div className="sticky top-[80px] h-[calc(100vh-80px)] flex flex-col items-center justify-start pt-[120px] px-[24px]">
                 <h2 className="text-[56px] leading-[72px] font-bold text-[#111] text-center">

@@ -1,10 +1,10 @@
 "use client"
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FIT } from "../_lib/fit";
+import { getMySubscription, isPremium as checkPremium } from "../../subscription/_lib/subscription";
 import {
-    MOCK,
     ApiError,
     validateFile,
     uploadReportFile,
@@ -22,6 +22,7 @@ import PlanGuideModal from "./modals/PlanGuideModal";
 import LoginRequiredModal from "./modals/LoginRequiredModals";
 import PremiumModal from "./modals/PremiumModal";
 import LiquidSubmitButton from "@/app/(protected)/analysis/_component/LiquidSubmitButton";
+import useAuthStore from "@/stores/useAuthStore";
 
 type ModalType = null | "progress" | "login" | "premium" | "guide";
 
@@ -42,9 +43,48 @@ const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
 export default function ReportJob({ resumeJobId }: Props) {
     const router = useRouter();
 
-    // TODO: 팀 로그인 상태 · 구독 여부로 교체 (지금은 _lib/reportJob.ts의 MOCK 값)
-    const isLoggedIn = MOCK.loggedIn;
-    const isPremium = MOCK.premium;
+    // 팀 auth store의 로그인 상태. 저장된 값은 브라우저에서만 읽히므로
+    // HeaderAuth처럼 mounted 이후에만 사용해 서버 렌더링과 어긋나지 않게 한다
+    const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+    const [mounted, setMounted] = useState(false);
+    useEffect(() => {
+        setMounted(true);
+    }, []);
+    const isLoggedIn = mounted && isAuthenticated;
+    // 구독 여부 (null = 확인 중)
+    const [premium, setPremium] = useState<boolean | null>(null);
+
+    // 구독 확인은 이 함수 하나만 쓴다 (마이페이지·결제와 같은 getMySubscription 결과)
+    // canUpload와 handleStart 모두 이 결과를 사용한다
+    const refreshPremium = useCallback(async (): Promise<boolean> => {
+        try {
+            const { subscription } = await getMySubscription();
+            const ok = checkPremium(subscription);
+            setPremium(ok);
+            return ok;
+        } catch {
+            setPremium(false);
+            return false;
+        }
+    }, []);
+
+    // 로그인 시 확인, 결제 후 이 탭/페이지로 돌아올 때 다시 확인
+    useEffect(() => {
+        if (!isLoggedIn) {
+            setPremium(null);
+            return;
+        }
+        refreshPremium();
+        const onShow = () => {
+            if (document.visibilityState === "visible") refreshPremium();
+        };
+        document.addEventListener("visibilitychange", onShow);
+        window.addEventListener("focus", onShow);
+        return () => {
+            document.removeEventListener("visibilitychange", onShow);
+            window.removeEventListener("focus", onShow);
+        };
+    }, [isLoggedIn, refreshPremium]);
 
     const [job, setJob] = useState<Job | null>(null);                                       // 서버에 올라간 요청
     const [pendingFile, setPendingFile] = useState<{ name: string; size: number } | null>(null); // 업로드 중 표시용
@@ -171,7 +211,8 @@ export default function ReportJob({ resumeJobId }: Props) {
         if (!job || uploading || uploadError || starting || sent) return;
         if (job.status !== "PENDING") return;
         if (!isLoggedIn) return setModal("login");
-        if (!isPremium) return setModal("premium");
+
+        if (!(await refreshPremium())) return setModal("premium");
 
         setStarting(true);
         try {
@@ -250,15 +291,19 @@ export default function ReportJob({ resumeJobId }: Props) {
                     <div className="mt-[129px]">
                         <FileDropBox
                             error={uploadError}
-                            canUpload={isLoggedIn}
-                            onBlocked={() => setModal("login")}
+                            canUpload={isLoggedIn && premium === true}
+                            onBlocked={async () => {
+                                if (!isLoggedIn) return setModal("login");
+                                // 결제 직후라면 최신 상태를 확인해 막혀 있던 업로드를 풀어 준다
+                                if (!(await refreshPremium())) setModal("premium");
+                            }}
                             onFile={handleFile}
                         />
                     </div>
 
                     {/* 기획서 작성 가이드 (양식 · 예시 내려받기) */}
                     <div className="mt-[16px] flex flex-col items-end">
-                        <p className="text-[16px] text-[#6b6b6b]">어떻게 써야 하나요?</p>
+                        <p className="text-[16px] text-[#6b6b6b]">이렇게 쓰면 좋아요!</p>
                         <button
                             type="button"
                             onClick={() => setModal("guide")}
