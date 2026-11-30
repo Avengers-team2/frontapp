@@ -7,7 +7,6 @@ import { ApiError, getAreaPolygon } from "@/api/analysis/analysis.api";
 import { FORM_RESTORE_KEY } from "../../../_component/analysis.data";
 import KakaoMap from "./KakaoMap";
 import type { StoresState } from "./useAreaStores";
-import { formatDataMonth } from "./result/StoreCompetitionCard";
 import AreaLocator, { type LocatorState } from "./AreaLocator";
 
 // 지도 영역. 카카오맵 위에 검색 조건 카드를 띄운다. stores 가 오면 선택 업종 점포를 마커로 보여준다.
@@ -112,28 +111,6 @@ export default function MapContainer({ stores }: { stores?: StoresState }) {
             <p role="status" className="text-ink-500">
               {stores.errorMessage}
             </p>
-          ) : storeData ? (
-            <div className="space-y-1.5">
-              <p className="font-bold text-ink-900">
-                {storeData.industry_name} 점포 {storeData.summary.same_industry_count}곳
-              </p>
-              <ul className="space-y-1">
-                <li className="flex items-center gap-2">
-                  <i className="size-2.5 shrink-0 rounded-full bg-[#1F3A5F] not-italic ring-2 ring-white" />
-                  일반 점포 {storeData.summary.independent_count}곳
-                </li>
-                <li className="flex items-center gap-2">
-                  <i className="size-2.5 shrink-0 rotate-45 bg-warning not-italic" />
-                  프랜차이즈로 보이는 점포 {storeData.summary.franchise_count}곳
-                </li>
-                {storeData.franchise_stores.some((s) => s.is_my_brand) && (
-                  <li className="flex items-center gap-2">
-                    <i className="size-3.5 shrink-0 rotate-45 border-2 border-navy-850 bg-warning not-italic" />내 브랜드 점포
-                  </li>
-                )}
-              </ul>
-              <p className="text-ink-400">{formatDataMonth(storeData.data_month)} 기준</p>
-            </div>
           ) : null}
         </div>
       )}

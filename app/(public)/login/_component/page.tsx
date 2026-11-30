@@ -102,7 +102,7 @@ export default function Login() {
 
     return (
         <div className="flex justify-center items-center px-4 pt-[150px] pb-[120px] min-h-screen bg-white px-[5%]">
-            <div className="flex flex-col justify-center items-center w-full max-w-[700px]">
+            <div className="flex flex-col justify-center items-center w-full max-w-[500px]">
                 <h1 className="text-[40px] font-bold text-[#0B1B33]">로그인</h1>
 
                 <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate className="mt-[64px] flex w-full flex-col">

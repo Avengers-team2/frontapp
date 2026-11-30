@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import ScoreSummary from "../ScoreSummary";
 import { useInView } from "@/app/(protected)/report-job/_components/Reveal";
-import type { ChartItem, PreStartupResultView } from "@/types/analysis-result";
-import { BarList, ColumnChart, CompareTable, OpenCloseChart, SplitBar } from "./charts";
+import type { ChartItem, PredictionNote, PreStartupResultView } from "@/types/analysis-result";
+import { BarList, ColumnChart, OpenCloseChart, SplitBar } from "./charts";
 import Card from "./Card";
 import { AgeSummary, FootHourSummary, OpenCloseSummary, SalesHourSummary, WeekdaySummary } from "./Summaries";
 import InfoPanel from "./InfoPanel";
@@ -161,7 +161,7 @@ function StatGrid({ stats }: { stats: { label: string; value: string; note?: str
   const { ref, inView } = useInView<HTMLDivElement>(0.4);
 
   return (
-    <div ref={ref} className="grid grid-cols-3 gap-2.5 text-xs text-ink-500">
+    <div ref={ref} className="grid grid-cols-2 gap-2.5 text-xs text-ink-500">
       {stats.map((stat) => (
         <StatCell key={stat.label} stat={stat} inView={inView} />
       ))}
@@ -171,8 +171,26 @@ function StatGrid({ stats }: { stats: { label: string; value: string; note?: str
 
 const has = (items?: ChartItem[]) => !!items && items.length > 0;
 
+// 예측 카드: 예측 매출과 같은 연령의 현재 매출을 나란히 보여 준다. 변화율은 이 카드 안에서만 보여 준다.
+function PredictionCard({ prediction }: { prediction: PredictionNote }) {
+  const tile = "space-y-1 rounded-2xl p-3.5";
+  return (
+    <Card title="예측 매출">
+      <div className="text-xs text-ink-500">
+        <div className={`${tile} bg-point-blue-50`}>
+          <p>분기 매출 예측</p>
+          <p className="text-xl font-bold text-main-dark">{prediction.value}</p>
+        </div>
+      </div>
+      <p className="text-xs leading-relaxed text-ink-400">
+        근거: {prediction.baseQuarter.replace(/^\d{4}년 /, "")} 실제 매출 대비 다음 분기 예측 매출 (변화율 = 예측 ÷ 현재 − 1)
+      </p>
+    </Card>
+  );
+}
+
 export default function PreStartupResult({ result, stores, insights }: PreStartupResultProps) {
-  const { evidence, footTraffic } = result;
+  const { footTraffic } = result;
   const hasSales = has(result.salesByWeekday) || has(result.salesByHour);
   const hasCustomer = has(result.customerByAge) || has(result.customerByGender);
   const hasFoot = !!footTraffic && (has(footTraffic.byAge) || has(footTraffic.byHour) || has(footTraffic.byWeekday));
@@ -212,6 +230,9 @@ export default function PreStartupResult({ result, stores, insights }: PreStartu
         }
       />
 
+      {/* 예측 매출: 항목별 점수 바로 아래 */}
+      {result.prediction && <PredictionCard prediction={result.prediction} />}
+
       {result.kind === "noData" && (
         <InfoPanel
           infoPanel={result.infoPanel}
@@ -222,16 +243,11 @@ export default function PreStartupResult({ result, stores, insights }: PreStartu
 
       {/* 지금 이 상권의 같은 업종 점포 현황 (점수가 없는 noData 에서도 보여준다) */}
       {stores && (stores.isLoading || stores.errorMessage || stores.data) && (
-        <Card title="지금 점포 현황">
+        <Card title="선택한 상권·업종과 비슷한 점포 현황">
           <StoreCompetitionCard stores={stores} />
         </Card>
       )}
 
-      {evidence.stats.length > 0 && (
-        <Card title={evidence.title}>
-          <StatGrid stats={evidence.stats} />
-        </Card>
-      )}
 
       {result.competition && (
         <Card title="경쟁 현황">
@@ -309,12 +325,6 @@ export default function PreStartupResult({ result, stores, insights }: PreStartu
         </Card>
       )}
 
-      {result.compareAverage && (
-        <Card title="같은 구 · 업종 평균과 비교">
-          <CompareTable rows={result.compareAverage} />
-        </Card>
-      )}
-
       {result.risks.length > 0 && (
         <Card title="위험 요인">
           <SentenceList items={result.risks} row="bg-danger-bg/50" marker="bg-danger-strong" />
@@ -330,13 +340,6 @@ export default function PreStartupResult({ result, stores, insights }: PreStartu
       {/* 추가 정보: 점수 화면을 먼저 그리고 따로 불러온다 (업종 순위, 매출 추세, 다른 업종 추천, 상권 비교, 프랜차이즈 비중) */}
       {insights && <InsightsSection insights={insights} />}
 
-      {/* 예측 매출은 오차가 커서 강조하지 않고, 맨 아래에 작게 참고용으로만 둔다 */}
-      {result.prediction && (
-        <p className="text-xs leading-relaxed text-ink-400">
-          참고용 예측 · {result.prediction.quarter} 분기 매출 합계 약 {result.prediction.value}
-          {result.prediction.changeRate && ` (${result.prediction.changeRate})`} · 데이터 기준 {result.prediction.baseQuarter}
-        </p>
-      )}
     </div>
   );
 }

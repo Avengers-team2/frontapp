@@ -43,18 +43,27 @@ export default function StoreCompetitionCard({ stores }: { stores: StoresState }
 
   return (
     <div className="space-y-3 text-sm text-ink-800">
-      <p className="font-bold text-ink-900">
-        현재 {data.industry_name} {s.same_industry_count}곳
-        <span className="ml-1 font-normal text-ink-500">
-          (일반 {s.independent_count} · 프랜차이즈로 보이는 점포 {s.franchise_count})
-        </span>
-      </p>
+      <p className="font-bold text-ink-900">현재 {data.industry_name} {s.same_industry_count}곳</p>
+
+      {/* 지도 마커 범례 (지도 왼쪽 아래에 있던 것을 여기로 옮겼다) */}
+      <ul className="space-y-1.5 text-ink-700">
+        <li className="flex items-center gap-2">
+          <i className="size-2.5 shrink-0 rounded-full bg-[#1F3A5F] not-italic ring-2 ring-white" />
+          일반 점포 {s.independent_count}곳
+        </li>
+        <li className="flex items-center gap-2">
+          <i className="size-2.5 shrink-0 rotate-45 bg-warning not-italic" />
+          프랜차이즈로 보이는 점포 {s.franchise_count}곳
+        </li>
+        {data.franchise_stores.some((st) => st.is_my_brand) && (
+          <li className="flex items-center gap-2">
+            <i className="size-3.5 shrink-0 rotate-45 border-2 border-navy-850 bg-warning not-italic" />
+            내 브랜드 점포
+          </li>
+        )}
+      </ul>
 
       <ul className="space-y-1.5">
-        <li>
-          그중 1층 {s.first_floor_count}곳
-          {s.first_floor_ratio != null && ` (${Math.round(s.first_floor_ratio * 100)}%)`}
-        </li>
         {s.model_store_count != null && (
           <li>
             모델 기준({formatQuarter(s.model_base_quarter)}) {s.model_store_count}곳 → 현재 {s.same_industry_count}곳
@@ -62,7 +71,6 @@ export default function StoreCompetitionCard({ stores }: { stores: StoresState }
           </li>
         )}
         {s.same_brand_count != null && <li>같은 브랜드 {s.same_brand_count}곳</li>}
-        <li className="text-ink-500">이 상권 전체 점포 {s.total_store_count}곳</li>
       </ul>
 
       <div className="space-y-0.5 border-t border-line pt-3 text-[11px] leading-relaxed text-ink-400">

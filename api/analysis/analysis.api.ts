@@ -41,6 +41,7 @@ export type AnalysisInputCreateRequest = {
     interior_budget_max: number | null;
     store_size: string | null;
     operating_times: string[];
+    operating_days: string[]; // 영업 요일 (예: ["월", "화"]). 미정이면 빈 배열 또는 ["미정"]
     target_ages: string[];
     target_gender: string | null;
     business_status: string;

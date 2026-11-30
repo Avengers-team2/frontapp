@@ -43,7 +43,8 @@ export default function ScoreSummary({
   const { ref: heroRef, inView: heroInView } = useInView<HTMLDivElement>(0.3);
 
   // 가장 좋은 항목 / 보완이 필요한 항목 (점수가 있는 항목끼리)
-  const ranked = scoreItems.filter((item) => !item.excluded).sort((a, b) => b.score - a.score);
+  // 폐업 위험도는 점수가 아니라서 가장 좋은/보완 필요 항목 계산에서 뺀다
+  const ranked = scoreItems.filter((item) => !item.excluded && !item.risk).sort((a, b) => b.score - a.score);
   const best = ranked.length >= 2 ? ranked[0] : undefined;
   const worst = ranked.length >= 2 && ranked[ranked.length - 1].score < 70 ? ranked[ranked.length - 1] : undefined;
   const position = rankPercent == null ? 0 : Math.min(100, Math.max(0, Math.round(100 - rankPercent)));
@@ -122,6 +123,7 @@ export default function ScoreSummary({
               tone={item.tone}
               excluded={item.excluded}
               detail={item.detail}
+              risk={item.risk}
               inView={inView}
               index={index}
               active={activeId === item.id}
