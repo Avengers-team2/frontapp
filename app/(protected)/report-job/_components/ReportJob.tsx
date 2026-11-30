@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FIT } from "../_lib/fit";
 import { getMySubscription, isPremium as checkPremium } from "../../subscription/_lib/subscription";
@@ -54,12 +54,37 @@ export default function ReportJob({ resumeJobId }: Props) {
     // 구독 여부 (null = 확인 중)
     const [premium, setPremium] = useState<boolean | null>(null);
 
+    // 구독 확인은 이 함수 하나만 쓴다 (마이페이지·결제와 같은 getMySubscription 결과)
+    // canUpload와 handleStart 모두 이 결과를 사용한다
+    const refreshPremium = useCallback(async (): Promise<boolean> => {
+        try {
+            const { subscription } = await getMySubscription();
+            const ok = checkPremium(subscription);
+            setPremium(ok);
+            return ok;
+        } catch {
+            setPremium(false);
+            return false;
+        }
+    }, []);
+
+    // 로그인 시 확인, 결제 후 이 탭/페이지로 돌아올 때 다시 확인
     useEffect(() => {
-        if (!isLoggedIn) return;
-        getMySubscription()
-            .then((r) => setPremium(checkPremium(r.subscription)))
-            .catch(() => setPremium(false));
-    }, [isLoggedIn]);
+        if (!isLoggedIn) {
+            setPremium(null);
+            return;
+        }
+        refreshPremium();
+        const onShow = () => {
+            if (document.visibilityState === "visible") refreshPremium();
+        };
+        document.addEventListener("visibilitychange", onShow);
+        window.addEventListener("focus", onShow);
+        return () => {
+            document.removeEventListener("visibilitychange", onShow);
+            window.removeEventListener("focus", onShow);
+        };
+    }, [isLoggedIn, refreshPremium]);
 
     const [job, setJob] = useState<Job | null>(null);                                       // 서버에 올라간 요청
     const [pendingFile, setPendingFile] = useState<{ name: string; size: number } | null>(null); // 업로드 중 표시용
@@ -186,9 +211,8 @@ export default function ReportJob({ resumeJobId }: Props) {
         if (!job || uploading || uploadError || starting || sent) return;
         if (job.status !== "PENDING") return;
         if (!isLoggedIn) return setModal("login");
-        
-        const { subscription } = await getMySubscription();
-            if (!checkPremium(subscription)) return setModal("premium");
+
+        if (!(await refreshPremium())) return setModal("premium");
 
         setStarting(true);
         try {
@@ -268,7 +292,11 @@ export default function ReportJob({ resumeJobId }: Props) {
                         <FileDropBox
                             error={uploadError}
                             canUpload={isLoggedIn && premium === true}
-                            onBlocked={() => setModal(isLoggedIn ? "premium" : "login")}
+                            onBlocked={async () => {
+                                if (!isLoggedIn) return setModal("login");
+                                // 결제 직후라면 최신 상태를 확인해 막혀 있던 업로드를 풀어 준다
+                                if (!(await refreshPremium())) setModal("premium");
+                            }}
                             onFile={handleFile}
                         />
                     </div>
