@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FIT } from "../_lib/fit";
+import { getMySubscription, isPremium as checkPremium } from "../../subscription/_lib/subscription";
 import {
     MOCK,
     ApiError,
@@ -44,7 +45,15 @@ export default function ReportJob({ resumeJobId }: Props) {
 
     // TODO: 팀 로그인 상태 · 구독 여부로 교체 (지금은 _lib/reportJob.ts의 MOCK 값)
     const isLoggedIn = MOCK.loggedIn;
-    const isPremium = MOCK.premium;
+    // 구독 여부 (null = 확인 중)
+    const [premium, setPremium] = useState<boolean | null>(null);
+
+    useEffect(() => {
+        if (!isLoggedIn) return;
+        getMySubscription()
+            .then((r) => setPremium(checkPremium(r.subscription)))
+            .catch(() => setPremium(false));
+    }, [isLoggedIn]);
 
     const [job, setJob] = useState<Job | null>(null);                                       // 서버에 올라간 요청
     const [pendingFile, setPendingFile] = useState<{ name: string; size: number } | null>(null); // 업로드 중 표시용
@@ -171,7 +180,9 @@ export default function ReportJob({ resumeJobId }: Props) {
         if (!job || uploading || uploadError || starting || sent) return;
         if (job.status !== "PENDING") return;
         if (!isLoggedIn) return setModal("login");
-        if (!isPremium) return setModal("premium");
+        
+        const { subscription } = await getMySubscription();
+            if (!checkPremium(subscription)) return setModal("premium");
 
         setStarting(true);
         try {
@@ -250,15 +261,14 @@ export default function ReportJob({ resumeJobId }: Props) {
                     <div className="mt-[129px]">
                         <FileDropBox
                             error={uploadError}
-                            canUpload={isLoggedIn}
-                            onBlocked={() => setModal("login")}
-                            onFile={handleFile}
+                            canUpload={isLoggedIn && premium === true}
+                            onBlocked={() => setModal(isLoggedIn ? "premium" : "login")}
                         />
                     </div>
 
                     {/* 기획서 작성 가이드 (양식 · 예시 내려받기) */}
                     <div className="mt-[16px] flex flex-col items-end">
-                        <p className="text-[16px] text-[#6b6b6b]">어떻게 써야 하나요?</p>
+                        <p className="text-[16px] text-[#6b6b6b]">이렇게 쓰면 좋아요!</p>
                         <button
                             type="button"
                             onClick={() => setModal("guide")}

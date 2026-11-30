@@ -1,184 +1,230 @@
-"use client"
+"use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { FIT } from "../../_lib/fit";
-import { PLAN, METHODS, formatWon, getMethodLabel, requestSubscription, type MethodId } from "../../_lib/plan";
+import { useEffect, useState } from "react";
+import {
+    formatWon,
+    getMySubscription,
+    isPremium,
+    METHOD_LABEL,
+    PREMIUM_PRICE,
+    subscribe,
+    SubscriptionError,
+    type PaymentMethod,
+} from "../../_lib/subscription";
 
-const AGREEMENTS = [
-    { id: "billing", label: "(필수) 정기결제 · 자동 갱신에 동의해요" },
-    { id: "terms", label: "(필수) 결제 서비스 이용약관에 동의해요" },
-];
-
-// 체크박스 모양
-function CheckBox({ checked }: { checked: boolean }) {
-    return (
-        <span
-            className={`shrink-0 flex items-center justify-center w-[26px] h-[26px] rounded-[7px] text-[16px] font-bold text-white transition-colors duration-200 ${
-                checked ? "bg-[#13284a]" : "bg-white border-[1.5px] border-[#c9d1dc]"
-            }`}
-        >
-            {checked && "✓"}
-        </span>
-    );
-}
+const METHODS: PaymentMethod[] = ["CARD", "KAKAOPAY", "NAVERPAY", "TOSSPAY"];
 
 export default function Checkout() {
     const router = useRouter();
-    const [method, setMethod] = useState<MethodId>("card");
-    const [agreed, setAgreed] = useState<Record<string, boolean>>({ billing: false, terms: false });
+    const [method, setMethod] = useState<PaymentMethod>("CARD");
+    const [agreeRenewal, setAgreeRenewal] = useState(false);
+    const [agreeTerms, setAgreeTerms] = useState(false);
     const [paying, setPaying] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
-    const allAgreed = AGREEMENTS.every((a) => agreed[a.id]);
+    const agreeAll = agreeRenewal && agreeTerms;
+    const canPay = agreeAll && !paying;
 
-    const toggleAll = () => {
-        const next = !allAgreed;
-        setAgreed(Object.fromEntries(AGREEMENTS.map((a) => [a.id, next])));
+    // 이미 구독 중이면 완료 페이지로
+    useEffect(() => {
+        getMySubscription()
+            .then((r) => {
+                if (isPremium(r.subscription)) router.replace("/subscription/complete");
+            })
+            .catch(() => {});
+    }, [router]);
+
+    const handleAgreeAll = (checked: boolean) => {
+        setAgreeRenewal(checked);
+        setAgreeTerms(checked);
     };
 
-    const toggleOne = (id: string) => setAgreed((prev) => ({ ...prev, [id]: !prev[id] }));
-
     const handlePay = async () => {
-        if (!allAgreed || paying) return;
+        if (!canPay) return;
         setPaying(true);
+        setError(null);
         try {
-            const res = await requestSubscription(method);
-            router.push(`/subscription/complete?method=${method}&next=${res.nextBillingDate}`);
-        } catch {
-            alert("결제에 실패했어요. 다시 시도해 주세요.");
+            await subscribe(method);
+            router.push("/subscription/complete");
+        } catch (e) {
+            if (e instanceof SubscriptionError && e.status === 409) {
+                router.replace("/subscription/complete");
+                return;
+            }
+            if (e instanceof SubscriptionError && e.status === 401) {
+                setError("로그인이 필요해요. 다시 로그인한 뒤 결제해 주세요.");
+            } else {
+                setError("결제를 완료하지 못했어요. 잠시 후 다시 시도해 주세요.");
+            }
             setPaying(false);
         }
     };
 
     return (
-        // pt: 헤더 높이 (다른 페이지와 동일)
-        <div className="pt-[96px] overflow-x-hidden">
-            <section className={FIT}>
-                <div className="w-[1440px] mx-auto pt-[126px] pb-[114px]">
-                    <div className="text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
-                        <h1 className="text-[48px] font-bold text-[#111]">결제하기</h1>
-                        <p className="mt-[12px] text-[19px] text-[#6b6b6b]">
-                            Premium 구독을 시작하기 전에 결제 정보를 확인해 주세요.
-                        </p>
+        <main className="pt-[176px] pb-[160px] px-[24px]">
+            <div className="text-center">
+                <h1 className="text-[48px] leading-[60px] font-bold text-[#111]">결제하기</h1>
+                <p className="mt-[16px] text-[18px] leading-[28px] text-[#6b6b6b]">
+                    Premium 구독을 시작하기 전에 결제 정보를 확인해 주세요.
+                </p>
+            </div>
+
+            <div className="mx-auto mt-[96px] flex w-full max-w-[1440px] items-start justify-center gap-[72px]">
+                {/* 결제 폼 */}
+                <div className="w-full max-w-[816px]">
+                    <SectionTitle num="01" title="결제 수단" />
+                    <div role="radiogroup" aria-label="결제 수단" className="mt-[28px] grid grid-cols-2 gap-[24px]">
+                        {METHODS.map((m) => {
+                            const selected = method === m;
+                            return (
+                                <button
+                                    key={m}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={selected}
+                                    onClick={() => setMethod(m)}
+                                    className={`flex h-[72px] items-center gap-[16px] rounded-[12px] px-[24px] text-left transition-colors cursor-pointer ${
+                                        selected
+                                            ? "border-[2px] border-[#13284a] bg-[#f0f8f7]"
+                                            : "border border-[#e3e8ef] bg-white hover:bg-[#f7f9fb]"
+                                    }`}
+                                >
+                                    <span
+                                        className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border-[1.5px] ${
+                                            selected ? "border-[#13284a]" : "border-[#c9d1dc]"
+                                        }`}
+                                    >
+                                        {selected && <span className="h-[10px] w-[10px] rounded-full bg-[#13284a]" />}
+                                    </span>
+                                    <span
+                                        className={`text-[18px] ${
+                                            selected ? "font-bold text-[#111]" : "text-[#4a4a4a]"
+                                        }`}
+                                    >
+                                        {METHOD_LABEL[m]}
+                                    </span>
+                                </button>
+                            );
+                        })}
                     </div>
 
-                    <div className="mt-[97px] flex items-start gap-[72px]">
-                        {/* 왼쪽: 결제 폼 */}
-                        <div className="w-[816px] shrink-0">
-                            {/* 01 결제 수단 */}
-                            <h2 className="flex items-baseline gap-[14px]">
-                                <span className="font-(family-name:--font-outfit) text-[30px] font-semibold text-[#2bb3a3]">01</span>
-                                <span className="text-[34px] font-bold text-[#111]">결제 수단</span>
-                            </h2>
+                    <hr className="mt-[64px] border-[#e5e9ef]" />
 
-                            <div className="mt-[30px] grid grid-cols-2 gap-x-[24px] gap-y-[16px]">
-                                {METHODS.map((m) => {
-                                    const selected = method === m.id;
-                                    return (
-                                        <button
-                                            key={m.id}
-                                            type="button"
-                                            onClick={() => setMethod(m.id)}
-                                            className={`flex items-center gap-[16px] h-[72px] px-[24px] rounded-[14px] text-left text-[20px] cursor-pointer transition-all duration-200 ${
-                                                selected
-                                                    ? "bg-[#f2fbf9] border-2 border-[#13284a] font-bold text-[#111]"
-                                                    : "bg-white border border-[#e3e8ef] text-[#3a4456] hover:border-[#9aa7b8]"
-                                            }`}
-                                        >
-                                            {/* 라디오 */}
-                                            <span
-                                                className={`shrink-0 flex items-center justify-center w-[22px] h-[22px] rounded-full border-2 transition-colors ${
-                                                    selected ? "border-[#13284a]" : "border-[#c9d1dc]"
-                                                }`}
-                                            >
-                                                {selected && <span className="w-[10px] h-[10px] rounded-full bg-[#13284a]" />}
-                                            </span>
-                                            {m.label}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-
-                            <div className="mt-[90px] h-px bg-[#e3e3e3]" />
-
-                            {/* 02 결제 동의 */}
-                            <h2 className="mt-[49px] flex items-baseline gap-[14px]">
-                                <span className="font-(family-name:--font-outfit) text-[30px] font-semibold text-[#2bb3a3]">02</span>
-                                <span className="text-[34px] font-bold text-[#111]">결제 동의</span>
-                            </h2>
-
-                            <button
-                                type="button"
-                                onClick={toggleAll}
-                                className="mt-[30px] flex items-center gap-[14px] text-[19px] font-bold text-[#2b2b2b] cursor-pointer"
-                            >
-                                <CheckBox checked={allAgreed} />
-                                전체 동의
-                            </button>
-
-                            <div className="mt-[18px] h-px bg-[#e6ebf1]" />
-
-                            <ul className="mt-[23px] flex flex-col gap-[17px]">
-                                {AGREEMENTS.map((a) => (
-                                    <li key={a.id}>
-                                        <button
-                                            type="button"
-                                            onClick={() => toggleOne(a.id)}
-                                            className="flex items-center gap-[14px] text-[19px] text-[#2b2b2b] cursor-pointer"
-                                        >
-                                            <CheckBox checked={!!agreed[a.id]} />
-                                            {a.label}
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
+                    <div className="mt-[56px]">
+                        <SectionTitle num="02" title="결제 동의" />
+                        <div className="mt-[28px]">
+                            <CheckItem checked={agreeAll} onChange={handleAgreeAll} label="전체 동의" strong />
                         </div>
-
-                        {/* 오른쪽: 주문 요약 */}
-                        <aside className="flex-1 p-[36px] rounded-[20px] border border-[#e6ebf1] bg-[#f7f9fb]">
-                            <h3 className="text-[26px] font-bold text-[#111]">주문 요약</h3>
-
-                            <dl className="mt-[25px] flex flex-col gap-[17px] text-[18px]">
-                                {[
-                                    ["상품", PLAN.name],
-                                    ["이용 기간", "월 구독 · 자동 갱신"],
-                                    ["결제 수단", getMethodLabel(method)],
-                                ].map(([key, value]) => (
-                                    <div key={key} className="flex justify-between">
-                                        <dt className="text-[#5b6577]">{key}</dt>
-                                        <dd className="font-semibold text-[#111]">{value}</dd>
-                                    </div>
-                                ))}
-                            </dl>
-
-                            <div className="mt-[31px] h-px bg-[#e3e8ef]" />
-
-                            <div className="mt-[22px] flex items-center justify-between">
-                                <span className="text-[20px] font-bold text-[#111]">결제 금액</span>
-                                <span className="font-(family-name:--font-outfit) text-[36px] font-semibold text-[#13284a]">
-                                    {formatWon(PLAN.price)}
-                                </span>
-                            </div>
-
-                            <button
-                                type="button"
-                                onClick={handlePay}
-                                disabled={!allAgreed || paying}
-                                className={`mt-[53px] w-full h-[64px] rounded-full text-[20px] font-bold text-white transition-all duration-300 ${
-                                    allAgreed && !paying
-                                        ? "bg-linear-to-r from-[#13284a] via-[#1d5466] via-55% to-[#2bb3a3] cursor-pointer hover:brightness-110 active:scale-[0.99]"
-                                        : "bg-[#ddd] cursor-not-allowed"
-                                }`}
-                            >
-                                {paying ? "결제 중..." : "결제하기"}
-                            </button>
-                            {!allAgreed && (
-                                <p className="mt-[12px] text-center text-[15px] text-[#8a95a8]">필수 약관에 동의하면 결제할 수 있어요.</p>
-                            )}
-                        </aside>
+                        <hr className="my-[20px] border-[#e5e9ef]" />
+                        <div className="flex flex-col gap-[16px]">
+                            <CheckItem
+                                checked={agreeRenewal}
+                                onChange={setAgreeRenewal}
+                                label="(필수) 정기결제 · 자동 갱신에 동의해요"
+                            />
+                            <CheckItem
+                                checked={agreeTerms}
+                                onChange={setAgreeTerms}
+                                label="(필수) 결제 서비스 이용약관에 동의해요"
+                            />
+                        </div>
                     </div>
                 </div>
-            </section>
+
+                {/* 주문 요약 */}
+                <aside className="sticky top-[120px] w-full max-w-[552px] rounded-[20px] border border-[#e9edf2] bg-[#f7f9fb] p-[36px]">
+                    <h2 className="text-[24px] leading-[32px] font-bold text-[#111]">주문 요약</h2>
+
+                    <dl className="mt-[28px] flex flex-col gap-[16px]">
+                        <Row label="상품" value="StartFit Premium" />
+                        <Row label="이용 기간" value="월 구독 · 자동 갱신" />
+                        <Row label="결제 수단" value={METHOD_LABEL[method]} />
+                    </dl>
+
+                    <hr className="mt-[28px] border-[#e5e9ef]" />
+
+                    <div className="mt-[28px] flex items-center justify-between">
+                        <span className="text-[18px] font-bold text-[#111]">결제 금액</span>
+                        <span className="text-[32px] leading-[40px] font-bold text-[#13284a]">
+                            {formatWon(PREMIUM_PRICE)}
+                        </span>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={handlePay}
+                        disabled={!canPay}
+                        className="mt-[36px] flex h-[64px] w-full items-center justify-center rounded-full bg-linear-to-r from-[#13284a] to-[#2bb5a0] text-[18px] font-semibold text-white transition-opacity enabled:hover:opacity-90 enabled:cursor-pointer disabled:opacity-40"
+                    >
+                        {paying ? "결제 처리 중…" : "결제하기"}
+                    </button>
+
+                    {!agreeAll && !error && (
+                        <p className="mt-[14px] text-center text-[14px] text-[#8a94a6]">
+                            필수 항목에 모두 동의하면 결제할 수 있어요.
+                        </p>
+                    )}
+                    {error && (
+                        <p role="alert" className="mt-[14px] text-center text-[14px] text-[#d14343]">
+                            {error}
+                        </p>
+                    )}
+                </aside>
+            </div>
+        </main>
+    );
+}
+
+function SectionTitle({ num, title }: { num: string; title: string }) {
+    return (
+        <h2 className="flex items-baseline gap-[12px] text-[28px] leading-[36px] font-bold">
+            <span className="text-[#2bb5a0]">{num}</span>
+            <span className="text-[#111]">{title}</span>
+        </h2>
+    );
+}
+
+function CheckItem({
+    checked,
+    onChange,
+    label,
+    strong = false,
+}: {
+    checked: boolean;
+    onChange: (v: boolean) => void;
+    label: string;
+    strong?: boolean;
+}) {
+    return (
+        <label className="flex w-fit items-center gap-[12px] cursor-pointer select-none">
+            <input
+                type="checkbox"
+                className="peer sr-only"
+                checked={checked}
+                onChange={(e) => onChange(e.target.checked)}
+            />
+            <span
+                className={`flex h-[22px] w-[22px] items-center justify-center rounded-[6px] border-[1.5px] transition-colors peer-focus-visible:ring-[2px] peer-focus-visible:ring-[#2bb5a0] ${
+                    checked ? "border-[#13284a] bg-[#13284a]" : "border-[#c9d1dc] bg-white"
+                }`}
+            >
+                {checked && (
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                        <path d="M5 12l5 5 9-10" />
+                    </svg>
+                )}
+            </span>
+            <span className={`text-[17px] ${strong ? "font-bold text-[#111]" : "text-[#4a4a4a]"}`}>{label}</span>
+        </label>
+    );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+    return (
+        <div className="flex items-center justify-between">
+            <dt className="text-[16px] text-[#8a94a6]">{label}</dt>
+            <dd className="text-[16px] font-semibold text-[#111]">{value}</dd>
         </div>
     );
 }
