@@ -1,7 +1,6 @@
 import type { Analysis, AnalysisResultDetail } from "@/types/analysis";
 import type {
   ChartItem,
-  CompareRow,
   PreStartupResultView,
   ResultStat,
   ScoreItem,
@@ -23,8 +22,8 @@ const SCORE_DEFS: { id: string; label: string; short: string; pick: (a: Analysis
   { id: "competition", label: "경쟁 환경", short: "경쟁 환경", pick: (a) => a.analysis_competition_score },
   { id: "customer", label: "고객층 적합성", short: "고객층 적합성", pick: (a) => a.analysis_customer_score },
   { id: "time", label: "시간대 적합성", short: "시간대 적합성", pick: (a) => a.analysis_time_score },
-  { id: "closure", label: "폐업 위험 (낮을수록 높은 점수)", short: "폐업 위험", pick: (a) => a.analysis_closure_score },
   { id: "stability", label: "상권 안정성", short: "상권 안정성", pick: (a) => a.analysis_stability_score },
+  { id: "closure", label: "폐업 위험도", short: "폐업 위험", pick: (a) => a.analysis_closure_score },
 ];
 
 const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"];
@@ -54,13 +53,6 @@ export const shortQuarter = (q: string) => (/^\d{4}\d$/.test(q) ? `${q.slice(2, 
 export const salesLabel = (label: string) =>
   label === "매출" ? "분기 매출 합계" : label === "점포당 매출" ? "점포당 분기 매출" : label;
 
-// 비교 표 숫자: 단위에 맞게 읽기 쉽게
-function formatCompare(v: number, unit = ""): string {
-  if (unit === "원") return formatKRW(v);
-  if (unit === "%") return `${v.toFixed(1)}%`;
-  return `${v.toLocaleString(undefined, { maximumFractionDigits: v >= 100 ? 0 : 1 })}${unit}`;
-}
-
 // { 라벨: 값 } → 합계 대비 비중(%). 값이 비율이든 금액이든 상관없다. order 가 있으면 그 순서로 정렬한다.
 function toShares(
   rec: Record<string, number> | undefined,
@@ -75,22 +67,10 @@ function toShares(
   return sorted.map(([label, v]) => ({ label: labelFn(label), value: (v / sum) * 100 }));
 }
 
-function toCompareRows(rows: AnalysisResultDetail["compare_average"]): CompareRow[] | undefined {
-  if (!rows || rows.length === 0) return undefined;
-  return rows.map((r) => {
-    const ratio = r.average > 0 ? r.mine / r.average : null;
-    let note: string | undefined;
-    if (ratio != null) {
-      note =
-        ratio >= 2
-          ? `평균의 ${ratio.toFixed(1)}배`
-          : `평균보다 ${Math.abs((ratio - 1) * 100).toFixed(0)}% ${ratio >= 1 ? "높음" : "낮음"}`;
-    }
-    return { label: salesLabel(r.label), mine: formatCompare(r.mine, r.unit), average: formatCompare(r.average, r.unit), note, mineValue: r.mine, averageValue: r.average };
-  });
-}
-
 const RISK_TONE = { 낮음: "safe", 보통: "caution", 높음: "warn" } as const;
+
+// 폐업 확률이 이 값(0~1) 이상이면 폐업 위험을 "높음"으로 본다
+const CLOSURE_HIGH_RISK = 0.7;
 
 export function toPreStartupView(a: Analysis, ctx: ResultContext = {}): PreStartupResultView {
   const d = (a.analysis_result_detail ?? {}) as AnalysisResultDetail;
@@ -98,24 +78,45 @@ export function toPreStartupView(a: Analysis, ctx: ResultContext = {}): PreStart
   const isNoData = d.estimate_type === "noData";
   const dataQuarterLabel = formatQuarter(a.analysis_data_quarter);
 
+  // 폐업 위험: 폐업 확률이 70% 이상이면 "높음", 아니면 서버 등급을 쓴다
+  const closureProb = d.closure_probability;
+  const riskGrade = closureProb != null && closureProb >= CLOSURE_HIGH_RISK ? "높음" : (a.analysis_closure_grade ?? null);
+
+  // 항목 점수는 analysis_result_detail.indicators 가 기준이고, 없으면 예전 컬럼 값을 쓴다. noData 는 점수를 아예 쓰지 않는다.
+  const scoreOf = (def: (typeof SCORE_DEFS)[number]): number | null =>
+    isNoData ? null : (d.indicators?.[def.id]?.score ?? def.pick(a));
+
+  // 요약 문장의 좋은/부족한 항목은 점수 항목끼리만 고른다 (폐업 위험도는 점수가 아니라 제외)
   const entered = SCORE_DEFS.flatMap((def) => {
-    const score = def.pick(a);
-    return score == null ? [] : [{ def, score }];
+    const score = scoreOf(def);
+    return score == null || def.id === "closure" ? [] : [{ def, score }];
   });
 
   // 점수가 없는 항목(입력하지 않았거나 점수를 낼 수 없음)도 목록에는 남기고, 점수 자리에 "?"와 사유를 보여준다
   const scoreItems: ScoreItem[] = SCORE_DEFS.map((def) => {
-    const score = def.pick(a);
-    const ind = d.indicators?.[def.id];
+    const score = scoreOf(def);
+    const ind = isNoData ? undefined : d.indicators?.[def.id];
     return score == null
       ? { id: def.id, label: def.label, score: 0, tone: "default", excluded: true, detail: ind?.reason ?? undefined }
-      : {
-          id: def.id,
-          label: def.label,
-          score,
-          tone: score < WARN_BELOW ? "warn" : "default",
-          detail: ind?.detail ?? undefined,
-        };
+      : def.id === "closure"
+        ? {
+            // 폐업 위험은 점수가 아니라 위험도(%)로 보여 준다. "보완 필요" 문구·경고 색은 붙이지 않는다
+            id: def.id,
+            label: def.label,
+            score,
+            tone: "default",
+            risk: {
+              percent: ind?.risk_percent ?? (closureProb ?? 0) * 100,
+              level: riskGrade,
+            },
+          }
+        : {
+            id: def.id,
+            label: def.label,
+            score,
+            tone: score < WARN_BELOW ? "warn" : "default",
+            detail: ind?.detail ?? undefined,
+          };
   });
 
   // 요약 문장: 가장 높은 항목과 가장 낮은 항목 (입력한 항목끼리만)
@@ -132,7 +133,6 @@ export function toPreStartupView(a: Analysis, ctx: ResultContext = {}): PreStart
         : `${best.def.short} 항목이 가장 좋고,\n${worst.def.short} 항목은 보완이 필요합니다`;
   }
 
-  const grade = a.analysis_closure_grade;
 
   // 참고용 예측 매출. 오차가 커서 보조 정보로만 작게 보여준다 (금액은 "분기 매출 합계"로 표기한다)
   const prediction =
@@ -141,30 +141,26 @@ export function toPreStartupView(a: Analysis, ctx: ResultContext = {}): PreStart
           value: formatKRW(a.analysis_predicted_sales),
           quarter: formatQuarter(a.analysis_predict_quarter),
           baseQuarter: dataQuarterLabel,
-          changeRate: d.sales_change_rate != null ? `현재 대비 ${pct(d.sales_change_rate)}` : undefined,
+          // 같은 연령의 현재 매출 (예측 매출과 나란히 보여 준다)
+          currentAgeValue: d.current_sales_age != null ? formatKRW(d.current_sales_age) : undefined,
+          // 변화율은 예측 매출과 같은 연령의 현재 매출 기준이라 예측 카드 안에서만 보여 준다
+          changeRate: d.sales_change_rate != null ? pct(d.sales_change_rate) : undefined,
         }
       : undefined;
 
   // 매출 · 폐업 근거
   const stats: ResultStat[] = [];
+  // 현재 매출은 상권 전체 분기 매출이다 (연령별 값이 아니다)
   if (d.current_sales != null)
     stats.push({
-      label: "현재 분기 매출 합계",
+      label: "상권 전체 분기 매출",
       value: formatKRW(d.current_sales),
       note: `${dataQuarterLabel} 기준`,
-    });
-  if (d.sales_change_rate != null)
-    stats.push({ label: "매출 변화율", value: pct(d.sales_change_rate), note: "현재 대비 예측" });
-  if (d.closure_probability != null)
-    stats.push({
-      label: "폐업 확률",
-      value: `${(d.closure_probability * 100).toFixed(2)}%`,
-      note: grade ? `등급 ${grade}` : undefined,
     });
 
   // 경쟁 현황
   const competition: ResultStat[] = [];
-  if (d.store_count != null) competition.push({ label: "점포 수", value: `${d.store_count}개` });
+  if (d.store_count != null) competition.push({ label: "같은 업종 점포 수", value: `${d.store_count}개` });
   if (d.similar_store_count != null)
     competition.push({ label: "유사 업종 점포 수", value: `${d.similar_store_count}개` });
 
@@ -186,11 +182,11 @@ export function toPreStartupView(a: Analysis, ctx: ResultContext = {}): PreStart
       : "이 결과 분석의 점수, 예측값은 이전 데이터를 이용한 예측값일 뿐이며, 실제 결과를 보장하지 않습니다.",
     notice: isNoData ? (d.data_notice ?? undefined) : undefined,
     staleNotice: d.data_not_latest ? "최신 데이터가 아닐 수 있습니다" : undefined,
-    totalScore: a.analysis_total_score ?? null, // null 이면 화면에서 "?"
+    totalScore: isNoData ? null : (a.analysis_total_score ?? null), // null 이면 화면에서 "?"
     scoreLabel: isNoData ? "점수 없음" : "종합 적합도 · 0~100", // analysis_grade 는 항상 null 이라 쓰지 않는다
     reliabilityLabel: !isNoData && d.reliability ? `신뢰도 ${d.reliability}` : undefined,
-    riskLabel: isNoData ? undefined : grade ? `폐업 위험 ${grade}` : "폐업 위험 확인 필요",
-    riskTone: (grade && RISK_TONE[grade as keyof typeof RISK_TONE]) || "caution",
+    riskLabel: isNoData ? undefined : riskGrade ? `폐업 위험 ${riskGrade}` : "폐업 위험 확인 필요",
+    riskTone: (riskGrade && RISK_TONE[riskGrade as keyof typeof RISK_TONE]) || "caution",
     prediction,
     dataQuarterLabel,
     rankLabel: d.rank_percent != null ? `이 업종에서 점수 상위 ${d.rank_percent}%` : undefined,
@@ -202,7 +198,6 @@ export function toPreStartupView(a: Analysis, ctx: ResultContext = {}): PreStart
       ? "종합 점수와 항목별 점수는 ?로 표시됩니다"
       : `${entered.map((s) => s.def.short).join(" · ")} ${entered.length}개 항목 종합`,
     scoreItems,
-    evidence: { title: "매출 · 폐업 근거", stats },
     competition: competition.length > 0 ? competition : undefined,
     salesByWeekday: toShares(d.sales_by_weekday, WEEKDAYS),
     salesByHour: toShares(d.sales_by_hour),
@@ -214,7 +209,6 @@ export function toPreStartupView(a: Analysis, ctx: ResultContext = {}): PreStart
       d.open_close_trend && d.open_close_trend.length > 0
         ? d.open_close_trend.map((t) => ({ ...t, quarter: shortQuarter(t.quarter) }))
         : undefined,
-    compareAverage: toCompareRows(d.compare_average),
     risks: d.risks ?? [],
     improvements: d.improvements ?? [],
   };

@@ -36,6 +36,7 @@ interface ScoreBarProps {
   tone?: ScoreTone;
   excluded?: boolean; // 입력하지 않아 계산에서 빠진 항목
   detail?: string; // 점수 근거 한 줄 (서버가 준 문장)
+  risk?: { percent: number; level: string | null }; // 폐업 위험도 (있으면 점수 대신 위험도로 그린다)
   inView?: boolean; // 화면에 들어왔는지 (들어오면 막대가 차오른다)
   index?: number; // 목록에서의 순서 (차오르는 지연에 쓴다)
   dimmed?: boolean; // 다른 줄이 선택돼 흐려진 상태
@@ -51,6 +52,14 @@ const GRADE = {
   strong: { name: "강점", badge: "bg-point-blue-50 text-point-blue", bar: "bg-linear-to-r from-point-blue to-point-blue-light" },
   normal: { name: "보통", badge: "bg-sub-50 text-sub-700", bar: "bg-point-mint" },
   weak: { name: "보완 필요", badge: "bg-warning/20 text-warning-text", bar: "bg-warning" },
+} as const;
+
+// 폐업 위험도 등급별 배지·막대 색 (높음 빨강 · 보통 노랑 · 낮음 초록)
+const RISK_TINT = {
+  높음: { badge: "bg-danger-bg text-danger-strong", bar: "bg-danger-strong" },
+  보통: { badge: "bg-warning/20 text-warning-text", bar: "bg-warning" },
+  낮음: { badge: "bg-sub-50 text-sub-700", bar: "bg-point-mint" },
+  default: { badge: "bg-surface text-ink-700", bar: "bg-ink-300" },
 } as const;
 
 // 0%에서 시작해 go 가 되면 score% 까지 차오르는 막대. key 가 바뀌면 처음부터 다시 채운다.
@@ -86,6 +95,7 @@ export default function ScoreBar({
   tone = "default",
   excluded = false,
   detail,
+  risk,
   inView = true,
   index = 0,
   dimmed = false,
@@ -113,6 +123,36 @@ export default function ScoreBar({
         </div>
         <div className="h-2.5 rounded-full bg-line-light" />
         <p className="text-xs leading-relaxed text-ink-300">{detail || "입력하지 않아 제외"}</p>
+      </div>
+    );
+  }
+
+  // 폐업 위험도: 점수가 아니라 위험도(%)로 보여 준다. "보완 필요" 문구·경고 색은 쓰지 않는다
+  if (risk) {
+    const percent = Math.min(100, Math.max(0, risk.percent));
+    const tint = RISK_TINT[risk.level as keyof typeof RISK_TINT] ?? RISK_TINT.default;
+    return (
+      <div
+        tabIndex={0}
+        onPointerEnter={handleActivate}
+        onPointerLeave={onDeactivate}
+        onFocus={handleActivate}
+        onBlur={onDeactivate}
+        className={`space-y-2 rounded-xl px-2 py-3 outline-none transition-[opacity,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-sub-700 ${
+          active ? "bg-point-blue-50 opacity-100" : dimmed ? "opacity-40" : "opacity-100"
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-bold text-main-dark">{label}</span>
+          {risk.level && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${tint.badge}`}>{risk.level}</span>}
+          <span className="ml-auto shrink-0 text-2xl font-bold tabular-nums leading-none text-main-dark">
+            {percent.toFixed(1)}
+            <i className="ml-0.5 text-xs font-medium not-italic text-ink-300">%</i>
+          </span>
+        </div>
+        <div className="h-2.5 overflow-hidden rounded-full bg-line-light">
+          <BarFill key={replay} score={Math.round(percent)} go={inView} colorClass={tint.bar} delayClass={replay === 0 ? BAR_DELAY[Math.min(index, BAR_DELAY.length - 1)] : "delay-0"} />
+        </div>
       </div>
     );
   }

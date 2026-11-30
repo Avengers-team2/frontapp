@@ -122,6 +122,7 @@ function toPayload(v: AnalysisFormValues) {
         interior_budget_max: null,
         store_size: v.storeSize || null,
         operating_times: toSlots(v),
+        operating_days: v.operatingDays,
         target_ages: v.targetAges,
         target_gender: toGender(v.targetGenders),
         business_status: v.businessStatus,
