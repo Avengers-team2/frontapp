@@ -136,6 +136,11 @@ export default function JoinSignUp() {
         };
     }, [reset]);
 
+    const phoneField = register("user_phone", {
+        required: "휴대폰 번호를 입력해 주세요.",
+        pattern: { value: phoneRegex, message: "휴대폰 번호 형식에 맞게 입력해 주세요." },
+    });
+
     const values = useWatch({ control });
     const agreeTerms = values.agree_terms;
     const agreePrivacy = values.agree_privacy;
@@ -495,13 +500,16 @@ export default function JoinSignUp() {
                             <div className={`relative mt-2 ${shake("user_phone")}`}>
                                 <input
                                     type="tel"
-                                    placeholder="010-1234-5678"
+                                    inputMode="numeric"
+                                    placeholder="숫자만 입력해 주세요 (01012345678)"
                                     aria-invalid={!!errors.user_phone}
                                     className={inputClass("user_phone")}
-                                    {...register("user_phone", {
-                                        required: "휴대폰 번호를 입력해 주세요.",
-                                        pattern: { value: phoneRegex, message: "휴대폰 번호 형식에 맞게 입력해 주세요." },
-                                    })}
+                                    {...phoneField}
+                                    // 숫자가 아닌 글자는 바로 지운다 (전송할 때 formatPhone 이 하이픈을 붙인다)
+                                    onChange={(e) => {
+                                        e.target.value = e.target.value.replace(/\D/g, "").slice(0, 11);
+                                        phoneField.onChange(e);
+                                    }}
                                 />
                                 <FieldCheck show={isGood("user_phone")} />
                             </div>

@@ -20,6 +20,8 @@ export interface ScoreItem {
   tone: ScoreTone;
   excluded?: boolean; // 점수가 없는 항목 (입력하지 않아 빠졌거나 점수를 낼 수 없는 경우). 점수 자리에 "?"를 보여준다
   detail?: string; // 점수 근거 한 줄, 점수가 없으면 그 사유 (서버 문장)
+  // 폐업 위험도: 점수 대신 위험도(%)로 보여 준다. 있으면 점수 표시·"보완 필요" 문구 대신 이 값을 쓴다
+  risk?: { percent: number; level: string | null }; // percent 0~100, level 예: "높음" | "보통" | "낮음"
 }
 
 // 차트 한 칸. value 는 비중(%)이다.
@@ -56,7 +58,8 @@ export interface PredictionNote {
   value: string; // "79.6억원"
   quarter: string; // "2027년 1분기"
   baseQuarter: string; // 데이터 기준 분기 "2025년 4분기"
-  changeRate?: string; // "현재 대비 -15.1%"
+  currentAgeValue?: string; // 같은 연령의 현재 매출 (예측과 나란히 비교)
+  changeRate?: string; // 예측 매출 vs 같은 연령의 현재 매출. 예: "-15.1%"
 }
 
 export interface PreStartupResultView {
@@ -80,10 +83,6 @@ export interface PreStartupResultView {
   rankPercent?: number; // 순위 막대 위치에 쓰는 숫자 (12 = 상위 12%)
   referenceSales?: ReferenceSales; // noData: 비슷한 상권의 같은 업종 매출
   infoPanel?: InfoPanel; // noData: 정보판 (값이 null 인 섹션은 화면에서 숨긴다)
-  evidence: {
-    title: string;
-    stats: ResultStat[];
-  };
   competition?: ResultStat[]; // 경쟁 현황 (점포 수, 유사 업종 점포 수)
   // 아래는 서버가 데이터를 주면 채워지고, 없으면 화면에서 숨겨진다
   salesByWeekday?: ChartItem[];
@@ -92,7 +91,7 @@ export interface PreStartupResultView {
   customerByGender?: ChartItem[];
   footTraffic?: { byAge?: ChartItem[]; byHour?: ChartItem[]; byWeekday?: ChartItem[] };
   openCloseTrend?: TrendPoint[];
-  compareAverage?: CompareRow[];
+  // 같은 구·업종 비교는 추가 정보(insights.area_compare)에서 그린다
   risks: string[]; // 위험 요인 문장 (비면 섹션 숨김)
   improvements: string[]; // 개선 방향 문장 (비면 섹션 숨김)
 }

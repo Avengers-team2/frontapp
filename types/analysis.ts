@@ -118,8 +118,10 @@ export interface InfoPanel {
 // GET /analyses/{input_id}/result 의 analysis_result_detail 형태
 export interface AnalysisResultDetail {
   industry_code?: string;
-  current_sales?: number; // 최근 분기 매출 (원)
-  sales_change_rate?: number; // 현재 → 예측 매출 변화율 (-0.15 = -15%)
+  current_sales?: number; // 상권 전체 최근 분기 매출 (원)
+  current_sales_age?: number; // 선택한 연령 기준 현재 매출 (원). 예측 매출과 나란히 보여 준다
+  prediction_basis?: string; // 예측 기준 설명. 예: "선택한 연령 기준"
+  sales_change_rate?: number; // 예측 매출 vs current_sales_age 변화율 (-0.15 = -15%). 예측 카드 안에서만 쓴다
   closure_probability?: number; // 폐업 확률 (0.0097 = 0.97%)
   horizon?: number;
   store_count?: number;
@@ -136,7 +138,8 @@ export interface AnalysisResultDetail {
   reliability?: string | null; // "높음" | "보통" | "낮음" 등 결과 신뢰도 (noData 면 null)
   data_not_latest?: boolean; // true 면 최신 분기 데이터가 아님
   // 항목별 점수와 근거 문장. 입력하지 않은 항목은 score 가 null 이고 reason 에 사유가 올 수 있다
-  indicators?: Record<string, { score: number | null; detail: string | null; reason: string | null }>;
+  // closure 는 risk_percent(폐업 위험도 %, 97.5 = 97.5%)를 함께 준다. 화면에서는 점수 대신 이 값을 쓴다.
+  indicators?: Record<string, { score: number | null; detail: string | null; reason: string | null; risk_percent?: number }>;
   risks?: string[]; // 위험 요인 문장 (비어 있으면 섹션 숨김)
   improvements?: string[]; // 개선 방향 문장 (비어 있으면 섹션 숨김)
 

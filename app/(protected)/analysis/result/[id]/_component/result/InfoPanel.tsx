@@ -137,7 +137,7 @@ interface InfoPanelProps {
 }
 
 export default function InfoPanel({ infoPanel, referenceSales, dataQuarterLabel }: InfoPanelProps) {
-  const hasAny = !!infoPanel?.areaProfile || !!infoPanel?.otherIndustries || !!infoPanel?.similarAreas || !!referenceSales;
+  const hasAny = !!infoPanel?.areaProfile || !!infoPanel?.otherIndustries || !!infoPanel?.similarAreas || referenceSales?.median != null;
   if (!hasAny) return null;
 
   return (

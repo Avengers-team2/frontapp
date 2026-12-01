@@ -95,9 +95,13 @@ export default function RadarChart({ items, activeId }: { items: ScoreItem[]; ac
           const at = point(i, count, RADIUS + 18);
           const anchor = at.cos > 0.3 ? "start" : at.cos < -0.3 ? "end" : "middle";
           const y = at.y + (at.sin < -0.9 ? -10 : at.sin > 0.9 ? 6 : -3);
+          // 폐업 위험도는 등급 색을 따른다 (높음 빨강 · 보통 노랑 · 낮음 초록)
+          const riskColor = item.risk?.level === "높음" ? "fill-danger-strong" : item.risk?.level === "보통" ? "fill-warning-text" : "fill-point-mint";
           const color = item.excluded
             ? "fill-ink-300"
-            : item.tone === "warn"
+            : item.risk
+              ? riskColor
+              : item.tone === "warn"
               ? "fill-warning-text"
               : item.score >= 70
                 ? "fill-point-blue"
@@ -106,7 +110,7 @@ export default function RadarChart({ items, activeId }: { items: ScoreItem[]; ac
             <text key={item.id} x={at.x} y={y} textAnchor={anchor} className="text-[10px]">
               <tspan className="fill-ink-500">{SHORT[item.id] ?? item.label}</tspan>
               <tspan x={at.x} dy="13" className={`text-[12px] font-bold ${color}`}>
-                {item.excluded ? "?" : Math.round(item.score)}
+                {item.excluded ? "?" : item.risk ? `위험 ${item.risk.percent.toFixed(1)}%` : Math.round(item.score)}
               </tspan>
             </text>
           );

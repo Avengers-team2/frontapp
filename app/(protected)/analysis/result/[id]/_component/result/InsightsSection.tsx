@@ -99,10 +99,10 @@ function IndustryRanking({ data }: { data: AreaIndustries }) {
   );
 }
 
-// ② 매출 추세: 실제 5분기는 실선, 예측 5분기는 점선(참고용)
+// ② 매출 추세: 실제 분기 매출만 그린다 (예측 점은 넣지 않는다)
 const CHART = { w: 320, h: 150, left: 10, right: 10, top: 22, bottom: 26 };
 
-function SalesTrendChart({ trend, forecast }: { trend: SalesTrendPoint[]; forecast: ForecastPoint[] | null }) {
+function SalesTrendChart({ trend }: { trend: SalesTrendPoint[] }) {
   const { ref, inView } = useInView<HTMLDivElement>(0.7);
   if (trend.length < 2) return null;
 
@@ -116,51 +116,29 @@ function SalesTrendChart({ trend, forecast }: { trend: SalesTrendPoint[]; foreca
   const y = (v: number) => CHART.top + innerH - ((v - min) / span) * innerH;
   const pts = trend.map((p, i) => ({ ...p, cx: x(i), cy: y(p.sales) }));
 
-  const firstPredicted = pts.findIndex((p) => p.kind === "predicted");
-  const actual = firstPredicted === -1 ? pts : pts.slice(0, firstPredicted);
-  // 예측선은 마지막 실제 값에서 이어서 그린다
-  const predicted = firstPredicted === -1 ? [] : pts.slice(Math.max(firstPredicted - 1, 0));
   const line = (arr: typeof pts) => arr.map((p, i) => `${i === 0 ? "M" : "L"}${p.cx.toFixed(1)} ${p.cy.toFixed(1)}`).join(" ");
-  // 분석이 기준으로 삼은 예측 분기
-  const selected = forecast?.find((f) => f.is_selected);
-  const selectedPoint = selected ? pts.find((p) => p.quarter === selected.quarter && p.kind === "predicted") : undefined;
 
   return (
     <div ref={ref} className="space-y-2">
-      <svg viewBox={`0 0 ${CHART.w} ${CHART.h}`} className="w-full" role="img" aria-label="분기별 매출 추세와 예측">
-        {actual.length > 1 && (
-          <path
-            d={line(actual)}
-            pathLength={1}
-            fill="none"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeDasharray={1}
-            strokeDashoffset={inView ? 0 : 1}
-            className="stroke-point-blue transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none"
-          />
-        )}
-        {predicted.length > 1 && (
-          <path
-            d={line(predicted)}
-            fill="none"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeDasharray="5 5"
-            className={`stroke-warning transition-opacity duration-700 motion-reduce:transition-none ${
-              inView ? "opacity-100 delay-700" : "opacity-0"
-            }`}
-          />
-        )}
+      <svg viewBox={`0 0 ${CHART.w} ${CHART.h}`} className="w-full" role="img" aria-label="분기별 실제 매출 추세">
+        <path
+          d={line(pts)}
+          pathLength={1}
+          fill="none"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeDasharray={1}
+          strokeDashoffset={inView ? 0 : 1}
+          className="stroke-point-blue transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none"
+        />
         {pts.map((p, i) => (
-          <g key={`${p.quarter}-${p.kind}`}>
+          <g key={p.quarter}>
             <circle
               cx={p.cx}
               cy={p.cy}
-              r={p === selectedPoint ? 5 : 3}
-              className={`${p.kind === "actual" ? "fill-point-blue" : "fill-warning"} stroke-white transition-opacity duration-500 motion-reduce:transition-none ${
+              r={3}
+              className={`fill-point-blue stroke-white transition-opacity duration-500 motion-reduce:transition-none ${
                 inView ? "opacity-100" : "opacity-0"
               }`}
               strokeWidth="1.5"
@@ -178,25 +156,10 @@ function SalesTrendChart({ trend, forecast }: { trend: SalesTrendPoint[]; foreca
             )}
           </g>
         ))}
-        {selectedPoint && (
-          <text
-            x={Math.min(Math.max(selectedPoint.cx, 36), CHART.w - 36)}
-            y={selectedPoint.cy - 10}
-            textAnchor="middle"
-            className="fill-warning-text text-[10px] font-bold"
-          >
-            분석 기준 예측
-          </text>
-        )}
       </svg>
       <div className="flex items-center justify-between text-[11px] text-ink-400">
-        <span className="flex items-center gap-3">
-          <span className="flex items-center gap-1">
-            <i className="h-0.5 w-4 bg-point-blue" /> 실제
-          </span>
-          <span className="flex items-center gap-1">
-            <i className="h-0.5 w-4 border-t-2 border-dashed border-warning" /> 예측(참고용)
-          </span>
+        <span className="flex items-center gap-1">
+          <i className="h-0.5 w-4 bg-point-blue" /> 실제 분기 매출
         </span>
         <span>
           분기 매출 합계 {formatKRW(min)} ~ {formatKRW(max)}
@@ -430,7 +393,9 @@ export default function InsightsSection({ insights }: { insights: InsightsState 
   const d = insights.data;
   if (!d) return null;
 
-  const trend = d.sales_trend && d.sales_trend.length >= 2 ? d.sales_trend : null;
+  // 차트에는 실제 값만 쓴다 (예측 점은 넣지 않는다)
+  const actualTrend = d.sales_trend?.filter((p) => p.kind === "actual") ?? [];
+  const trend = actualTrend.length >= 2 ? actualTrend : null;
   const blocks = [
     d.area_industries && d.area_industries.top.length > 0,
     trend,
@@ -450,8 +415,8 @@ export default function InsightsSection({ insights }: { insights: InsightsState 
       {d.area_industries && <IndustryRanking data={d.area_industries} />}
 
       {trend && (
-        <Card title="분기 매출 추세" sub="예측은 참고용">
-          <SalesTrendChart trend={trend} forecast={d.forecast} />
+        <Card title="분기 매출 추세" sub="실제 분기 매출">
+          <SalesTrendChart trend={trend} />
           {d.forecast && <ForecastTable forecast={d.forecast} />}
         </Card>
       )}
