@@ -43,7 +43,12 @@ export default function PostReportModal({postId, postTitle, onClose}: PostReport
 
     return (
         <div className="fixed inset-0 z-110 flex items-center justify-center bg-ink-900/50" onClick={onClose}>
-            <div className="max-h-[90vh] w-130 overflow-y-auto rounded-[28px] bg-white p-9" onClick={(e) => e.stopPropagation()}>
+            {/* data-lenis-prevent: 페이지 부드러운 스크롤(Lenis) 대신 팝업 안에서 마우스 휠로 스크롤 / 스크롤바는 숨김 */}
+            <div
+                data-lenis-prevent
+                className="max-h-[90vh] w-130 overflow-y-auto rounded-[28px] bg-white p-9 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                onClick={(e) => e.stopPropagation()}
+            >
                 <h2 className="text-[28px] font-bold leading-[1.4] text-ink-900">게시글을 신고할까요?</h2>
                 <p className="mt-3 text-[17px] leading-[1.6] text-ink-800">
                     신고 내용은 관리자가 확인한 뒤 처리해요. 허위 신고가 반복되면 이용이 제한될 수 있어요.
