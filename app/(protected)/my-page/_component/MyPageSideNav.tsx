@@ -13,6 +13,7 @@ const MENUS = [
     { label: "회원정보 수정", href: "/my-page/edit" },
     { label: "비밀번호 변경", href: "/my-page/edit#password" },
     { label: "결제정보", href: "/my-page/payment" },
+    { label: "문의하기", href: "/my-page/inquiry" },
 ];
 
 interface MyPageSideNavProps {
