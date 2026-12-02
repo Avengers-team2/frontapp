@@ -1,16 +1,28 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
 import { FieldMessage, goToField, shakeClass } from "@/components/form/FormMotion";
 import { toLoginHref } from "@/lib/loginRedirect";
 import { useForm, useWatch } from "react-hook-form";
-import { ApiError, createAnalysisInput, getAreaIndustries, type IndustryStatus } from "@/api/analysis/analysis.api";
+import { ApiError, createAnalysisInput, type AnalysisInputCreateRequest } from "@/api/analysis/analysis.api";
 import {
-    AnalysisFormValues, BUSINESS_STATUSES, DEFAULT_VALUES, FORM_DRAFT_KEY, FORM_RESTORE_KEY, MAX_ANALYSES, NOTE_MAX,
-    SECTIONS, STORE_SIZES, TARGET_AGES, TARGET_GENDERS,
+    AnalysisFormValues, BUSINESS_STATUSES, DEFAULT_VALUES, FORM_DRAFT_KEY, FORM_RESTORE_KEY, FRANCHISE_OPTIONS, MAX_ANALYSES,
+    OPERATING_DAYS, OPERATING_TIMES, SECTIONS, STORE_SIZES, TARGET_AGE_OPTIONS, TARGET_GENDERS,
 } from "./analysis.data";
+
+// 성별 버튼 글자. 값(서버에 보내는 글자)은 그대로 "상관없음" 등이다.
+const TARGET_GENDER_LABELS: Record<string, string> = {
+    상관없음: "전체",
+};
+
+// 연령대 버튼 안에 나이 범위를 함께 보여 준다. 값(서버에 보내는 글자)은 그대로 "청년" 등이다.
+const TARGET_AGE_LABELS: Record<string, string> = {
+    청년: "청년 (10~30대)",
+    중년: "중년 (40~50대)",
+    장년: "장년 (60대 이상)",
+    상관없음: "전체", // 버튼 글자만 전체. 보내는 값은 그대로 "상관없음"
+};
 import AnalysisSummaryRow from "./AnalysisSummaryRow";
 import BudgetForm from "./BudgetForm";
 import ChipGroup from "./ChipGroup";
@@ -28,20 +40,17 @@ const REQUIRED_TOTAL = SECTIONS.filter((s) => s.required).length;
 // 채워야 하는 칸들 (화면 순서대로). missing 이면 버튼을 눌렀을 때 흔들리고 그 칸으로 이동한다
 function getFields(v: AnalysisFormValues) {
     return [
-        { name: "status", section: "status", message: "분석 목적을 선택해 주세요.", missing: v.businessStatus === "" },
+        // 필수는 상권, 업종, 성별 셋뿐이다. 나머지는 비워도 보낼 수 있어서 빠짐 표시를 하지 않는다.
+        { name: "status", section: "status", message: "", missing: false },
         { name: "area", section: "area", message: "상권을 검색해서 선택해 주세요.", missing: v.areaCode === "" },
-        { name: "industry", section: "industry", message: "업종을 소분류까지 선택해 주세요.", missing: v.industrySmall === "" },
-        // { name: "franchise", section: "franchise", message: "프랜차이즈 여부를 선택해 주세요.", missing: v.isFranchise === "" }, // 프랜차이즈 입력 보류
-
-        // 프랜차이즈가 "예"면 브랜드까지 골라야 한다
-        // { name: "brand", section: "franchise", message: "브랜드를 검색해서 선택해 주세요.", missing: v.isFranchise === "예" && v.franchiseBrand === "" }, // 프랜차이즈 입력 보류
-        { name: "deposit", section: "budget", message: "창업 예산을 확인하고 조정해 주세요.", missing: !v.budgetTouched || !(v.depositMax > 0) },
-        { name: "size", section: "size", message: "매장 규모를 선택해 주세요.", missing: v.storeSize === "" },
-        { name: "time", section: "time", message: "영업 시간대를 골라 주세요.", missing: v.operatingTimes.length === 0 },
-        { name: "days", section: "time", message: "영업 요일을 선택해 주세요.", missing: v.operatingDays.length === 0 },
-        { name: "ages", section: "target", message: "연령대를 선택해 주세요.", missing: v.targetAges.length === 0 },
-        { name: "gender", section: "target", message: "성별을 선택해 주세요.", missing: v.targetGenders.length === 0 },
-        { name: "note", section: "note", message: `${NOTE_MAX}자 이하로 줄여 주세요.`, missing: v.extraNote.length > NOTE_MAX },
+        { name: "industry", section: "industry", message: "업종 소분류를 선택해 주세요.", missing: v.industryCode === "" },
+        { name: "franchise", section: "franchise", message: "", missing: false },
+        { name: "deposit", section: "budget", message: "예산 최대를 1만원 이상으로 입력해 주세요.", missing: !(v.depositMax >= 1) },
+        { name: "size", section: "size", message: "", missing: false },
+        { name: "time", section: "time", message: "", missing: false },
+        { name: "days", section: "time", message: "", missing: false },
+        { name: "ages", section: "target", message: "", missing: false },
+        { name: "gender", section: "target", message: "타깃 성별을 선택해 주세요.", missing: v.targetGenders.length === 0 },
     ] as const;
 }
 type FieldName = ReturnType<typeof getFields>[number]["name"];
@@ -75,73 +84,76 @@ function scrollToY(target: number) {
     requestAnimationFrame(step);
 }
 
-// 영업 시간대: 고른 시간대 그대로
-function toSlots(v: AnalysisFormValues) {
-    return v.operatingTimes;
-}
 
 function summaryLines(v: AnalysisFormValues) {
     const money = (n: number) => (n >= 10000 ? `${(n / 10000).toLocaleString()}억` : `${n.toLocaleString()}만`);
     const size = STORE_SIZES.find((s) => s.value === v.storeSize);
     const time = v.operatingTimes.join(" · ");
     const days = v.operatingDays.join(" · ");
-    const franchise = v.isFranchise === "예" ? (v.franchiseBrand ? `예 · ${v.franchiseBrand}` : "예") : v.isFranchise;
     const values: Record<string, string> = {
         status: v.businessStatus,
         area: v.areaName,
-        industry: v.industrySmall ? `${v.industryLarge} › ${v.industryMid} › ${v.industrySmall}` : "",
-        franchise,
-        budget: v.budgetTouched && v.depositMax > 0 ? `${money(v.depositMin)}원 ~ ${money(v.depositMax)}원` : "",
+        industry: v.industryName,
+        franchise: v.isFranchise,
+        budget: v.depositMax > 0 ? `${money(v.depositMin)}원 ~ ${money(v.depositMax)}원` : "",
         size: size ? `${size.label} (${size.desc})` : "",
         time: [time, days].filter(Boolean).join(" / "),
         target: [v.targetAges.join(" · "), v.targetGenders.join(" · ")].filter(Boolean).join(" / "),
-        note: v.extraNote.trim(),
     };
     return SECTIONS.filter((s) => s.required || values[s.id]).map((s) => ({ label: s.label, value: values[s.id] ?? "" }));
 }
 
-function toPayload(v: AnalysisFormValues) {
+// 연령대: "상관없음"을 고르거나 아무것도 없으면 "상관없음"을, 아니면 고른 목록을 보낸다
+function toAges(ages: string[]): string[] | "상관없음" {
+    return ages.length === 0 || ages.includes("상관없음") ? "상관없음" : ages;
+}
+
+// 연령대 칩: "상관없음"을 고르면 나머지는 풀리고, 다른 연령을 고르면 "상관없음"은 풀린다
+function pickWithAll(prev: string[], next: string[]): string[] {
+    const added = next.filter((a) => !prev.includes(a));
+    if (added.includes("상관없음")) return ["상관없음"];
+    return next.filter((a) => a !== "상관없음");
+}
+
+// 타깃 성별: 남성과 여성을 둘 다 고르거나 "전체"를 고르면 "상관없음", 하나만 고르면 그 값을 보낸다
+function toGender(genders: string[]): string {
+    if (genders.includes("상관없음") || (genders.includes("남성") && genders.includes("여성"))) return "상관없음";
+    return genders[0] ?? "";
+}
+
+// 명세 키 이름 그대로 보낸다. 계산에 안 쓰는 값(예산·규모·목적·프랜차이즈)도 값만 보낸다.
+function toPayload(v: AnalysisFormValues): AnalysisInputCreateRequest {
     return {
-        trdar_cd: v.areaCode,
-        industry_large: v.industryLarge,
-        industry_mid: v.industryMid,
-        industry_small: v.industrySmall,
-        deposit_min: v.depositMin,
-        deposit_max: v.depositMax,
-        monthly_rent_max: null,
-        interior_budget_max: null,
-        store_size: v.storeSize || null,
-        operating_times: toSlots(v),
-        operating_days: v.operatingDays,
-        target_ages: v.targetAges,
-        target_gender: toGender(v.targetGenders),
-        business_status: v.businessStatus,
-        is_franchise: v.isFranchise || null,
-        franchise_brand: v.franchiseBrand || null,
-        extra_note: v.extraNote.trim() || null,
+        "상권_코드": Number(v.areaCode),
+        "업종_소분류": v.industryCode,
+        "영업_요일": v.operatingDays,
+        "운영_시간대": v.operatingTimes,
+        "타깃_성별": toGender(v.targetGenders),
+        "타깃_연령대": toAges(v.targetAges),
+        "예산_최소": v.depositMin,
+        "예산_최대": v.depositMax,
+        "매장_규모": v.storeSize,
+        "분석_목적": v.businessStatus,
+        "프랜차이즈_여부": v.isFranchise,
     };
 }
 
-function toGender(genders: string[]) {
-    if (genders.length === 0) return null;
-    return genders.length === 1 ? genders[0] : "상관없음";
-}
-
-function restoreDraft(saved: Partial<AnalysisFormValues> & { targetGender?: string }): AnalysisFormValues {
-    const { targetGender, ...rest } = saved;
-    const merged = { ...freshValues(), ...rest };
-    const genders = merged.targetGenders.length > 0 ? merged.targetGenders
-        : targetGender === "상관없음" ? [...TARGET_GENDERS]
-        : targetGender && TARGET_GENDERS.includes(targetGender) ? [targetGender] : [];
+// 예전 값(옛 시간대·연령대·요일 "미정", 옛 업종 방식 등)이 남아 있으면 지금 선택지에 있는 값만 되살린다
+function restoreDraft(saved: Partial<AnalysisFormValues>): AnalysisFormValues {
+    const merged = { ...freshValues(), ...saved };
     return {
         ...merged,
-        targetGenders: genders,
+        operatingTimes: merged.operatingTimes.filter((t) => OPERATING_TIMES.includes(t)),
+        operatingDays: merged.operatingDays.filter((d) => OPERATING_DAYS.includes(d)),
+        targetAges: merged.targetAges.filter((a) => TARGET_AGE_OPTIONS.includes(a)),
+        targetGenders: merged.targetGenders.filter((g) => TARGET_GENDERS.includes(g)),
+        isFranchise: FRANCHISE_OPTIONS.includes(merged.isFranchise) ? merged.isFranchise : "아니오",
         businessStatus: BUSINESS_STATUSES.includes(merged.businessStatus) ? merged.businessStatus : "",
     };
 }
 
 export default function AnalysisFormContainer() {
-    const { control, register, handleSubmit, setValue, reset } = useForm<AnalysisFormValues>({ defaultValues: DEFAULT_VALUES });
+    const { control, handleSubmit, setValue, reset } = useForm<AnalysisFormValues>({ defaultValues: DEFAULT_VALUES });
 
     const values = useWatch({ control }) as AnalysisFormValues;
 
@@ -179,25 +191,6 @@ export default function AnalysisFormContainer() {
         }, 300);
         return () => window.clearTimeout(timer);
     }, [setValue]);
-
-    // 선택한 상권 기준으로 업종마다 분석 가능 여부를 받아 온다. 실패해도 선택·분석에는 영향이 없다 (표시만 빠진다)
-    const { data: areaIndustries } = useQuery({
-        queryKey: ["areaIndustries", values.areaCode],
-        queryFn: () => getAreaIndustries(values.areaCode),
-        enabled: values.areaCode !== "",
-        staleTime: 5 * 60 * 1000,
-        retry: false,
-    });
-    const statusMap = useMemo(() => {
-        const map = new Map<string, IndustryStatus>();
-        for (const item of areaIndustries ?? []) {
-            for (const f of item.frontIndustries) map.set(`${f.large}|${f.mid}|${f.small ?? ""}`, item.status);
-        }
-        return map;
-    }, [areaIndustries]);
-    // 서버 매핑과 같은 순서로 찾는다: (대, 중, 소) 먼저, 없으면 (대, 중, 중분류 전체)
-    const statusOf = (large: string, mid: string, small: string) =>
-        values.areaCode === "" ? undefined : (statusMap.get(`${large}|${mid}|${small}`) ?? statusMap.get(`${large}|${mid}|`));
 
     const fields = getFields(values);
     const missing = fields.filter((f) => f.missing);
@@ -402,14 +395,14 @@ export default function AnalysisFormContainer() {
             } catch {
                 // 저장소를 못 써도 분석 진행에는 영향 없음
             }
-            // 선택한 상권 코드·업종을 URL 에 남긴다 (새로고침해도 결과 페이지가 같은 상권을 그린다)
+            // 선택한 상권·업종을 URL 에 남긴다 (새로고침해도 결과 페이지가 같은 상권을 그린다)
+            // 업종 코드는 결과 화면이 이 업종의 점포(지도 마커)를 부를 때 쓴다
             const query = new URLSearchParams({
                 area: data.areaCode,
                 areaName: data.areaName,
-                industry: data.industrySmall,
+                industry: data.industryName,
+                industryCode: data.industryCode,
             });
-            // 프랜차이즈 브랜드를 골랐으면 결과 화면이 같은 브랜드 점포를 강조할 수 있게 함께 남긴다
-            if (data.isFranchise === "예" && data.franchiseBrand) query.set("brand", data.franchiseBrand);
             // 요청은 끝났으니 submitting 은 풀고, 화면 이동이 끝날 때까지는 isNavigating 이 버튼을 막는다.
             // (이동 뒤 입력 화면으로 돌아와도 "요청 중" 상태가 남지 않게 하려고)
             await minLoading;
@@ -431,7 +424,12 @@ export default function AnalysisFormContainer() {
             if (e instanceof ApiError && e.status === 401) {
                 alert("로그인이 필요합니다. 로그인 후 다시 시도해 주세요.");
                 router.push(toLoginHref());
+            } else if (e instanceof ApiError && e.status === 400) {
+                alert("존재하지 않는 상권입니다.");
+            } else if (e instanceof ApiError && e.status === 503) {
+                alert("잠시 후 다시 시도해 주세요.");
             } else {
+                // 422 는 서버가 준 detail 메시지를 그대로 보여 준다
                 alert(e instanceof Error ? e.message : "분석 요청에 실패했습니다. 잠시 후 다시 시도해 주세요.");
             }
             setSubmitting(false);
@@ -491,12 +489,11 @@ export default function AnalysisFormContainer() {
                             } ${motion === "open" || motion === "opening" ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
                         >
                             <div key={openIndex} className={`min-h-0 ${motion === "open" ? "" : "overflow-hidden"}`}>
-                                <FormSection id="status" title="분석 목적" required>
-                                    <div id={fieldId("status")} className={shake("status")}>
+                                <FormSection id="status" title="분석 목적" hint="선택">
+                                    <div id={fieldId("status")}>
                                         <ChipGroup options={BUSINESS_STATUSES} value={values.businessStatus}
-                                            invalid={errorOf("status")} onChange={(v) => set({ businessStatus: v })} />
+                                            onChange={(v) => set({ businessStatus: v })} />
                                     </div>
-                                    <FieldMessage message={messageOf("status")} />
                                 </FormSection>
 
                                 <FormSection id="area" title="희망 지역" required>
@@ -516,42 +513,32 @@ export default function AnalysisFormContainer() {
                                 <FormSection id="industry" title="업종" required>
                                     <div id={fieldId("industry")} className={shake("industry")}>
                                         <IndustrySelect
-                                            value={{ large: values.industryLarge, mid: values.industryMid, small: values.industrySmall }}
+                                            value={{ code: values.industryCode, name: values.industryName }}
                                             invalid={errorOf("industry")}
-                                            onChange={(v) => set({ industryLarge: v.large, industryMid: v.mid, industrySmall: v.small })}
-                                            statusOf={statusOf}
+                                            onChange={(v) => set({ industryCode: v.code, industryName: v.name })}
                                         />
                                     </div>
                                     <FieldMessage message={messageOf("industry")} />
                                 </FormSection>
 
-                                {/* 프랜차이즈 여부 입력 보류 (보관용 주석)
-                                <FormSection id="franchise" title="프랜차이즈 여부" required>
-                                    <FranchiseField
-                                        isFranchise={values.isFranchise}
-                                        brand={values.franchiseBrand}
-                                        brandCategory={values.franchiseCategory}
-                                        onChangeIsFranchise={(v) => set({ isFranchise: v })}
-                                        onChangeBrand={(b) => set({ franchiseBrand: b.name, franchiseCategory: b.category })}
-                                        fieldId={fieldId}
-                                        shake={shake}
-                                        errorOf={errorOf}
-                                        messageOf={messageOf}
-                                    />
+                                <FormSection id="franchise" title="프랜차이즈 여부" hint="선택">
+                                    <div id={fieldId("franchise")}>
+                                        <ChipGroup options={FRANCHISE_OPTIONS} value={values.isFranchise}
+                                            onChange={(v) => set({ isFranchise: v })} />
+                                    </div>
                                 </FormSection>
-                                */}
 
                                 <FormSection id="budget" title="창업 예산" required>
                                     <BudgetForm
                                         value={{ depositMin: values.depositMin, depositMax: values.depositMax }}
-                                        onChange={(v) => set({ ...v, budgetTouched: true })}
+                                        onChange={(v) => set(v)}
                                         fieldId={fieldId}
                                         shake={shake}
                                         messageOf={messageOf}
                                     />
                                 </FormSection>
 
-                                <FormSection id="size" title="매장 규모" required>
+                                <FormSection id="size" title="매장 규모" hint="선택">
                                     <div id={fieldId("size")} className={shake("size")}>
                                         <StoreSizeSelect value={values.storeSize} invalid={errorOf("size")}
                                             onChange={(v) => set({ storeSize: v })} />
@@ -559,7 +546,7 @@ export default function AnalysisFormContainer() {
                                     <FieldMessage message={messageOf("size")} />
                                 </FormSection>
 
-                                <FormSection id="time" title="운영 시간" required>
+                                <FormSection id="time" title="운영 시간" hint="선택">
                                     <OperatingTimeField
                                         value={{
                                             operatingTimes: values.operatingTimes,
@@ -579,37 +566,22 @@ export default function AnalysisFormContainer() {
                                             연령대 <span className="ml-1 text-[13px] font-normal text-ink-300">복수 선택</span>
                                         </p>
                                         <div className={shake("ages")}>
-                                            <ChipGroup multiple allLabel="전체" options={TARGET_AGES} value={values.targetAges}
-                                                invalid={errorOf("ages")} onChange={(v) => set({ targetAges: v })} />
+                                            <ChipGroup multiple options={TARGET_AGE_OPTIONS} labels={TARGET_AGE_LABELS} value={values.targetAges}
+                                                invalid={errorOf("ages")} onChange={(v) => set({ targetAges: pickWithAll(values.targetAges, v) })} />
                                         </div>
                                         <FieldMessage message={messageOf("ages")} />
                                     </div>
                                     <div id={fieldId("gender")} className="mt-8">
-                                        <p className="mb-3 text-[15px] font-semibold text-ink-800">성별</p>
+                                        <p className="mb-3 text-[15px] font-semibold text-ink-800">
+                                            성별 <span className="ml-1 text-[13px] font-normal text-ink-300">복수 선택</span>
+                                        </p>
                                         <div className={shake("gender")}>
-                                            <ChipGroup multiple allLabel="전체" options={TARGET_GENDERS} value={values.targetGenders}
-                                                invalid={errorOf("gender")} onChange={(v) => set({ targetGenders: v })} />
+                                            {/* 성별은 하나만 고른다 (남성 · 여성 · 상관없음) */}
+                                            <ChipGroup multiple options={TARGET_GENDERS} labels={TARGET_GENDER_LABELS} value={values.targetGenders}
+                                                invalid={errorOf("gender")} onChange={(v) => set({ targetGenders: pickWithAll(values.targetGenders, v) })} />
                                         </div>
                                         <FieldMessage message={messageOf("gender")} />
                                     </div>
-                                </FormSection>
-
-                                <FormSection id="note" title="추가 의견" hint="선택"
-                                    description="분석할 때 함께 참고할 내용을 자유롭게 적어 주세요. 입력한 의견은 분석 요청과 함께 저장됩니다.">
-                                    <div id={fieldId("note")} className={`${shake("note")} rounded-lg border p-4 ${values.extraNote.length > NOTE_MAX ? "border-danger" : "border-line focus-within:border-sub"}`}>
-                                        <textarea
-                                            {...register("extraNote")}
-                                            rows={4}
-                                            placeholder="텍스트를 입력하세요."
-                                            className="w-full resize-none text-[15px] outline-none placeholder:text-ink-200"
-                                        />
-                                        <p className={`text-right text-[13px] ${values.extraNote.length > NOTE_MAX ? "text-danger" : "text-ink-300"}`}>
-                                            {values.extraNote.length} / {NOTE_MAX}자
-                                        </p>
-                                    </div>
-                                    {values.extraNote.length > NOTE_MAX && (
-                                        <p className="mt-2 text-[13px] text-danger">{NOTE_MAX}자까지 입력할 수 있습니다. {values.extraNote.length - NOTE_MAX}자를 줄여 주세요.</p>
-                                    )}
                                 </FormSection>
 
                             </div>

@@ -1,14 +1,10 @@
 import type { StoresState } from "../useAreaStores";
-import { formatQuarter } from "../analysisResult.mapper";
 
 // "202609" → "2026년 9월"
 export function formatDataMonth(month: string): string {
   const m = month.match(/^(\d{4})(\d{2})$/);
   return m ? `${m[1]}년 ${Number(m[2])}월` : month;
 }
-
-// +1 / -1 / 0
-const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
 // 지금 이 상권에 있는 같은 업종 점포 현황. 점수를 낼 수 없는 업종(noData)이어도 보여준다.
 // 프랜차이즈 여부는 서버가 추정한 값이라 "~로 보이는"으로 쓰고, 하단 안내 문구(notice)를 그대로 작게 보여준다.
@@ -63,15 +59,11 @@ export default function StoreCompetitionCard({ stores }: { stores: StoresState }
         )}
       </ul>
 
-      <ul className="space-y-1.5">
-        {s.model_store_count != null && (
-          <li>
-            모델 기준({formatQuarter(s.model_base_quarter)}) {s.model_store_count}곳 → 현재 {s.same_industry_count}곳
-            {s.change_vs_model != null && ` (${signed(s.change_vs_model)}곳)`}
-          </li>
-        )}
-        {s.same_brand_count != null && <li>같은 브랜드 {s.same_brand_count}곳</li>}
-      </ul>
+      {s.same_brand_count != null && (
+        <ul className="space-y-1.5">
+          <li>같은 브랜드 {s.same_brand_count}곳</li>
+        </ul>
+      )}
 
       <div className="space-y-0.5 border-t border-line pt-3 text-[11px] leading-relaxed text-ink-400">
         <p>{formatDataMonth(data.data_month)} 기준</p>

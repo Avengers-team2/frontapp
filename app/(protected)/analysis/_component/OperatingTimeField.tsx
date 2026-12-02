@@ -2,6 +2,14 @@ import { FieldMessage } from "@/components/form/FormMotion";
 import { OPERATING_DAYS, OPERATING_TIMES } from "./analysis.data";
 import ChipGroup from "./ChipGroup";
 
+// 버튼 안에 시간 범위를 함께 보여 준다. 값(서버에 보내는 글자)은 그대로 "새벽" 등이다.
+const TIME_LABELS: Record<string, string> = {
+    새벽: "새벽 (00~06시)",
+    오전: "오전 (06~11시)",
+    오후: "오후 (11~17시)",
+    저녁: "저녁 (17~24시)",
+};
+
 type TimeValue = {
     operatingTimes: string[];
     operatingDays: string[];
@@ -16,17 +24,7 @@ type OperatingTimeFieldProps = {
     messageOf: (name: TimeField) => string | null | undefined;
 };
 
-const UNDECIDED = "미정";
-
-function pickDays(prev: string[], next: string[]) {
-    const added = next.filter((d) => !prev.includes(d));
-    if (added.includes(UNDECIDED)) return [UNDECIDED];
-    return added.length > 0 ? next.filter((d) => d !== UNDECIDED) : next;
-}
-
 export default function OperatingTimeField({ value, onChange, fieldId, shake, errorOf, messageOf }: OperatingTimeFieldProps) {
-    const timeInvalid = errorOf("time");
-
     return (
         <div>
             <div id={fieldId("time")}>
@@ -38,8 +36,9 @@ export default function OperatingTimeField({ value, onChange, fieldId, shake, er
                         multiple
                         allLabel="전체"
                         options={OPERATING_TIMES}
+                        labels={TIME_LABELS}
                         value={value.operatingTimes}
-                        invalid={timeInvalid}
+                        invalid={errorOf("time")}
                         onChange={(next) => onChange({ operatingTimes: next })}
                     />
                 </div>
@@ -54,11 +53,10 @@ export default function OperatingTimeField({ value, onChange, fieldId, shake, er
                     <ChipGroup
                         multiple
                         allLabel="전체"
-                        allExclude={[UNDECIDED]}
                         options={OPERATING_DAYS}
                         value={value.operatingDays}
                         invalid={errorOf("days")}
-                        onChange={(next) => onChange({ operatingDays: pickDays(value.operatingDays, next) })}
+                        onChange={(next) => onChange({ operatingDays: next })}
                     />
                 </div>
                 <FieldMessage message={messageOf("days")} />

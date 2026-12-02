@@ -115,6 +115,16 @@ export default function Slide() {
                                 <source src={slide.video} type="video/mp4" />
                             </video>
 
+                            {/* 글자 뒤 어두운 그라데이션: 영상의 밝은 부분과 잘린 가장자리를 가린다 */}
+                            <div
+                                aria-hidden
+                                className="absolute inset-0 z-[5]"
+                                style={{
+                                    backgroundImage:
+                                        "linear-gradient(to right, rgba(7,13,26,0.92) 0%, rgba(7,13,26,0.7) 45%, rgba(7,13,26,0.15) 80%), linear-gradient(to top, rgba(7,13,26,0.5) 0%, rgba(7,13,26,0) 40%)",
+                                }}
+                            />
+
                             <div className="absolute inset-0 z-10 flex items-center justify-center px-[5%]">
                                 <div className="w-full max-w-[1440px] flex flex-col gap-5">
                                     <RiseLine>

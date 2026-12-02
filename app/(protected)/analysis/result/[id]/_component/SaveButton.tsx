@@ -3,11 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Check } from "lucide-react";
 import MyPageToast from "@/app/(protected)/my-page/_component/MyPageToast";
-import { getMyAnalysesApi } from "@/app/(protected)/my-page/_lib/myAnalysis.api";
+import { ApiError, saveAnalysis } from "@/api/analysis/analysis.api";
+import { toLoginHref } from "@/lib/loginRedirect";
 
-// 분석 결과 저장하기.
-// 분석을 실행하면 마이페이지 "내 분석"(GET /analyses/me)에 이미 올라가므로, 따로 저장 요청은 없다.
-// 목록에 실제로 있는지 확인한 뒤에만 저장되었다고 알린다.
+// 분석 결과 저장하기 (POST /analyses/{input_id}/save). 실행이 끝난 뒤에만 누를 수 있다.
 const TOAST_MS = 2500;
 
 export default function SaveButton({ inputId }: { inputId: string }) {
@@ -33,15 +32,20 @@ export default function SaveButton({ inputId }: { inputId: string }) {
   const handleSave = async () => {
     setSaving(true);
     try {
-      const { data } = await getMyAnalysesApi();
-      if (data?.some((item) => String(item.input_id) === inputId)) {
-        setSaved(true);
-        notify("마이페이지에 저장되었습니다");
+      await saveAnalysis(inputId);
+      setSaved(true);
+      notify("저장되었습니다");
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        notify("로그인 후 저장할 수 있습니다");
+        window.location.href = toLoginHref();
+      } else if (e instanceof ApiError && e.status === 404) {
+        notify("분석 조건을 찾을 수 없습니다");
+      } else if (e instanceof ApiError && e.status === 503) {
+        notify("잠시 후 다시 시도해 주세요");
       } else {
-        notify("마이페이지 목록에서 이 분석을 찾지 못했습니다");
+        notify(e instanceof ApiError ? e.message : "저장하지 못했습니다. 잠시 후 다시 시도해 주세요");
       }
-    } catch {
-      notify("저장하지 못했습니다. 잠시 후 다시 시도해 주세요");
     } finally {
       setSaving(false);
     }
@@ -52,11 +56,11 @@ export default function SaveButton({ inputId }: { inputId: string }) {
       <button
         type="button"
         onClick={handleSave}
-        disabled={saving}
+        disabled={saving || saved}
         className="flex cursor-pointer items-center gap-2 rounded-xl border border-point-blue bg-white px-4 py-2.5 text-sm font-bold text-point-blue transition-colors hover:bg-point-blue-50 disabled:cursor-default disabled:opacity-50"
       >
         {saved ? <Check aria-hidden className="size-4" /> : <Bookmark aria-hidden className="size-4" />}
-        분석결과 저장하기
+        {saved ? "저장됨" : "분석결과 저장하기"}
       </button>
       <div role="status">
         {/* ✓ 표시가 있는 마이페이지 알림창을 그대로 쓴다 */}

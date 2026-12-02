@@ -5,25 +5,25 @@ import { useRouter, useSearchParams } from "next/navigation";
 import AnalysisPending from "./AnalysisPending";
 import DownloadButton from "./DownloadButton";
 import SaveButton from "./SaveButton";
-import { useAnalysisInsights } from "./useAnalysisInsights";
 import { useAreaStores } from "./useAreaStores";
 import MapContainer from "./MapContainer";
-import PreStartupResult from "./result/PreStartupResult";
+import ForecastResult from "./result/ForecastResult";
 import { useAnalysisResult } from "./useAnalysisResult";
 import "../../../../../../keyframes/analysis-result.keyframe.css";
 
 
 export default function ResultContainer({ id }: { id: string }) {
   const router = useRouter();
-  const { isPending, steps, result, error, invalid } = useAnalysisResult(id);
+  const { isPending, steps, result, error } = useAnalysisResult(id);
 
-  // 선택 업종의 점포 (지도 마커 + 경쟁 현황 카드). 분석 결과를 기다리지 않고, 업종 코드를 알게 되면 바로 부른다.
-  // 점포를 못 불러와도 분석 결과 화면은 막지 않는다.
+  // 선택 업종의 점포 (지도 마커 + 경쟁 현황 카드). 분석 결과를 기다리지 않고 바로 부른다.
+  // 업종 코드와 상권 코드는 입력 화면이 URL 에 남긴 값을 쓴다. 점포를 못 불러와도 분석 결과 화면은 막지 않는다.
   const searchParams = useSearchParams();
-  const stores = useAreaStores(searchParams.get("area"), result?.industryCode, searchParams.get("brand"));
-
-  // 추가 정보(업종 순위, 매출 추세, 다른 업종 추천, 상권 비교, 프랜차이즈 비중). 점수 결과가 먼저 나온 뒤 따로 불러온다.
-  const insights = useAnalysisInsights(id, !!result);
+  const stores = useAreaStores(
+    searchParams.get("area"),
+    searchParams.get("industryCode") ?? undefined,
+    searchParams.get("brand"),
+  );
 
   useEffect(() => {
     const html = document.documentElement;
@@ -52,21 +52,18 @@ export default function ResultContainer({ id }: { id: string }) {
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 print:overflow-visible print:p-0"
         >
           {result ? (
-            <PreStartupResult result={result} inputId={id} stores={stores} insights={insights} />
-          ) : invalid ? (
+            <ForecastResult result={result} inputId={id} stores={stores} />
+          ) : error ? (
             <div className="space-y-4 py-10 text-center">
-              <p className="text-base font-bold text-ink-900">존재하지 않는 상권 또는 업종입니다</p>
-              <p className="text-sm text-ink-500">선택한 조건을 다시 확인해 주세요.</p>
+              <p className="text-sm font-medium text-danger">{error}</p>
               <button
                 type="button"
                 onClick={() => router.push("/analysis")}
                 className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-ink-900 hover:bg-surface"
               >
-                선택 화면으로 돌아가기
+                입력 화면으로 돌아가기
               </button>
             </div>
-          ) : error ? (
-            <p className="text-sm font-medium text-danger">{error}</p>
           ) : (
             <div className="space-y-4">
               <div className="h-8 w-2/3 rounded bg-surface" />
@@ -79,10 +76,7 @@ export default function ResultContainer({ id }: { id: string }) {
         {result && (
           <div className="flex shrink-0 items-center justify-end gap-3 border-t border-line px-6 py-3 print:hidden">
             <SaveButton inputId={id} />
-            <DownloadButton
-              fileName={`${result.title} 상권분석`}
-              disabled={!!stores.isLoading || !!insights.isLoading}
-            />
+            <DownloadButton fileName={`${result.title} 상권분석`} disabled={!!stores.isLoading} />
           </div>
         )}
       </div>
