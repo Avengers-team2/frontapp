@@ -1,28 +1,34 @@
 "use client"
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FIT } from "../_lib/fit";
 import { loadAreaNotices } from "../_lib/reportJob";
-import { getReportResult, isWeak, type ReportResult } from "../_lib/reportExport";
+import { countDiff, getReportResult, isWeak, type ReportResult } from "../_lib/reportExport";
 import Reveal from "../_components/Reveal";
 import ScoreGauge from "../_components/ScoreGauge";
 import ScoreCards from "../_components/ScoreCards";
 import ReportViewer from "../_components/ReportViewer";
 import FixList from "../_components/FixList";
 import ReportError from "../_components/ReportError";
+import AreaFitCard from "../_components/AreaFitCard";
+import PlanScoreCard from "../_components/PlanScoreCard";
+import InsightBand from "../_components/InsightBand";
+import AreaCompare from "../_components/AreaCompare";
+import AreaCompareEmpty from "../_components/AreaCompareEmpty";
 
 type Props = {
     jobId: number | null;
     failed?: boolean;
 };
 
-type Tab = "original" | "report";
+type Tab = "original" | "report" | "compare";
 
 export default function ReportExport({ jobId, failed = false }: Props) {
     const [state, setState] = useState<"loading" | "done" | "error">("loading");
     const [data, setData] = useState<ReportResult | null>(null);
     const [tab, setTab] = useState<Tab>("report");
     const [areaNotices, setAreaNotices] = useState<string[]>([]);
+    const tabsRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         setAreaNotices(loadAreaNotices(jobId));
@@ -47,6 +53,14 @@ export default function ReportExport({ jobId, failed = false }: Props) {
 }, [jobId, failed]);
 
     const weakItems = data ? data.items.filter((item) => isWeak(item.score)) : [];
+    const linked = data?.linkedAnalysis ?? null;
+    const diffCount = linked ? countDiff(data?.areaComparison ?? null) : 0;
+
+    // 인사이트 띠 → 상권 분석 비교 탭으로 이동 + 스크롤
+    const openCompare = () => {
+        setTab("compare");
+        tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
 
     return (
         // pt: 헤더 높이 (업로드 화면과 동일)
@@ -105,43 +119,65 @@ export default function ReportExport({ jobId, failed = false }: Props) {
                             </div>
                         )}
 
-                        {/* 종합 점수 게이지 (화면에 들어오면 스스로 떠오름) */}
-                        <div className={areaNotices.length > 0 ? "mt-[40px]" : "mt-[94px]"}>
-                            <ScoreGauge score={data.total} grade={data.totalGrade} />
-                        </div>
+                        {linked ? (
+                            <>
+                                {/* 상권 적합도 | 기획서 완성도 */}
+                                <div className={`grid grid-cols-2 gap-[32px] ${areaNotices.length > 0 ? "mt-[40px]" : "mt-[94px]"}`}>
+                                    <AreaFitCard analysis={linked} />
+                                    <PlanScoreCard data={data} />
+                                </div>
+                                {data.areaComparison?.insight && (
+                                    <Reveal delay={300} className="mt-[28px]">
+                                        <InsightBand
+                                            title={data.areaComparison.insight.title}
+                                            text={data.areaComparison.insight.text}
+                                            onOpenCompare={openCompare}
+                                        />
+                                    </Reveal>
+                                )}
+                            </>
+                        ) : (
+                            <>
+                                {/* 종합 점수 게이지 (화면에 들어오면 스스로 떠오름) */}
+                                <div className={areaNotices.length > 0 ? "mt-[40px]" : "mt-[94px]"}>
+                                    <ScoreGauge score={data.total} grade={data.totalGrade} />
+                                </div>
 
-                        {/* 보완할 항목 안내 */}
-                        <Reveal delay={300} className="mt-[-5px] flex items-center justify-center gap-[16px]">
-                            {weakItems.length > 0 ? (
-                                <>
-                                    <span className="h-[44px] px-[20px] flex items-center rounded-full bg-[#fff4df] text-[18px] font-bold text-[#b9770e]">
-                                        보완할 항목 {weakItems.length}개
-                                    </span>
-                                    <span className="text-[18px] text-[#5b6577]">
-                                        {weakItems.map((item) => item.name).join(", ")}을 먼저 보완해 보세요.
-                                    </span>
-                                </>
-                            ) : (
-                                <>
-                                    <span className="h-[44px] px-[20px] flex items-center rounded-full bg-[#e6f8f5] text-[18px] font-bold text-[#0b7468]">
-                                        보완할 항목 없음
-                                    </span>
-                                    <span className="text-[18px] text-[#5b6577]">모든 항목이 기준 점수를 넘었어요.</span>
-                                </>
-                            )}
-                        </Reveal>
+                                {/* 보완할 항목 안내 */}
+                                <Reveal delay={300} className="mt-[-5px] flex items-center justify-center gap-[16px]">
+                                    {weakItems.length > 0 ? (
+                                        <>
+                                            <span className="h-[44px] px-[20px] flex items-center rounded-full bg-[#fff4df] text-[18px] font-bold text-[#b9770e]">
+                                                보완할 항목 {weakItems.length}개
+                                            </span>
+                                            <span className="text-[18px] text-[#5b6577]">
+                                                {weakItems.map((item) => item.name).join(", ")}을 먼저 보완해 보세요.
+                                            </span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span className="h-[44px] px-[20px] flex items-center rounded-full bg-[#e6f8f5] text-[18px] font-bold text-[#0b7468]">
+                                                보완할 항목 없음
+                                            </span>
+                                            <span className="text-[18px] text-[#5b6577]">모든 항목이 기준 점수를 넘었어요.</span>
+                                        </>
+                                    )}
+                                </Reveal>
 
-                        {/* 항목별 점수 카드 (화면에 들어오면 하나씩 떠오름) */}
-                        <div className="mt-[36px]">
-                            <ScoreCards items={data.items} />
-                        </div>
+                                {/* 항목별 점수 카드 (화면에 들어오면 하나씩 떠오름) */}
+                                <div className="mt-[36px]">
+                                    <ScoreCards items={data.items} />
+                                </div>
+                            </>
+                        )}
 
                         {/* 탭 + 보고서 + 보완할 점 */}
                         <Reveal className="mt-[160px]">
-                            <div className="flex gap-[58px] border-b border-[#dde3ea]">
+                            <div ref={tabsRef} className="flex scroll-mt-[120px] gap-[58px] border-b border-[#dde3ea]">
                                 {[
                                     { key: "original" as Tab, label: "원본 기획서" },
                                     { key: "report" as Tab, label: "검토 보고서" },
+                                    { key: "compare" as Tab, label: "상권 분석 비교" },
                                 ].map((t) => (
                                     <button
                                         key={t.key}
@@ -152,6 +188,11 @@ export default function ReportExport({ jobId, failed = false }: Props) {
                                         }`}
                                     >
                                         {t.label}
+                                        {t.key === "compare" && diffCount > 0 && (
+                                            <span className="ml-[8px] inline-flex h-[24px] min-w-[24px] items-center justify-center rounded-full bg-[#fff3e6] px-[6px] text-[13px] font-bold text-[#c2410c]">
+                                                {diffCount}
+                                            </span>
+                                        )}
                                         <span
                                             className={`absolute left-0 right-0 bottom-[-2px] h-[3px] rounded-[2px] bg-[#13284a] transition-transform duration-300 origin-left ${
                                                 tab === t.key ? "scale-x-100" : "scale-x-0"
@@ -161,10 +202,20 @@ export default function ReportExport({ jobId, failed = false }: Props) {
                                 ))}
                             </div>
 
-                            <div className="mt-[42px] flex gap-[66px]">
-                                <ReportViewer data={data} tab={tab} />
-                                <FixList fixes={data.fixes} />
-                            </div>
+                            {tab === "compare" ? (
+                                <div className="mt-[42px]">
+                                    {linked ? (
+                                        <AreaCompare analysis={linked} comparison={data.areaComparison} />
+                                    ) : (
+                                        <AreaCompareEmpty />
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="mt-[42px] flex gap-[66px]">
+                                    <ReportViewer data={data} tab={tab} />
+                                    <FixList fixes={data.fixes} />
+                                </div>
+                            )}
                         </Reveal>
                     </div>
                 )}
