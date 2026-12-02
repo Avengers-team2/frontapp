@@ -13,6 +13,8 @@ type Props = {
 export default function ReportViewer({ data, tab }: Props) {
     const [downloading, setDownloading] = useState(false);
     const [toast, setToast] = useState<string | null>(null);
+    const [imgFailed, setImgFailed] = useState(false); // 원본 이미지 불러오기 실패 여부
+    const isImage = ["png", "jpg", "jpeg"].includes(data.fileType);
 
     const showToast = (message: string) => {
         setToast(message);
@@ -40,7 +42,7 @@ export default function ReportViewer({ data, tab }: Props) {
     };
 
     return (
-        <div className="w-[885px] shrink-0">
+        <div className="w-[885px] min-w-0">
             {/* 다운로드 완료 토스트 */}
             {toast && (
                 <div className="fixed top-[120px] left-1/2 -translate-x-1/2 z-[100] px-[28px] py-[16px] rounded-full bg-[#13284a] text-[16px] font-semibold text-white shadow-lg animate-in fade-in duration-300">
@@ -82,7 +84,7 @@ export default function ReportViewer({ data, tab }: Props) {
             {/* 종이 영역 */}
             <div className="min-h-[1022px] pt-[66px] pb-[76px] border-[1.2px] border-t-0 border-[#cfcfcf] bg-[#f5f5f5]">
                 {tab === "report" ? (
-                    <article key="report" className="w-[768px] mx-auto p-[48px] bg-white animate-in fade-in duration-500">
+                    <article key="report" className="w-full max-w-[768px] mx-auto p-[48px] bg-white animate-in fade-in duration-500">
                         <p className="text-[17px] leading-[1.5] text-[#6b6b6b]">StartFit 기획서 AI 검토 보고서</p>
                         <h2 className="mt-[9px] text-[29px] font-bold leading-[1.4] text-[#111]">{data.title}</h2>
                         <p className="mt-[10px] text-[17px] leading-[1.5] text-[#6b6b6b]">
@@ -116,19 +118,41 @@ export default function ReportViewer({ data, tab }: Props) {
                             ))}
                         </ul>
                     </article>
+                ) : data.originalUrl && isImage ? (
+                    imgFailed ? (
+                        <div
+                            key="original"
+                            className="flex items-center justify-center w-full max-w-[768px] h-[880px] mx-auto bg-white text-[19px] text-[#6b6b6b]"
+                        >
+                            이미지를 불러오지 못했어요
+                        </div>
+                    ) : (
+                        <div key="original" className="w-full max-w-[768px] h-[880px] mx-auto bg-white overflow-y-auto">
+                            {/* 서명된 임시 주소(S3)라 next/image 최적화 대상이 아니어서 일반 img 사용 */}
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                                src={data.originalUrl}
+                                alt="원본 기획서"
+                                onError={() => setImgFailed(true)}
+                                className="block w-full max-w-[768px] h-auto object-contain"
+                            />
+                        </div>
+                    )
                 ) : data.originalUrl ? (
                     <iframe
                         key="original"
                         src={data.originalUrl}
                         title="원본 기획서"
-                        className="block w-[768px] h-[880px] mx-auto bg-white"
+                        className="block w-full max-w-[768px] h-[880px] mx-auto bg-white"
                     />
                 ) : (
                     <div
                         key="original"
-                        className="flex items-center justify-center w-[768px] h-[880px] mx-auto bg-white text-[19px] text-[#6b6b6b] animate-in fade-in duration-500"
+                        className="flex items-center justify-center w-full max-w-[768px] h-[880px] mx-auto bg-white px-[40px] text-center text-[19px] text-[#6b6b6b] animate-in fade-in duration-500"
                     >
-                        원본 기획서 미리보기는 백엔드 연결 후 표시돼요.
+                        {data.fileType === "docx"
+                            ? "DOCX 파일은 미리보기를 지원하지 않아요. 보고서 탭에서 결과를 확인해 주세요."
+                            : "원본 기획서 미리보기를 불러오지 못했어요."}
                     </div>
                 )}
             </div>

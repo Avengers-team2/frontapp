@@ -1,4 +1,4 @@
-import { getReportResultData } from "./reportJob";
+import { getExt, getReportResultData } from "./reportJob";
 
 // name: 검토 보고서 항목 이름, shortName: 점수 카드용 짧은 이름
 export type ScoreItem = { name: string; shortName: string; score: number; grade: string };
@@ -16,6 +16,7 @@ export type ReportResult = {
     fixes: FixItem[];     // 보완할 점
     pdf: { fileName: string; pages: number | null; size: string; url: string | null };
     originalUrl: string | null; // 원본 기획서 미리보기 주소
+    fileType: string;     // 원본 파일 종류 (소문자 확장자: pdf / docx / png / jpg / jpeg)
     linkedAnalysis: LinkedAnalysis | null;  // 연결한 상권 분석 (없으면 null)
     areaComparison: AreaComparison | null;  // 상권 분석 비교 (없으면 null)
 };
@@ -154,6 +155,7 @@ function toReportResult(d: any): ReportResult {
         fixes,
         pdf: { fileName: d.pdfFileName, pages: null, size: formatBytes(d.pdfSize), url: null },
         originalUrl: d.originalUrl ?? null,
+        fileType: String(d.fileType ?? d.file_type ?? getExt(d.fileName ?? "")).toLowerCase().replace(/^\./, ""),
         linkedAnalysis: toLinkedAnalysis(d.linkedAnalysis),
         areaComparison: toAreaComparison(d.areaComparison),
     };

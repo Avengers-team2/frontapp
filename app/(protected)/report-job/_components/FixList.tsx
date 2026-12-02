@@ -11,7 +11,7 @@ export default function FixList({ fixes }: Props) {
     const { ref, inView } = useInView<HTMLOListElement>(0.2);
 
     return (
-        <aside className="flex-1">
+        <aside className="flex-1 min-w-[420px]">
             <h3 className="text-[24px] font-bold text-[#111]">보완할 점</h3>
 
             <ol ref={ref} className="mt-[35px]">

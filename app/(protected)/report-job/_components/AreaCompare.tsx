@@ -63,7 +63,7 @@ export default function AreaCompare({ analysis, comparison }: Props) {
 
     return (
         <div className="flex gap-[68px]">
-            <div className="w-[883px] shrink-0">
+            <div className="w-[883px] min-w-0">
                 {/* 연결된 상권 분석 */}
                 <div className="flex h-[112px] items-center gap-[20px] rounded-[12px] border border-[#dde3ea] bg-white px-[24px]">
                     <span className="flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-[12px] bg-[#e6f6f3]">
@@ -155,7 +155,7 @@ export default function AreaCompare({ analysis, comparison }: Props) {
 
             {/* 확인해 볼 차이 (상세 조건이 준비됐을 때만) */}
             {showDiffList && comparison && (
-                <aside className="flex-1">
+                <aside className="flex-1 min-w-[420px]">
                     <h3 className="text-[24px] font-bold text-[#111]">확인해 볼 차이</h3>
                     <ol className="mt-[30px]">
                         {comparison.highlights.map((h, i) => (
