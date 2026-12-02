@@ -52,33 +52,29 @@ export default function ProgramCard({ program, bookmarked, onToggleBookmark }: P
             }`}
         >
             <div
-                className="flex h-56 shrink-0 flex-col items-center justify-center gap-2 px-10 text-center"
+                className="flex h-56 shrink-0 flex-col items-center justify-center gap-4 px-9"
                 style={{ backgroundImage: background }}
             >
-                <p className="line-clamp-2 text-[21px] font-bold leading-[1.4] text-[#111111]">{program.title}</p>
-                <p className="line-clamp-1 text-[15px] font-bold text-white">{program.organization ?? "기관 정보 없음"}</p>
+                <span className="inline-flex h-8.75 min-w-24 items-center justify-center whitespace-nowrap rounded-full bg-white/70 px-3.5 text-[15px] font-semibold text-ink-700">
+                    {program.category ?? "기타"}
+                </span>
+
+                <ul className="flex flex-wrap justify-center gap-x-3 gap-y-1">
+                    {program.tags.slice(0, 3).map((tag) => (
+                        <li key={tag} className="whitespace-nowrap text-[15px] font-semibold text-white">
+                            #{tag.replace(/\s+/g, "")}
+                        </li>
+                    ))}
+                </ul>
             </div>
 
             <div className="flex flex-1 flex-col px-9 pb-9 pt-7">
-                <div className="flex items-center gap-3">
-                    <span className="inline-flex h-8.75 items-center rounded-full bg-surface px-3.5 text-[17px] font-medium text-ink-500">
-                        {program.category ?? "기타"}
-                    </span>
-                    <span className="text-[17px] text-ink-400">{formatPeriod(program.startDate, program.endDate)}</span>
-                </div>
+                <p className="whitespace-nowrap text-[15px] text-ink-400">{formatPeriod(program.startDate, program.endDate)}</p>
+                <h3 className="mt-3 line-clamp-2 break-keep text-[25px] font-bold leading-[1.4] text-ink-900">{program.title}</h3>
+                <p className="mt-2 line-clamp-1 text-[18px] font-semibold text-sub-700">{program.organization ?? "기관 정보 없음"}</p>
+                <p className="mt-3 line-clamp-2 text-[17px] leading-[1.6] text-ink-400">{program.summary}</p>
 
-                <h3 className="mt-5 line-clamp-1 text-[26px] font-bold leading-[1.4] text-ink-900">{program.title}</h3>
-                <p className="mt-2 text-[19px] font-semibold text-sub-700">{program.organization ?? "기관 정보 없음"}</p>
-                <p className="mt-3 line-clamp-1 text-[17px] text-ink-400">{program.summary}</p>
-
-                <div className="mt-auto flex items-end justify-between gap-3">
-                    <ul className="flex flex-wrap gap-2">
-                        {program.tags.slice(0, 3).map((tag) => (
-                            <li key={tag} className="inline-flex h-8 items-center rounded-full bg-surface px-3 text-[15px] text-ink-500">
-                                {tag}
-                            </li>
-                        ))}
-                    </ul>
+                <div className="mt-auto flex justify-end">
                     <button
                         type="button"
                         aria-pressed={bookmarked}
