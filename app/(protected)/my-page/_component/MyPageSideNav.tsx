@@ -9,10 +9,12 @@ const MENUS = [
     { label: "내 분석", href: "/my-page/analyses" },
     { label: "관심 지원사업", href: "/my-page/bookmarks" },
     { label: "내가 쓴 글", href: "/my-page/posts" },
+    { label: "관심 게시글", href: "/my-page/post-bookmarks" },
     { label: "기획서 검토", href: "/my-page/reports" },
+    { label: "결제정보", href: "/my-page/payment" },
+    { label: "문의하기", href: "/my-page/inquiry" },
     { label: "회원정보 수정", href: "/my-page/edit" },
     { label: "비밀번호 변경", href: "/my-page/edit#password" },
-    { label: "결제정보", href: "/my-page/payment" },
 ];
 
 interface MyPageSideNavProps {

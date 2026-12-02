@@ -16,6 +16,7 @@ import CommentSection from "./CommentSection";
 import LikeButton from "./LikeButton";
 import PostContent from "./PostContent";
 import PostDetailHeader from "./PostDetailHeader";
+import PostReportModal from "./PostReportModal";
 
 interface PostDetailContainerProps {
     params: Promise<{id: string}>; // page.tsx에서 받은 params를 그대로 받음
@@ -30,6 +31,7 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
     const queryClient = useQueryClient()
     const user = useAuthStore((state) => state.user)
     const [copied, setCopied] = useState(false)
+    const [reportOpen, setReportOpen] = useState(false) // 신고 팝업
 
     // 상세 조회
     const { data, isLoading, error } = useQuery({
@@ -105,6 +107,12 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
         bookmarkMutation.mutate();
     }
 
+    // 신고 버튼 클릭 (비로그인이면 로그인 페이지로)
+    const handleReportClick = () => {
+        if (!user) return router.push(toLoginHref());
+        setReportOpen(true);
+    }
+
     // 공유 버튼 클릭 → 현재 주소 복사
     const handleShareClick = async () => {
         try {
@@ -132,6 +140,7 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
                     isOwner={isOwner}
                     onEdit={handleEditClick}
                     onDelete={handleDeleteClick}
+                    onReport={handleReportClick}
                 />
 
                 {/* 본문 */}
@@ -172,6 +181,10 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
                     commentCount={post.post_comment_count}
                 />
             </article>
+
+            {reportOpen && (
+                <PostReportModal postId={postId} postTitle={post.post_title} onClose={() => setReportOpen(false)} />
+            )}
         </main>
     );
 }

@@ -1,19 +1,22 @@
+import { NoticeListItem } from "@/types/notice/notice.type";
 import { PostListItem } from "@/types/post/post.type";
+import NoticeRow from "./NoticeRow";
 import PostRow from "./PostRow";
 
 interface PostTableProps {
     posts?: PostListItem[] | null;
+    notices?: NoticeListItem[] | null; // 목록 맨 위에 보여줄 공지 (전체 탭 1페이지)
 }
 
 // 게시글 목록 (구분 / 제목+댓글 수 / 작성자 / 날짜 / 조회)
-export default function PostTable({posts}: PostTableProps) {
+export default function PostTable({posts, notices}: PostTableProps) {
 
-    if (!posts || posts.length === 0) {
+    if ((!posts || posts.length === 0) && (!notices || notices.length === 0)) {
         return <p className="py-20 text-center text-base text-ink-300">게시글이 없어요.</p>
     }
 
     // 목록 한 줄씩 PostRow로 렌더링
-    const postList = posts.map((post) => (
+    const postList = (posts ?? []).map((post) => (
         <PostRow key={post.post_id} post={post} />
     ));
 
@@ -31,6 +34,7 @@ export default function PostTable({posts}: PostTableProps) {
                     <p className="w-14.5">조회</p>
                 </div>
             </div>
+            {notices?.map((notice) => <NoticeRow key={`notice-${notice.notice_id}`} notice={notice} />)}
             {postList}
         </div>
     );
