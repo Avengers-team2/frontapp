@@ -86,18 +86,18 @@ export default function MyBookmarkList() {
                     const isUrgent = item.is_available && item.dday !== null && item.dday >= 0 && item.dday <= 3;
                     const isClosed = ddayLabel === "마감";
                     return (
-                        <li key={item.bookmark_id} className="flex justify-between border-b-[1.2px] border-line-light pb-10 pt-8.5">
-                            <div className="flex">
-                                <p className={`w-32.5 shrink-0 font-outfit text-[38px] font-semibold leading-[1.1] ${
+                        <li key={item.bookmark_id} className="flex justify-between gap-6 border-b-[1.2px] border-line-light pb-10 pt-8.5">
+                            <div className="flex min-w-0 flex-1">
+                                <p className={`w-32.5 shrink-0 font-outfit text-[28px] font-semibold leading-[1.1] ${
                                     isClosed ? "text-ink-300" : isUrgent ? "text-danger" : "text-ink-900"
                                 }`}>
                                     {ddayLabel}
                                 </p>
-                                <div>
+                                <div className="min-w-0 flex-1">
                                     {item.category && (
                                         <span className="inline-flex h-8.75 items-center rounded-full bg-surface px-3.5 text-[17px] font-medium text-ink-500">{item.category}</span>
                                     )}
-                                    <p className={`mt-6.5 text-[26px] font-bold leading-[1.4] ${isClosed ? "text-ink-300" : "text-ink-900"}`}>{item.title}</p>
+                                    <p title={item.title} className={`mt-6.5 truncate text-[22px] font-bold leading-[1.4] ${isClosed ? "text-ink-300" : "text-ink-900"}`}>{item.title}</p>
                                     <p className="mt-4 text-[19px] leading-normal text-ink-400">{toOrgLine(item)}</p>
                                 </div>
                             </div>
