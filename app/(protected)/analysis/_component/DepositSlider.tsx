@@ -6,7 +6,6 @@ import { useLayoutEffect, useRef, useState } from "react";
 // 값 말풍선 슬라이더 (최소·최대 두 손잡이).
 // 조작과 키보드는 투명한 input[type=range] 가 맡고, 보이는 막대·손잡이·말풍선은 그 값을 따라 그린다.
 
-const CLOSE_GAP = 16; // 두 손잡이가 이 간격(%)보다 가까우면 말풍선이 겹치므로 방금 만진 쪽만 보여준다
 
 // 투명한 네이티브 손잡이. 입력칸을 좌우로 16px 씩 넓혀 손잡이 중심이 막대의 0~100% 와 맞게 한다
 const NATIVE =
@@ -18,8 +17,6 @@ const RING = "shadow-[0_0_0_3px_var(--color-sub),0_8px_18px_-6px_rgba(31,58,95,.
 const RING_DRAG =
     "scale-[1.15] shadow-[0_0_0_3px_var(--color-sub),0_0_0_10px_rgba(43,179,163,.18),0_8px_18px_-6px_rgba(31,58,95,.5)]";
 const RING_FOCUS = "shadow-[0_0_0_3px_var(--color-sub),0_0_0_8px_rgba(31,58,95,.3)]";
-
-type Side = "min" | "max";
 
 interface DepositSliderProps {
     min: number;
@@ -34,11 +31,9 @@ interface DepositSliderProps {
 
 export default function DepositSlider({ min, max, limit, step, ticks, format, onChangeMin, onChangeMax }: DepositSliderProps) {
     const fillRef = useRef<HTMLSpanElement>(null);
-    const [active, setActive] = useState<Side>("max");
 
     const left = (Math.min(min, limit) / limit) * 100;
     const right = (Math.min(max, limit) / limit) * 100;
-    const close = right - left < CLOSE_GAP;
 
     useLayoutEffect(() => {
         fillRef.current?.animate([{ clipPath: `inset(0 ${100 - right}% 0 ${left}% round 999px)` }], {
@@ -62,9 +57,7 @@ export default function DepositSlider({ min, max, limit, step, ticks, format, on
                     step={step}
                     position={left}
                     text={format(min)}
-                    showBubble={!close || active === "min"}
                     onChange={onChangeMin}
-                    onActivate={() => setActive("min")}
                 />
                 <Handle
                     label="보증금 최대"
@@ -73,9 +66,7 @@ export default function DepositSlider({ min, max, limit, step, ticks, format, on
                     step={step}
                     position={right}
                     text={format(max)}
-                    showBubble={!close || active === "max"}
                     onChange={onChangeMax}
-                    onActivate={() => setActive("max")}
                 />
             </div>
 
@@ -100,12 +91,10 @@ interface HandleProps {
     step: number;
     position: number; // 0~100
     text: string;
-    showBubble: boolean;
     onChange: (n: number) => void;
-    onActivate: () => void;
 }
 
-function Handle({ label, value, limit, step, position, text, showBubble, onChange, onActivate }: HandleProps) {
+function Handle({ label, value, limit, step, position, text, onChange }: HandleProps) {
     const carrierRef = useRef<HTMLSpanElement>(null);
     const bubbleRef = useRef<HTMLSpanElement>(null);
     const [shift, setShift] = useState({ bubble: 0, arrow: 0 });
@@ -152,7 +141,6 @@ function Handle({ label, value, limit, step, position, text, showBubble, onChang
                 onPointerDown={() => {
                     setDrag(true);
                     setFocus(false);
-                    onActivate();
                 }}
                 onPointerUp={release}
                 onPointerCancel={release}
@@ -160,7 +148,6 @@ function Handle({ label, value, limit, step, position, text, showBubble, onChang
                 onPointerLeave={() => setHover(false)}
                 onFocus={(e) => {
                     setFocus(e.target.matches(":focus-visible"));
-                    onActivate();
                 }}
                 onKeyDown={() => setFocus(true)}
                 onBlur={() => {
@@ -177,7 +164,7 @@ function Handle({ label, value, limit, step, position, text, showBubble, onChang
                     <span
                         ref={bubbleRef}
                         style={{ translate: `${shift.bubble}px 0` }}
-                        className={`relative shrink-0 transition-opacity duration-300 motion-reduce:transition-none ${showBubble ? "opacity-100" : "opacity-0"}`}
+                        className={`relative shrink-0 transition-opacity duration-300 motion-reduce:transition-none opacity-0`}
                     >
                         <span className="block whitespace-nowrap rounded-[14px] bg-main px-3.5 py-[9px] text-[14px] font-bold tabular-nums leading-tight text-white shadow-[0_12px_24px_-12px_rgba(31,58,95,.5)]">
                             {text}

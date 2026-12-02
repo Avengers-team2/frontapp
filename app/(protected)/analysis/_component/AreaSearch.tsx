@@ -1,9 +1,25 @@
 "use client";
 
 import "@/keyframes/form-motion.keyframe.css";
-import { AreaSearchItem, searchAreas } from "@/api/analysis/analysis.api";
+import { AreaSearchItem, getAreasWithData } from "@/api/analysis/analysis.api";
 import HighlightText from "./HighlightText";
 import SearchSelect from "./SearchSelect";
+
+// 예측 데이터가 있는 상권 전체 목록을 한 번만 받아 두고, 검색어로 거른다. 목록에 없는 상권은 고를 수 없다.
+let areaListCache: Promise<AreaSearchItem[]> | null = null;
+const loadAreaList = () => {
+    areaListCache ??= getAreasWithData().catch((e) => {
+        areaListCache = null; // 실패하면 다음에 다시 받는다
+        throw e;
+    });
+    return areaListCache;
+};
+const searchSalesAreas = async (keyword: string) => {
+    const k = keyword.trim();
+    if (!k) return [];
+    const all = await loadAreaList();
+    return all.filter((a) => `${a.name} ${a.gu} ${a.dong}`.includes(k)).slice(0, 100);
+};
 
 type AreaSearchProps = {
     areaName: string;
@@ -22,7 +38,7 @@ export default function AreaSearch({ areaName, selected, invalid, openRequest, o
                 invalid={invalid}
                 defaultKeyword={areaName}
                 openRequest={openRequest}
-                search={searchAreas}
+                search={searchSalesAreas}
                 getKey={(a) => a.code}
                 getLabel={(a) => a.name}
                 onSelect={onSelect}
@@ -31,14 +47,9 @@ export default function AreaSearch({ areaName, selected, invalid, openRequest, o
                     <div className="flex items-center justify-between text-[17px]">
                         <span className="flex items-center gap-2 text-ink-600">
                             <HighlightText text={a.name} keyword={keyword} />
-                            {a.has_sales_data === false && (
-                                <span className="shrink-0 rounded bg-surface px-1.5 py-0.5 text-[12px] font-medium text-ink-400">
-                                    매출 데이터 없음
-                                </span>
-                            )}
                         </span>
                         <span className="text-[15px] text-ink-300">
-                            {a.gu} · {a.dong}
+                            {a.gu}
                         </span>
                     </div>
                 )}

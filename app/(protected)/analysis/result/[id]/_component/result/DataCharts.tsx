@@ -1,23 +1,18 @@
+"use client";
+
 import { useEffect, useRef, useState } from "react";
-import ScoreSummary from "../ScoreSummary";
 import { useInView } from "@/app/(protected)/report-job/_components/Reveal";
-import type { ChartItem, PredictionNote, PreStartupResultView } from "@/types/analysis-result";
+import type { ChartItem, DetailCharts, ResultStat } from "@/types/analysis-result";
 import { BarList, ColumnChart, OpenCloseChart, SplitBar } from "./charts";
 import Card from "./Card";
 import { AgeSummary, FootHourSummary, OpenCloseSummary, SalesHourSummary, WeekdaySummary } from "./Summaries";
-import InfoPanel from "./InfoPanel";
-import InsightsSection from "./InsightsSection";
-import StoreCompetitionCard from "./StoreCompetitionCard";
-import type { InsightsState } from "../useAnalysisInsights";
-import type { StoresState } from "../useAreaStores";
 
-interface PreStartupResultProps {
-  result: PreStartupResultView;
-  stores?: StoresState; // 지금 점포 현황 (지도 마커와 같은 데이터)
-  insights?: InsightsState; // 추가 정보 (따로 불러와서 이 영역만 스켈레톤을 보여준다)
+// 데이터가 없으면 카드 뼈대만 보여 준다.
+function Skeleton() {
+  return <div aria-hidden className="h-24 animate-pulse rounded-xl bg-surface" />;
 }
 
-// 서버가 준 문장 목록 (위험 요인, 개선 방향)
+// 예전 결과 화면에서 분석 결과 아래로 주르륵 보여 주던 그래프·표 묶음.
 function SentenceList({ items, row, marker }: { items: string[]; row: string; marker: string }) {
   return (
     <ul className="space-y-2 text-sm leading-relaxed text-ink-800">
@@ -172,128 +167,66 @@ function StatGrid({ stats }: { stats: { label: string; value: string; note?: str
 const has = (items?: ChartItem[]) => !!items && items.length > 0;
 
 // 예측 카드: 예측 매출과 같은 연령의 현재 매출을 나란히 보여 준다. 변화율은 이 카드 안에서만 보여 준다.
-function PredictionCard({ prediction }: { prediction: PredictionNote }) {
-  const tile = "space-y-1 rounded-2xl p-3.5";
-  return (
-    <Card title="예측 매출">
-      <div className="text-xs text-ink-500">
-        <div className={`${tile} bg-point-blue-50`}>
-          <p>분기 매출 예측</p>
-          <p className="text-xl font-bold text-main-dark">{prediction.value}</p>
-        </div>
-      </div>
-      <p className="text-xs leading-relaxed text-ink-400">
-        근거: {prediction.baseQuarter.replace(/^\d{4}년 /, "")} 실제 매출 대비 다음 분기 예측 매출 (변화율 = 예측 ÷ 현재 − 1)
-      </p>
-    </Card>
-  );
-}
 
-export default function PreStartupResult({ result, stores, insights }: PreStartupResultProps) {
-  const { footTraffic } = result;
-  const hasSales = has(result.salesByWeekday) || has(result.salesByHour);
-  const hasCustomer = has(result.customerByAge) || has(result.customerByGender);
+export default function DataCharts({ c, areaProfile }: { c: DetailCharts; areaProfile?: React.ReactNode }) {
+  const footTraffic: NonNullable<DetailCharts["footTraffic"]> = c.footTraffic ?? {};
+  const hasSales = has(c.salesByWeekday) || has(c.salesByHour);
+  const hasCustomer = has(c.customerByAge) || has(c.customerByGender);
   const hasFoot = !!footTraffic && (has(footTraffic.byAge) || has(footTraffic.byHour) || has(footTraffic.byWeekday));
 
   return (
     <div className="space-y-4">
-      <header className="space-y-2">
-        <p className="flex items-center gap-2 text-xs font-bold text-sub-600">
-          <i aria-hidden className="size-2 rounded-full bg-point-mint ring-4 ring-point-mint/20" />
-          <span className="ml-0.5">상권 분석 리포트</span>
-        </p>
-        <h2 className="text-[28px] font-bold leading-tight tracking-tight text-main-dark">{result.title}</h2>
-        <p className="text-xs leading-relaxed text-ink-300">{result.caveat}</p>
-      </header>
-
-      {result.notice && (
-        <p className="rounded-xl bg-sub-50 px-4 py-3 text-sm font-medium leading-relaxed text-sub-700">{result.notice}</p>
-      )}
-      {result.staleNotice && (
-        <p className="rounded-xl bg-warning/20 px-4 py-3 text-sm font-medium text-warning-text">{result.staleNotice}</p>
-      )}
-
-      <ScoreSummary
-        totalScore={result.totalScore}
-        scoreLabel={result.scoreLabel}
-        reliabilityLabel={result.reliabilityLabel}
-        riskLabel={result.riskLabel}
-        riskTone={result.riskTone}
-        headline={result.headline}
-        description={result.description}
-        scoreItems={result.scoreItems}
-        rankPercent={result.rankPercent}
-        footnote={
-          result.kind === "normal"
-            ? "점수는 같은 업종 안에서의 상대 순위를 바탕으로 합니다. 정확한 성공 가능성을 뜻하지는 않습니다."
-            : undefined
-        }
-      />
-
-      {/* 예측 매출: 항목별 점수 바로 아래 */}
-      {result.prediction && <PredictionCard prediction={result.prediction} />}
-
-      {result.kind === "noData" && (
-        <InfoPanel
-          infoPanel={result.infoPanel}
-          referenceSales={result.referenceSales}
-          dataQuarterLabel={result.dataQuarterLabel}
-        />
-      )}
-
-      {/* 지금 이 상권의 같은 업종 점포 현황 (점수가 없는 noData 에서도 보여준다) */}
-      {stores && (stores.isLoading || stores.errorMessage || stores.data) && (
-        <Card title="선택한 상권·업종과 비슷한 점포 현황">
-          <StoreCompetitionCard stores={stores} />
-        </Card>
-      )}
-
-
-      {result.competition && (
+      {(
         <Card title="경쟁 현황">
-          <StatGrid stats={result.competition} />
+          {!c.competition && <Skeleton />}
+          <StatGrid stats={c.competition ?? []} />
         </Card>
       )}
 
-      {hasSales && (
+      {areaProfile}
+
+      {(
         <Card title="매출 분석">
-          {has(result.salesByWeekday) && (
+          {!hasSales && <Skeleton />}
+          {has(c.salesByWeekday) && (
             <div>
               <SubTitle>요일별 매출 비중</SubTitle>
-              <BarList items={result.salesByWeekday!} />
-              <WeekdaySummary items={result.salesByWeekday!} subject="매출" />
+              <BarList items={c.salesByWeekday!} />
+              <WeekdaySummary items={c.salesByWeekday!} subject="매출" />
             </div>
           )}
-          {has(result.salesByHour) && (
+          {has(c.salesByHour) && (
             <div className="pt-2">
               <SubTitle>시간대별 매출 비중</SubTitle>
-              <ColumnChart items={result.salesByHour!} />
-              <SalesHourSummary items={result.salesByHour!} foot={footTraffic?.byHour} />
+              <ColumnChart items={c.salesByHour!} />
+              <SalesHourSummary items={c.salesByHour!} foot={footTraffic?.byHour} />
             </div>
           )}
         </Card>
       )}
 
-      {hasCustomer && (
+      {(
         <Card title="손님 구성">
-          {has(result.customerByAge) && (
+          {!hasCustomer && <Skeleton />}
+          {has(c.customerByAge) && (
             <div>
               <SubTitle>연령대별 손님 비중</SubTitle>
-              <BarList items={result.customerByAge!} />
-              <AgeSummary items={result.customerByAge!} subject="손님" />
+              <BarList items={c.customerByAge!} />
+              <AgeSummary items={c.customerByAge!} subject="손님" />
             </div>
           )}
-          {has(result.customerByGender) && (
+          {has(c.customerByGender) && (
             <div className="pt-2">
               <SubTitle>성별 손님 비중</SubTitle>
-              <SplitBar items={result.customerByGender!} />
+              <SplitBar items={c.customerByGender!} />
             </div>
           )}
         </Card>
       )}
 
-      {hasFoot && (
+      {(
         <Card title="유동인구">
+          {!hasFoot && <Skeleton />}
           {has(footTraffic.byAge) && (
             <div>
               <SubTitle>연령대별</SubTitle>
@@ -318,28 +251,27 @@ export default function PreStartupResult({ result, stores, insights }: PreStartu
         </Card>
       )}
 
-      {result.openCloseTrend && (
+      {(
         <Card title="개업 · 폐업 추이 (최근 4분기)">
-          <OpenCloseChart points={result.openCloseTrend} />
-          <OpenCloseSummary points={result.openCloseTrend} />
+          {!c.openCloseTrend && <Skeleton />}
+          <OpenCloseChart points={c.openCloseTrend ?? []} />
+          <OpenCloseSummary points={c.openCloseTrend ?? []} />
         </Card>
       )}
 
-      {result.risks.length > 0 && (
+      {(
         <Card title="위험 요인">
-          <SentenceList items={result.risks} row="bg-danger-bg/50" marker="bg-danger-strong" />
+          {c.risks.length === 0 && <Skeleton />}
+          <SentenceList items={c.risks} row="bg-danger-bg/50" marker="bg-danger-strong" />
         </Card>
       )}
 
-      {result.improvements.length > 0 && (
+      {(
         <Card title="개선 방향">
-          <SentenceList items={result.improvements} row="bg-sub-50" marker="bg-sub-700" />
+          {c.improvements.length === 0 && <Skeleton />}
+          <SentenceList items={c.improvements} row="bg-sub-50" marker="bg-sub-700" />
         </Card>
       )}
-
-      {/* 추가 정보: 점수 화면을 먼저 그리고 따로 불러온다 (업종 순위, 매출 추세, 다른 업종 추천, 상권 비교, 프랜차이즈 비중) */}
-      {insights && <InsightsSection insights={insights} />}
-
     </div>
   );
 }

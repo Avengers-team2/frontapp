@@ -51,10 +51,11 @@ export default function DownloadButton({ fileName, disabled }: { fileName: strin
       type="button"
       onClick={handleClick}
       disabled={disabled || preparing}
-      className="flex cursor-pointer items-center gap-2 rounded-xl bg-point-blue px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-main disabled:cursor-default disabled:opacity-50"
+      aria-label={preparing ? "PDF 준비 중입니다" : "분석결과 다운로드"}
+      title={preparing ? "PDF 준비 중입니다" : "분석결과 다운로드"}
+      className="flex size-11 cursor-pointer items-center justify-center rounded-xl bg-point-blue text-white transition-colors hover:bg-main disabled:cursor-default disabled:opacity-50"
     >
-      <Download aria-hidden className="size-4" />
-      {preparing ? "PDF 준비 중입니다" : "분석결과 다운로드"}
+      <Download aria-hidden className="size-5" />
     </button>
   );
 }

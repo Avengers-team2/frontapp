@@ -1,49 +1,31 @@
-// ERD: analysis_input, analysis
-export interface AnalysisInput {
-  input_id: number;
-  user_id: number;
-  input_trdar_cd: string;
-  input_industry_large: string;
-  input_industry_mid: string;
-  input_industry_small: string;
-  input_store_size: string | null;
-  input_is_franchise: boolean | null;
-  input_franchise_brand: string | null;
-  input_opening_time: string | null;
-  input_closing_time: string | null;
-  input_operating_days: string | null;
-  input_target_ages: string | null;
-  input_target_gender: string | null;
-  input_extra_note: string | null;
-  input_use_purpose: string | null;
-  input_deposit_budget: number | null;
-  input_monthly_rent_max: number | null;
-  input_interior_budget_max: number | null;
-  input_requested_at: string;
+// POST /analyses/{input_id}/run 응답 (body.data). 키 이름은 서버가 준 한글 그대로 쓴다.
+// 예측은 미리 계산된 예측표를 조회한 값이다. 점수·추정 매출·주변 평균은 프론트에서 계산하지 않는다.
+
+// 항목별 점수 한 줄. score 가 null 이면 근거 대신 사유(reason)가 올 수 있다.
+export interface AnalysisItemScore {
+  항목: string;
+  점수: number | null; // 0~100
+  근거: string | null;
+  사유: string | null;
 }
 
-export interface Analysis {
-  analysis_id: number;
-  input_id: number;
-  analysis_total_score: number | null;
-  analysis_grade: string | null;
-  analysis_sales_score: number | null;
-  analysis_competition_score: number | null;
-  analysis_customer_score: number | null;
-  analysis_time_score: number | null;
-  analysis_closure_score: number | null;
-  analysis_stability_score: number | null;
-  analysis_closure_grade: string | null;
-  analysis_predicted_sales: number | null;
-  analysis_predict_quarter: string | null;
-  analysis_model_version: string | null;
-  analysis_data_quarter: string;
-  analysis_result_detail: unknown | null;
-  analysis_is_saved: boolean;
-  analysis_created_at: string;
+export interface AnalysisRunResult {
+  상태: "정상" | "데이터 없음";
+  상권_코드: number;
+  업종_묶음: string | null;
+  예측_분기: string | null; // "2026년 1분기"
+  기준_데이터: string | null; // "2025년 4분기"
+  예측_매출_합계: number | null; // 원
+  주변_평균: number | null; // 원. null 이면 주변 상권 데이터가 없다
+  선택_조합_수: number;
+  점수: number | null; // 총점. 아직 기준이 없어 null
+  항목별_점수?: AnalysisItemScore[];
+  analysis_result_detail?: AnalysisResultDetail | null; // 차트용 상세 값 (그래프·표를 그린다)
+  // 정보판 (예전 응답 키 그대로). 응답에 없으면 정보판을 숨긴다
+  info_panel?: InfoPanel | null;
+  reference_sales?: ReferenceSales | null;
 }
 
-// ── 정보판 (noData). ML 팀 응답을 그대로 저장한 값이라 안쪽 키는 camelCase 다 ──
 export interface ReferenceSales {
   median: number | null; // 분기 매출 합계 중앙값 (원)
   low: number | null; // 25% 지점
@@ -116,6 +98,7 @@ export interface InfoPanel {
 }
 
 // GET /analyses/{input_id}/result 의 analysis_result_detail 형태
+
 export interface AnalysisResultDetail {
   industry_code?: string;
   current_sales?: number; // 상권 전체 최근 분기 매출 (원)

@@ -1,6 +1,7 @@
-type SingleProps = { options: string[]; invalid?: boolean; multiple?: false; value: string; onChange: (v: string) => void };
+type SingleProps = { options: string[]; labels?: Record<string, string>; invalid?: boolean; multiple?: false; value: string; onChange: (v: string) => void };
 type MultiProps = {
     options: string[];
+    labels?: Record<string, string>; // 칩에 보여 줄 글자 (값은 그대로 options 가 보낸다)
     invalid?: boolean;
     multiple: true;
     value: string[];
@@ -56,7 +57,7 @@ export default function ChipGroup(props: SingleProps | MultiProps) {
                     onClick={() => handleClick(option)}
                     className={chipClass(isSelected(option), props.invalid)}
                 >
-                    {option}
+                    {props.labels?.[option] ?? option}
                 </button>
             ))}
         </div>

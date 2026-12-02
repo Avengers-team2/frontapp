@@ -4,14 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, runAnalysis } from "@/api/analysis/analysis.api";
 import { toLoginHref } from "@/lib/loginRedirect";
-import type { Analysis } from "@/types/analysis";
+import type { AnalysisRunResult } from "@/types/analysis";
 import type { AnalysisStep } from "@/types/analysis-result";
-import { toPreStartupView } from "./analysisResult.mapper";
-
-const UNSUPPORTED_MSG = "지원하지 않는 업종이거나 예측 데이터가 없는 조합입니다";
+import { toForecastView } from "./analysisResult.mapper";
 
 // 개발 모드(strict mode)에서 같은 id 로 두 번 실행되지 않게 진행 중인 요청을 공유한다
-const inflight = new Map<string, Promise<Analysis>>();
+const inflight = new Map<string, Promise<AnalysisRunResult>>();
 
 function runOnce(id: string) {
   let p = inflight.get(id);
@@ -22,34 +20,27 @@ function runOnce(id: string) {
   return p;
 }
 
-// 존재하지 않는 상권·업종 코드(invalidInput)면 서버가 400 + "존재하지 않는 …" 문구로 답한다
-function isInvalidInput(err: unknown): boolean {
-  return err instanceof ApiError && err.status === 400 && typeof err.message === "string" && err.message.includes("존재하지 않는");
-}
-
-// 422 는 서버가 detail 문구를 준다. 문자열이 아니면 기본 문구를 쓴다.
+// 상태코드별 안내 문구 (401 은 호출하는 쪽에서 로그인 화면으로 보낸다)
 function toMessage(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.status === 422) {
-      return typeof err.message === "string" && err.message && !err.message.includes("[object")
-        ? err.message
-        : UNSUPPORTED_MSG;
-    }
+    if (err.status === 404) return "분석 조건을 찾을 수 없습니다. 다시 입력해 주세요.";
+    if (err.status === 422) return err.message || "지원하지 않는 업종 코드입니다.";
+    if (err.status === 503) return "잠시 후 다시 시도해 주세요.";
     return err.message || "분석 결과를 불러오지 못했습니다.";
   }
   return err instanceof Error ? err.message : "분석 결과를 불러오지 못했습니다.";
 }
 
-// 열릴 때 분석을 실행하고(저장된 결과가 있으면 서버가 재사용), 응답을 화면용으로 바꿔 돌려준다.
+// 열릴 때 분석을 실행하고(저장된 결과가 있으면 서버가 같은 값을 돌려준다), 응답을 화면용으로 바꿔 돌려준다.
 export function useAnalysisResult(id: string) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const areaName = searchParams.get("areaName");
   const industry = searchParams.get("industry");
+  const industryCode = searchParams.get("industryCode");
 
-  const [raw, setRaw] = useState<Analysis | null>(null);
+  const [raw, setRaw] = useState<AnalysisRunResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [invalid, setInvalid] = useState(false); // 존재하지 않는 상권 또는 업종
   const [isPending, setIsPending] = useState(true);
 
   useEffect(() => {
@@ -66,8 +57,7 @@ export function useAnalysisResult(id: string) {
           router.push(toLoginHref());
           return;
         }
-        if (isInvalidInput(err)) setInvalid(true);
-        else setError(toMessage(err));
+        setError(toMessage(err));
         setIsPending(false);
       });
     return () => {
@@ -92,9 +82,9 @@ export function useAnalysisResult(id: string) {
   ];
 
   const result = useMemo(
-    () => (raw ? toPreStartupView(raw, { areaName, industry }) : null),
-    [raw, areaName, industry],
+    () => (raw ? toForecastView(raw, { areaName, industry, industryCode }) : null),
+    [raw, areaName, industry, industryCode],
   );
 
-  return { isPending, steps, result, error, invalid };
+  return { isPending, steps, result, error };
 }
