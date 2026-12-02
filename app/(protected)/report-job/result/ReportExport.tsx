@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react";
-import { FIT } from "../_lib/fit";
 import { loadAreaNotices } from "../_lib/reportJob";
 import { countDiff, getReportResult, isWeak, type ReportResult } from "../_lib/reportExport";
 import Reveal from "../_components/Reveal";
@@ -65,7 +64,7 @@ export default function ReportExport({ jobId, failed = false }: Props) {
     return (
         // pt: 헤더 높이 (업로드 화면과 동일)
         <div className="pt-[96px] overflow-x-hidden">
-            <section className={FIT}>
+            <section>
                 {state === "error" && <ReportError jobId={jobId} />}
 
                 {state === "loading" && (
@@ -76,7 +75,7 @@ export default function ReportExport({ jobId, failed = false }: Props) {
                 )}
 
                 {state === "done" && data && (
-                    <div className="w-[1440px] mx-auto pt-[109px] pb-[258px]">
+                    <div className="w-full max-w-[1440px] mx-auto px-[40px] pt-[109px] pb-[258px]">
                         {/* 페이지 제목 */}
                         <Reveal>
                             <h1 className="text-center text-[48px] font-bold leading-[1.3] text-[#111]">기획서 검토 결과</h1>

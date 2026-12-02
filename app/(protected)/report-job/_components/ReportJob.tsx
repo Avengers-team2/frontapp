@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FIT } from "../_lib/fit";
 import { getMySubscription, isPremium as checkPremium } from "../../subscription/_lib/subscription";
 import {
     ApiError,
@@ -31,14 +30,6 @@ import AnalysisLinkWidget from "./AnalysisLinkWidget";
 import { getMyAnalyses, type SavedAnalysis } from "../_lib/analysisLink";
 
 type ModalType = null | "progress" | "login" | "premium" | "guide";
-
-// 페이지 축소(FIT)를 되돌려, 버튼이 상권분석 입력 화면과 같은 크기로 보이게 한다 (FIT 값의 역수)
-const UNFIT =
-    "min-[1680px]:max-[1919px]:[zoom:1.1429] " +
-    "min-[1536px]:max-[1679px]:[zoom:1.25] " +
-    "min-[1440px]:max-[1535px]:[zoom:1.3333] " +
-    "min-[1280px]:max-[1439px]:[zoom:1.5] " +
-    "max-[1279px]:[zoom:1.6667]";
 
 type Props = {
     resumeJobId: number | null; // 다시 검토하기로 돌아온 경우
@@ -315,7 +306,7 @@ export default function ReportJob({ resumeJobId }: Props) {
     return (
         // pt: 헤더 높이 (소개 페이지에서 맞춘 숫자와 동일하게)
         <div className="pt-[96px] overflow-x-hidden">
-            <section className={FIT}>
+            <section>
                 <div className="w-[1358px] mx-auto pt-[120px] pb-[175px]">
                     {/* 제목 뒤 격자 배경. 배경은 위아래로 넓게 퍼지고 아래 칸의 클릭은 막지 않는다 */}
                     <div className="relative isolate">
@@ -382,7 +373,7 @@ export default function ReportJob({ resumeJobId }: Props) {
 
                     {/* 상권분석 입력 화면의 유리 버튼과 같은 디자인·모션. 화면에 붙어 따라오지 않고 제자리에 둔다 */}
                     <form
-                        className={`mt-[30px] transition-[filter,opacity] duration-300 ${noFile ? "opacity-60 grayscale" : ""} ${UNFIT}`}
+                        className={`mt-[30px] transition-[filter,opacity] duration-300 ${noFile ? "opacity-60 grayscale" : ""}`}
                         onSubmit={(e) => {
                             e.preventDefault();
                             handleStart();
