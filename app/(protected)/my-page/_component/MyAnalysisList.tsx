@@ -2,20 +2,28 @@
 
 import ErrorComponent from "@/components/common/ErrorComponent";
 import Loading from "@/components/common/Loading";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
-import { getMyAnalysesApi } from "../_lib/myAnalysis.api";
+import { deleteSavedAnalysesApi, getMySavedAnalysesApi, MY_SAVED_ANALYSES_QUERY_KEY } from "../_lib/myAnalysis.api";
+import DeleteConfirmModal from "./DeleteConfirmModal";
 import MyPageListHeader from "./MyPageListHeader";
+import MyPageToast from "./MyPageToast";
+import useToast from "./useToast";
 
 // 내 분석 (저장한 분석 목록) — 체크한 2곳 비교하기
 export default function MyAnalysisList() {
     const [keyword, setKeyword] = useState("");
     const [checkedIds, setCheckedIds] = useState<number[]>([]);
 
-    // 내 분석 목록 (GET /analyses/me, 최근 10개까지만 옴 / 점수·저장일은 아직 응답에 없음)
+    const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
+    const { message, showToast } = useToast();
+    const queryClient = useQueryClient();
+
+    // 저장한 분석 목록 (GET /analyses/saved)
     const { data, isLoading, error } = useQuery({
-        queryKey: ["myAnalyses"],
-        queryFn: getMyAnalysesApi,
+        queryKey: [MY_SAVED_ANALYSES_QUERY_KEY],
+        queryFn: getMySavedAnalysesApi,
     });
     const analyses = (data?.data ?? []).filter((a) => a.label.includes(keyword) || a.summary.includes(keyword));
 
@@ -28,6 +36,18 @@ export default function MyAnalysisList() {
         });
     }
 
+    // 휴지통 → 팝업에서 삭제 (DELETE /analyses/saved)
+    const deleteMutation = useMutation({
+        mutationFn: (inputId: number) => deleteSavedAnalysesApi([inputId]),
+        onSuccess: (_, inputId) => {
+            setCheckedIds((prev) => prev.filter((v) => v !== inputId));
+            setDeleteTargetId(null);
+            queryClient.invalidateQueries({ queryKey: [MY_SAVED_ANALYSES_QUERY_KEY] });
+            showToast("저장한 분석을 삭제했어요");
+        },
+        onError: (err) => window.alert(err.message),
+    });
+
     // TODO: 비교 페이지가 생기면 이동 (분석 결과 쪽 담당)
     const handleCompareClick = () => {
         window.alert("비교 페이지는 준비 중이에요.");
@@ -35,6 +55,7 @@ export default function MyAnalysisList() {
 
     return (
         <section>
+            <MyPageToast message={message} />
             <MyPageListHeader total={analyses.length} placeholder="저장한 분석을 검색해 주세요" onSearch={setKeyword} />
 
             <div className="mt-6 h-0.5 bg-sub" />
@@ -65,7 +86,17 @@ export default function MyAnalysisList() {
                                 )}
                                 <span className="text-xl font-medium text-ink-900">{analysis.label}</span>
                             </label>
-                            <span className="text-base text-ink-300">{analysis.summary}</span>
+                            <div className="flex items-center gap-4">
+                                <span className="text-base text-ink-300">{analysis.summary}</span>
+                                <button
+                                    type="button"
+                                    onClick={() => setDeleteTargetId(analysis.input_id)}
+                                    aria-label="삭제"
+                                    className="text-danger"
+                                >
+                                    <Trash2 size={18} />
+                                </button>
+                            </div>
                         </li>
                     );
                 })}
@@ -83,6 +114,14 @@ export default function MyAnalysisList() {
                     {`선택한 ${checkedIds.length}곳 비교하기  →`}
                 </button>
             </div>
+
+            {deleteTargetId !== null && (
+                <DeleteConfirmModal
+                    isPending={deleteMutation.isPending}
+                    onCancel={() => setDeleteTargetId(null)}
+                    onConfirm={() => deleteMutation.mutate(deleteTargetId)}
+                />
+            )}
         </section>
     );
 }

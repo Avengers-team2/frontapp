@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Crown } from "lucide-react";
 import Link from "next/link";
 import { getMySubscription, isPremium } from "../../subscription/_lib/subscription";
-import { getMyAnalysesApi } from "../_lib/myAnalysis.api";
+import { getMySavedAnalysesApi, MY_SAVED_ANALYSES_QUERY_KEY } from "../_lib/myAnalysis.api";
 import { getMySupportBookmarksApi, MY_SUPPORT_BOOKMARKS_QUERY_KEY } from "../_lib/myBookmark.api";
 import { BUSINESS_STATUS_OPTIONS } from "./mockData";
 
@@ -31,10 +31,10 @@ export default function MyPageProfile() {
     });
     const myPostCount = myPosts?.data?.total_count ?? 0;
 
-    // 저장한 분석 개수 (GET /analyses/me, 최근 10개까지만 와서 10이면 "10+")
+    // 저장한 분석 개수 (GET /analyses/saved, 개수 제한 없이 전부 옴)
     const { data: myAnalyses } = useQuery({
-        queryKey: ["myAnalyses"],
-        queryFn: getMyAnalysesApi,
+        queryKey: [MY_SAVED_ANALYSES_QUERY_KEY],
+        queryFn: getMySavedAnalysesApi,
     });
     const analysisCount = myAnalyses?.data?.length ?? 0;
 
@@ -55,7 +55,7 @@ export default function MyPageProfile() {
 
     // 숫자를 누르면 해당 목록으로 이동
     const stats = [
-        { label: "저장한 분석", value: analysisCount >= 10 ? "10+" : analysisCount, href: "/my-page/analyses" },
+        { label: "저장한 분석", value: analysisCount, href: "/my-page/analyses" },
         { label: "관심 지원사업", value: bookmarkCount, href: "/my-page/bookmarks" },
         { label: "내가 쓴 글", value: myPostCount, href: "/my-page/posts" },
     ];

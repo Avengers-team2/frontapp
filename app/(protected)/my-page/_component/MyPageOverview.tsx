@@ -7,7 +7,7 @@ import { ReportJobStatus } from "@/types/report";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ReactNode, useState } from "react";
-import { getMyAnalysesApi } from "../_lib/myAnalysis.api";
+import { getMySavedAnalysesApi, MY_SAVED_ANALYSES_QUERY_KEY } from "../_lib/myAnalysis.api";
 import { getMySupportBookmarksApi, MY_SUPPORT_BOOKMARKS_QUERY_KEY } from "../_lib/myBookmark.api";
 import MyPageToast from "./MyPageToast";
 import useToast from "./useToast";
@@ -69,10 +69,10 @@ function OverviewSection({title, moreHref, isLoading, isError, isEmpty, emptyTex
 export default function MyPageOverview() {
     const { message, showToast } = useToast();
 
-    // 내 분석 (GET /analyses/me) — 프로필 숫자와 같은 queryKey라 한 번만 불러옴
+    // 내 분석 (GET /analyses/saved) — 프로필 숫자·내 분석 화면과 같은 queryKey라 삭제하면 같이 갱신됨
     const analysesQuery = useQuery({
-        queryKey: ["myAnalyses"],
-        queryFn: getMyAnalysesApi,
+        queryKey: [MY_SAVED_ANALYSES_QUERY_KEY],
+        queryFn: getMySavedAnalysesApi,
     });
     const analyses = (analysesQuery.data?.data ?? []).slice(0, PREVIEW_SIZE);
 
