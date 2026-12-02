@@ -8,9 +8,7 @@ export type AnalysisFormValues = {
     depositMax: number;
     budgetTouched: boolean;
     storeSize: string;
-    openTime: string;
-    closeTime: string;
-    timeUndecided: boolean;
+    operatingTimes: string[]; // 영업 시간대 (데이터의 6개 시간대 중 고른 것)
     operatingDays: string[];
     targetAges: string[];
     targetGenders: string[];
@@ -31,9 +29,7 @@ export const DEFAULT_VALUES: AnalysisFormValues = {
     depositMax: 5000,
     budgetTouched: false,
     storeSize: "",
-    openTime: "",
-    closeTime: "",
-    timeUndecided: false,
+    operatingTimes: [],
     operatingDays: [],
     targetAges: [],
     targetGenders: [],
@@ -59,7 +55,7 @@ export const SECTIONS = [
     { id: "status", label: "분석 목적", required: true },
     { id: "area", label: "희망 지역", required: true },
     { id: "industry", label: "업종", required: true },
-    { id: "franchise", label: "프랜차이즈 여부", required: true },
+    // { id: "franchise", label: "프랜차이즈 여부", required: true }, // 프랜차이즈 입력 보류 (보관용 주석)
     { id: "budget", label: "창업 예산", required: true },
     { id: "size", label: "매장 규모", required: true },
     { id: "time", label: "운영 시간", required: true },
@@ -77,15 +73,8 @@ export const STORE_SIZES = [
     { value: "large", label: "대", desc: "66m² 이상", box: "size-12" },
 ];
 
-export const OPERATING_TIMES = ["아침 07~11시", "점심 11~15시", "오후 15~22시", "저녁 22~02시", "새벽 02~07시", "미정"];
-export const OPERATING_SLOT_HOURS: Record<string, [number, number]> = {
-    "아침 07~11시": [7, 11],
-    "점심 11~15시": [11, 15],
-    "오후 15~22시": [15, 22],
-    "저녁 22~02시": [22, 26],
-    "새벽 02~07시": [2, 7],
-};
-export const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`);
+// 영업 시간대: 매출 데이터의 6개 시간대와 같은 구간
+export const OPERATING_TIMES = ["00~06", "06~11", "11~14", "14~17", "17~21", "21~24"];
 export const OPERATING_DAYS = ["월", "화", "수", "목", "금", "토", "일", "미정"];
 export const TARGET_AGES = ["10대", "20대", "30대", "40대", "50대", "60대 이상"];
 export const TARGET_GENDERS = ["여성", "남성"];

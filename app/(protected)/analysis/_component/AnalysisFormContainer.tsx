@@ -9,13 +9,13 @@ import { useForm, useWatch } from "react-hook-form";
 import { ApiError, createAnalysisInput, getAreaIndustries, type IndustryStatus } from "@/api/analysis/analysis.api";
 import {
     AnalysisFormValues, BUSINESS_STATUSES, DEFAULT_VALUES, FORM_DRAFT_KEY, FORM_RESTORE_KEY, MAX_ANALYSES, NOTE_MAX,
-    OPERATING_SLOT_HOURS, OPERATING_TIMES, SECTIONS, STORE_SIZES, TARGET_AGES, TARGET_GENDERS,
+    SECTIONS, STORE_SIZES, TARGET_AGES, TARGET_GENDERS,
 } from "./analysis.data";
 import AnalysisSummaryRow from "./AnalysisSummaryRow";
 import BudgetForm from "./BudgetForm";
 import ChipGroup from "./ChipGroup";
 import FormSection from "./FormSection";
-import FranchiseField from "./FranchiseField";
+// import FranchiseField from "./FranchiseField"; // 프랜차이즈 입력 보류 (보관용 주석)
 import IndustrySelect from "./IndustrySelect";
 import LiquidSubmitButton from "./LiquidSubmitButton";
 import OperatingTimeField from "./OperatingTimeField";
@@ -31,12 +31,13 @@ function getFields(v: AnalysisFormValues) {
         { name: "status", section: "status", message: "분석 목적을 선택해 주세요.", missing: v.businessStatus === "" },
         { name: "area", section: "area", message: "상권을 검색해서 선택해 주세요.", missing: v.areaCode === "" },
         { name: "industry", section: "industry", message: "업종을 소분류까지 선택해 주세요.", missing: v.industrySmall === "" },
-        { name: "franchise", section: "franchise", message: "프랜차이즈 여부를 선택해 주세요.", missing: v.isFranchise === "" },
+        // { name: "franchise", section: "franchise", message: "프랜차이즈 여부를 선택해 주세요.", missing: v.isFranchise === "" }, // 프랜차이즈 입력 보류
+
         // 프랜차이즈가 "예"면 브랜드까지 골라야 한다
-        { name: "brand", section: "franchise", message: "브랜드를 검색해서 선택해 주세요.", missing: v.isFranchise === "예" && v.franchiseBrand === "" },
+        // { name: "brand", section: "franchise", message: "브랜드를 검색해서 선택해 주세요.", missing: v.isFranchise === "예" && v.franchiseBrand === "" }, // 프랜차이즈 입력 보류
         { name: "deposit", section: "budget", message: "창업 예산을 확인하고 조정해 주세요.", missing: !v.budgetTouched || !(v.depositMax > 0) },
         { name: "size", section: "size", message: "매장 규모를 선택해 주세요.", missing: v.storeSize === "" },
-        { name: "time", section: "time", message: "영업 시작·종료 시간을 골라 주세요.", missing: !v.timeUndecided && (v.openTime === "" || v.closeTime === "" || v.openTime === v.closeTime) },
+        { name: "time", section: "time", message: "영업 시간대를 골라 주세요.", missing: v.operatingTimes.length === 0 },
         { name: "days", section: "time", message: "영업 요일을 선택해 주세요.", missing: v.operatingDays.length === 0 },
         { name: "ages", section: "target", message: "연령대를 선택해 주세요.", missing: v.targetAges.length === 0 },
         { name: "gender", section: "target", message: "성별을 선택해 주세요.", missing: v.targetGenders.length === 0 },
@@ -54,7 +55,6 @@ const doneOf = (v: AnalysisFormValues) => {
 };
 const freshValues = (): AnalysisFormValues => structuredClone(DEFAULT_VALUES);
 
-const hourOf = (time: string) => Number(time.slice(0, 2));
 
 function scrollToY(target: number) {
     const from = window.scrollY;
@@ -75,25 +75,15 @@ function scrollToY(target: number) {
     requestAnimationFrame(step);
 }
 
+// 영업 시간대: 고른 시간대 그대로
 function toSlots(v: AnalysisFormValues) {
-    if (v.timeUndecided) return ["미정"];
-    const start = hourOf(v.openTime);
-    const close = hourOf(v.closeTime);
-    const end = close <= start ? close + 24 : close;
-    const covered = new Set<number>();
-    for (let h = start; h < end; h++) covered.add(h % 24);
-    return OPERATING_TIMES.filter((slot) => {
-        const range = OPERATING_SLOT_HOURS[slot];
-        if (!range) return false;
-        for (let h = range[0]; h < range[1]; h++) if (covered.has(h % 24)) return true;
-        return false;
-    });
+    return v.operatingTimes;
 }
 
 function summaryLines(v: AnalysisFormValues) {
     const money = (n: number) => (n >= 10000 ? `${(n / 10000).toLocaleString()}억` : `${n.toLocaleString()}만`);
     const size = STORE_SIZES.find((s) => s.value === v.storeSize);
-    const time = v.timeUndecided ? "미정" : v.openTime && v.closeTime ? `${v.openTime} ~ ${v.closeTime}` : "";
+    const time = v.operatingTimes.join(" · ");
     const days = v.operatingDays.join(" · ");
     const franchise = v.isFranchise === "예" ? (v.franchiseBrand ? `예 · ${v.franchiseBrand}` : "예") : v.isFranchise;
     const values: Record<string, string> = {
@@ -137,9 +127,8 @@ function toGender(genders: string[]) {
     return genders.length === 1 ? genders[0] : "상관없음";
 }
 
-function restoreDraft(saved: Partial<AnalysisFormValues> & { targetGender?: string; operatingTimes?: string[] }): AnalysisFormValues {
+function restoreDraft(saved: Partial<AnalysisFormValues> & { targetGender?: string }): AnalysisFormValues {
     const { targetGender, ...rest } = saved;
-    delete rest.operatingTimes;
     const merged = { ...freshValues(), ...rest };
     const genders = merged.targetGenders.length > 0 ? merged.targetGenders
         : targetGender === "상관없음" ? [...TARGET_GENDERS]
@@ -459,8 +448,7 @@ export default function AnalysisFormContainer() {
                 <div aria-hidden className="absolute inset-0 bg-linear-to-r from-navy-950 via-navy-950/70 to-transparent" />
                 <div className="relative mx-auto flex h-[300px] w-full max-w-[1440px] items-center justify-between">
                     <div>
-                        <p className="text-[17px] text-mist-300">홈 › 상권 분석</p>
-                        <h1 className="mt-5 text-[52px] font-bold tracking-tight text-white">
+                        <h1 className="text-[52px] font-bold tracking-tight text-white">
                             어디에서, 어떤 가게를 <span className="text-mint">열고 싶으세요?</span>
                         </h1>
                         <p className="mt-6 text-[18px] text-mist-100">5분이면 상권 분석과 지원사업 매칭 결과를 받아볼 수 있습니다.</p>
@@ -537,6 +525,7 @@ export default function AnalysisFormContainer() {
                                     <FieldMessage message={messageOf("industry")} />
                                 </FormSection>
 
+                                {/* 프랜차이즈 여부 입력 보류 (보관용 주석)
                                 <FormSection id="franchise" title="프랜차이즈 여부" required>
                                     <FranchiseField
                                         isFranchise={values.isFranchise}
@@ -550,6 +539,7 @@ export default function AnalysisFormContainer() {
                                         messageOf={messageOf}
                                     />
                                 </FormSection>
+                                */}
 
                                 <FormSection id="budget" title="창업 예산" required>
                                     <BudgetForm
@@ -572,9 +562,7 @@ export default function AnalysisFormContainer() {
                                 <FormSection id="time" title="운영 시간" required>
                                     <OperatingTimeField
                                         value={{
-                                            openTime: values.openTime,
-                                            closeTime: values.closeTime,
-                                            timeUndecided: values.timeUndecided,
+                                            operatingTimes: values.operatingTimes,
                                             operatingDays: values.operatingDays,
                                         }}
                                         onChange={(patch) => set(patch)}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Link from "next/link";
 import { useInView } from "@/app/(protected)/report-job/_components/Reveal";
 import ScoreRing from "./ScoreRing";
 import RadarChart from "./RadarChart";
@@ -14,6 +15,7 @@ const RISK_BADGE = {
 } as const;
 
 interface ScoreSummaryProps {
+  supportHref?: string; // 지원사업 페이지로 가는 주소 (분석 조건을 넘긴다). 없으면 버튼을 숨긴다
   totalScore: number | null; // null 이면 "?"
   scoreLabel: string;
   reliabilityLabel?: string;
@@ -27,6 +29,7 @@ interface ScoreSummaryProps {
 }
 
 export default function ScoreSummary({
+  supportHref,
   totalScore,
   scoreLabel,
   reliabilityLabel,
@@ -108,6 +111,15 @@ export default function ScoreSummary({
               </div>
             )}
           </div>
+        )}
+
+        {supportHref && (
+          <Link
+            href={supportHref}
+            className="flex w-full items-center justify-center rounded-xl bg-main-dark px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-sub print:hidden"
+          >
+            관련 지원사업 보러가기 →
+          </Link>
         )}
       </div>
 

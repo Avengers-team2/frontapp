@@ -52,7 +52,7 @@ export default function ResultContainer({ id }: { id: string }) {
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 print:overflow-visible print:p-0"
         >
           {result ? (
-            <PreStartupResult result={result} stores={stores} insights={insights} />
+            <PreStartupResult result={result} inputId={id} stores={stores} insights={insights} />
           ) : invalid ? (
             <div className="space-y-4 py-10 text-center">
               <p className="text-base font-bold text-ink-900">존재하지 않는 상권 또는 업종입니다</p>

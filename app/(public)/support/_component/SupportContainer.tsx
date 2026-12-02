@@ -27,7 +27,15 @@ export default function SupportContainer() {
     const queryClient = useQueryClient();
 
     useEffect(() => {
-        getMyAnalyses().then(setAnalyses).catch(() => setAnalyses([]));
+        // 분석 결과 화면에서 넘어온 경우(?input_id=) 그 분석 조건을 미리 선택해 둔다
+        getMyAnalyses()
+            .then((list) => {
+                setAnalyses(list);
+                const id = new URLSearchParams(window.location.search).get("input_id");
+                const match = id ? list.find((o) => o.inputId === Number(id)) : undefined;
+                if (match) setSelected(match);
+            })
+            .catch(() => setAnalyses([]));
         getMyBookmarkKeys().then((keys) => setBookmarks(new Set(keys)));
     }, []);
 

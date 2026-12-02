@@ -13,6 +13,7 @@ import type { StoresState } from "../useAreaStores";
 
 interface PreStartupResultProps {
   result: PreStartupResultView;
+  inputId?: string; // 분석 조건 id. 지원사업 페이지로 넘겨서 이 조건에 맞는 지원사업만 보여 준다
   stores?: StoresState; // 지금 점포 현황 (지도 마커와 같은 데이터)
   insights?: InsightsState; // 추가 정보 (따로 불러와서 이 영역만 스켈레톤을 보여준다)
 }
@@ -178,7 +179,7 @@ function PredictionCard({ prediction }: { prediction: PredictionNote }) {
     <Card title="예측 매출">
       <div className="text-xs text-ink-500">
         <div className={`${tile} bg-point-blue-50`}>
-          <p>분기 매출 예측</p>
+          <p>분기 매출 예측 (3개월)</p>
           <p className="text-xl font-bold text-main-dark">{prediction.value}</p>
         </div>
       </div>
@@ -189,7 +190,7 @@ function PredictionCard({ prediction }: { prediction: PredictionNote }) {
   );
 }
 
-export default function PreStartupResult({ result, stores, insights }: PreStartupResultProps) {
+export default function PreStartupResult({ result, inputId, stores, insights }: PreStartupResultProps) {
   const { footTraffic } = result;
   const hasSales = has(result.salesByWeekday) || has(result.salesByHour);
   const hasCustomer = has(result.customerByAge) || has(result.customerByGender);
@@ -214,6 +215,7 @@ export default function PreStartupResult({ result, stores, insights }: PreStartu
       )}
 
       <ScoreSummary
+        supportHref={inputId ? `/support?input_id=${encodeURIComponent(inputId)}` : undefined}
         totalScore={result.totalScore}
         scoreLabel={result.scoreLabel}
         reliabilityLabel={result.reliabilityLabel}
