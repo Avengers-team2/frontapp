@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
     formatWon,
@@ -14,6 +15,7 @@ import {
 } from "../../_lib/subscription";
 
 const METHODS: PaymentMethod[] = ["CARD", "KAKAOPAY", "NAVERPAY", "TOSSPAY"];
+const LOGIN_URL = "/login?next=/subscription/checkout";
 
 export default function Checkout() {
     const router = useRouter();
@@ -22,6 +24,7 @@ export default function Checkout() {
     const [agreeTerms, setAgreeTerms] = useState(false);
     const [paying, setPaying] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [loginRequired, setLoginRequired] = useState(false);
 
     const agreeAll = agreeRenewal && agreeTerms;
     const canPay = agreeAll && !paying;
@@ -32,8 +35,18 @@ export default function Checkout() {
             .then((r) => {
                 if (isPremium(r.subscription)) router.replace("/subscription/complete");
             })
-            .catch(() => {});
+            .catch((e) => {
+                // 로그인하지 않았으면 결제하지 않고 로그인 안내로 보낸다
+                if (e instanceof SubscriptionError && e.status === 401) setLoginRequired(true);
+            });
     }, [router]);
+
+    // 로그인 안내를 잠깐 보여 준 뒤 로그인 화면으로 이동 (로그인 후 이 화면으로 돌아오도록 next 를 실어 보냄)
+    useEffect(() => {
+        if (!loginRequired) return;
+        const timer = setTimeout(() => router.replace(LOGIN_URL), 1500);
+        return () => clearTimeout(timer);
+    }, [loginRequired, router]);
 
     const handleAgreeAll = (checked: boolean) => {
         setAgreeRenewal(checked);
@@ -53,13 +66,28 @@ export default function Checkout() {
                 return;
             }
             if (e instanceof SubscriptionError && e.status === 401) {
-                setError("로그인이 필요해요. 다시 로그인한 뒤 결제해 주세요.");
+                setLoginRequired(true);
             } else {
                 setError("결제를 완료하지 못했어요. 잠시 후 다시 시도해 주세요.");
             }
             setPaying(false);
         }
     };
+
+    if (loginRequired) {
+        return (
+            <main className="flex min-h-[calc(100vh-80px)] flex-col items-center justify-center gap-[24px] px-[24px] text-center">
+                <h1 className="text-[32px] leading-[42px] font-bold text-[#111]">로그인이 필요해요</h1>
+                <p className="text-[16px] text-[#6b6b6b]">로그인 화면으로 이동할게요. 로그인하면 결제 화면으로 돌아와요.</p>
+                <Link
+                    href={LOGIN_URL}
+                    className="flex h-[56px] items-center rounded-full border border-[#d5dae2] bg-white px-[28px] text-[16px] font-semibold text-[#13284a] hover:bg-[#f7f9fb]"
+                >
+                    지금 로그인하기
+                </Link>
+            </main>
+        );
+    }
 
     return (
         <main className="pt-[176px] pb-[160px] px-[40px]">
