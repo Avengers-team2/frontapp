@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import AnalysisPending from "./AnalysisPending";
 import DownloadButton from "./DownloadButton";
@@ -74,9 +75,17 @@ export default function ResultContainer({ id }: { id: string }) {
         </div>
         {/* 스크롤과 상관없이 항상 보이는 아래 칸 */}
         {result && (
-          <div className="flex shrink-0 items-center justify-end gap-3 border-t border-line px-6 py-3 print:hidden">
-            <SaveButton inputId={id} />
-            <DownloadButton fileName={`${result.title} 상권분석`} disabled={!!stores.isLoading} />
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-line px-6 py-3 print:hidden">
+            <Link
+              href={`/report-job?analysis=${encodeURIComponent(id)}`}
+              className="rounded-xl bg-linear-to-r from-main-dark via-[#1D5466] via-55% to-sub px-4 py-2.5 text-sm font-bold text-white transition-opacity hover:opacity-90"
+            >
+              기획서 AI 분석에 연결하기
+            </Link>
+            <div className="flex items-center gap-1.5">
+              <SaveButton inputId={id} />
+              <DownloadButton fileName={`${result.title} 상권분석`} disabled={!!stores.isLoading} />
+            </div>
           </div>
         )}
       </div>

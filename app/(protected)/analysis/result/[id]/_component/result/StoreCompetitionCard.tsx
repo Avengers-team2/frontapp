@@ -41,19 +41,19 @@ export default function StoreCompetitionCard({ stores }: { stores: StoresState }
     <div className="space-y-3 text-sm text-ink-800">
       <p className="font-bold text-ink-900">현재 {data.industry_name} {s.same_industry_count}곳</p>
 
-      {/* 지도 마커 범례 (지도 왼쪽 아래에 있던 것을 여기로 옮겼다) */}
-      <ul className="space-y-1.5 text-ink-700">
-        <li className="flex items-center gap-2">
-          <i className="size-2.5 shrink-0 rounded-full bg-[#1F3A5F] not-italic ring-2 ring-white" />
+      {/* 지도 마커 범례 */}
+      <ul className="space-y-2 text-ink-700">
+        <li className="flex items-center gap-4">
+          <i className="size-[18px] shrink-0 rounded-full border-4 border-white bg-[#111] ring-2 ring-[#111] not-italic" />
           일반 점포 {s.independent_count}곳
         </li>
-        <li className="flex items-center gap-2">
-          <i className="size-2.5 shrink-0 rotate-45 bg-warning not-italic" />
+        <li className="flex items-center gap-4">
+          <i className="size-4 shrink-0 rotate-45 rounded-[3px] bg-[#FF6A13] shadow-[0_0_0_4px_rgba(255,106,19,.3)] not-italic" />
           프랜차이즈로 보이는 점포 {s.franchise_count}곳
         </li>
         {data.franchise_stores.some((st) => st.is_my_brand) && (
-          <li className="flex items-center gap-2">
-            <i className="size-3.5 shrink-0 rotate-45 border-2 border-navy-850 bg-warning not-italic" />
+          <li className="flex items-center gap-4">
+            <i className="size-3.5 shrink-0 rotate-45 border-2 border-navy-850 bg-[#FF6A13] not-italic" />
             내 브랜드 점포
           </li>
         )}

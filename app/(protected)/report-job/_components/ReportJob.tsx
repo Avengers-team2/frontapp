@@ -113,7 +113,10 @@ export default function ReportJob({ resumeJobId }: Props) {
         getMyAnalyses()
             .then((list) => {
                 setAnalyses(list);
-                setLinkedId((prev) => prev ?? list[0]?.id ?? null);
+                // 상권 분석 결과 화면의 "기획서 AI 분석에 연결하기"로 들어온 경우 그 분석을 먼저 고른다
+                const requested = Number(new URLSearchParams(window.location.search).get("analysis"));
+                const match = list.find((x) => x.id === requested);
+                setLinkedId((prev) => match?.id ?? prev ?? list[0]?.id ?? null);
                 if (list.length === 0) setLinkEnabled(false);
             })
             .catch(() => setLinkEnabled(false))

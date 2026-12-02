@@ -29,31 +29,37 @@ const AROUND_STYLE = {
 };
 
 // ── 점포 마커 ──
-// 일반 점포는 작은 남색 점, 프랜차이즈는 주황 마름모, 내 브랜드는 더 크고 진한 테두리의 주황 마름모로 구분한다.
-const STORE_COLORS = { same: "#1F3A5F", franchise: "#F5A524", mine: "#0B1B33" };
+// 일반 점포는 검은 점(흰 테두리 + 바깥 링), 프랜차이즈는 주황 헤일로 + 주황 마름모로 구분한다. 크기는 줌과 상관없이 px 고정.
+const STORE_COLORS = { same: "#111111", franchise: "#FF6A13", mine: "#0B1B33" };
 // 점포가 이만큼 이상이면 가까운 것끼리 묶어서 보여준다
 const CLUSTER_FROM = 30;
 
 const svgUri = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+// 호버하면 마커가 둥실 떠오르고(점 · 다이아몬드) 뒤의 원이 천천히 커졌다 작아진다. 평소에는 움직이지 않는다.
+const FLOAT = (dy: number, dur: number) =>
+  `<animateTransform attributeName="transform" type="translate" values="0 0;0 -${dy};0 0" dur="${dur}s" repeatCount="indefinite"/>`;
+const PULSE = `<animateTransform attributeName="transform" type="scale" values="0.9;1.04;0.9" dur="2.4s" repeatCount="indefinite"/>`;
+const FILTER_SAME = `<defs><filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity=".4"/></filter></defs>`;
+const FILTER_DIAMOND = `<defs><filter id="f" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000" flood-opacity=".45"/></filter></defs>`;
+
+// 일반 점포: 검은 점 (흰 테두리 + 바깥 링)
+function sameSvg(hover: boolean): string {
+  const c = STORE_COLORS.same;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">${FILTER_SAME}<g transform="translate(16 16)"><g filter="url(#s)"><g>${hover ? FLOAT(3, 1.2) : ""}<circle r="12" fill="${c}"/><circle r="10" fill="#fff"/><circle r="6" fill="${c}"/></g></g></g></svg>`;
+}
+
+// 프랜차이즈: 주황 헤일로 + 주황 마름모. mine 이면 가운데 진한 점을 더한다.
+function franchiseSvg(hover: boolean, mine: boolean): string {
+  const halo = `<g transform="translate(26 26)"><circle r="25" fill="rgba(255,106,19,.28)" stroke="rgba(255,106,19,.7)" stroke-width="2">${hover ? PULSE : ""}</circle></g>`;
+  const dot = mine ? `<circle r="4" fill="${STORE_COLORS.mine}"/>` : "";
+  const diamond = `<g transform="translate(26 26)"><g>${hover ? FLOAT(4, 1.6) : ""}<g filter="url(#f)"><rect x="-12.5" y="-12.5" width="25" height="25" rx="3" fill="${STORE_COLORS.franchise}" stroke="#fff" stroke-width="3" transform="rotate(45)"/></g>${dot}</g></g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="52" height="52">${FILTER_DIAMOND}${halo}${diamond}</svg>`;
+}
+
 const STORE_ICONS = {
-  same: {
-    src: svgUri(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><circle cx="7" cy="7" r="5.5" fill="${STORE_COLORS.same}" stroke="white" stroke-width="2"/></svg>`,
-    ),
-    size: 14,
-  },
-  franchise: {
-    src: svgUri(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><path d="M10 1.5 18.5 10 10 18.5 1.5 10Z" fill="${STORE_COLORS.franchise}" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>`,
-    ),
-    size: 20,
-  },
-  mine: {
-    src: svgUri(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><path d="M16 2 30 16 16 30 2 16Z" fill="${STORE_COLORS.franchise}" stroke="${STORE_COLORS.mine}" stroke-width="3" stroke-linejoin="round"/><circle cx="16" cy="16" r="3.5" fill="${STORE_COLORS.mine}"/></svg>`,
-    ),
-    size: 32,
-  },
+  same: { src: svgUri(sameSvg(false)), hoverSrc: svgUri(sameSvg(true)), size: 32 },
+  franchise: { src: svgUri(franchiseSvg(false, false)), hoverSrc: svgUri(franchiseSvg(true, false)), size: 52 },
+  mine: { src: svgUri(franchiseSvg(false, true)), hoverSrc: svgUri(franchiseSvg(true, true)), size: 52 },
 };
 
 // 마커를 누르면 뜨는 설명 카드. 점포 이름 같은 글자는 textContent 로만 넣어서 HTML 로 해석되지 않게 한다.
@@ -215,13 +221,14 @@ export default function KakaoMap({ point, showAround = false, areas, selectedCod
       storeCardRef.current?.setMap(null);
       storeCardRef.current = null;
     };
-    const image = (key: keyof typeof STORE_ICONS) => {
+    const image = (key: keyof typeof STORE_ICONS, hover = false) => {
       const icon = STORE_ICONS[key];
-      return new kakao.maps.MarkerImage(icon.src, new kakao.maps.Size(icon.size, icon.size), {
+      return new kakao.maps.MarkerImage(hover ? icon.hoverSrc : icon.src, new kakao.maps.Size(icon.size, icon.size), {
         offset: new kakao.maps.Point(icon.size / 2, icon.size / 2),
       });
     };
     const images = { same: image("same"), franchise: image("franchise"), mine: image("mine") };
+    const hoverImages = { same: image("same", true), franchise: image("franchise", true), mine: image("mine", true) };
 
     const make = (store: StoreItem, key: keyof typeof STORE_ICONS) => {
       const position = new kakao.maps.LatLng(store.lat, store.lng);
@@ -231,6 +238,8 @@ export default function KakaoMap({ point, showAround = false, areas, selectedCod
         title: store.name,
         zIndex: key === "mine" ? 3 : key === "franchise" ? 2 : 1,
       });
+      kakao.maps.event.addListener(marker, "mouseover", () => marker.setImage(hoverImages[key]));
+      kakao.maps.event.addListener(marker, "mouseout", () => marker.setImage(images[key]));
       kakao.maps.event.addListener(marker, "click", () => {
         closeCard();
         storeCardRef.current = new kakao.maps.CustomOverlay({

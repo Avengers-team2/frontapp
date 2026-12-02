@@ -7,7 +7,7 @@ import { toLoginHref } from "@/lib/loginRedirect";
 import { useForm, useWatch } from "react-hook-form";
 import { ApiError, createAnalysisInput, type AnalysisInputCreateRequest } from "@/api/analysis/analysis.api";
 import {
-    AnalysisFormValues, BUSINESS_STATUSES, DEFAULT_VALUES, FORM_DRAFT_KEY, FORM_RESTORE_KEY, FRANCHISE_OPTIONS, MAX_ANALYSES,
+    AnalysisFormValues, DEFAULT_VALUES, FORM_DRAFT_KEY, FORM_RESTORE_KEY, FRANCHISE_OPTIONS, MAX_ANALYSES,
     OPERATING_DAYS, OPERATING_TIMES, SECTIONS, STORE_SIZES, TARGET_AGE_OPTIONS, TARGET_GENDERS,
 } from "./analysis.data";
 
@@ -41,7 +41,6 @@ const REQUIRED_TOTAL = SECTIONS.filter((s) => s.required).length;
 function getFields(v: AnalysisFormValues) {
     return [
         // 필수는 상권, 업종, 성별 셋뿐이다. 나머지는 비워도 보낼 수 있어서 빠짐 표시를 하지 않는다.
-        { name: "status", section: "status", message: "", missing: false },
         { name: "area", section: "area", message: "상권을 검색해서 선택해 주세요.", missing: v.areaCode === "" },
         { name: "industry", section: "industry", message: "업종 소분류를 선택해 주세요.", missing: v.industryCode === "" },
         { name: "franchise", section: "franchise", message: "", missing: false },
@@ -91,7 +90,6 @@ function summaryLines(v: AnalysisFormValues) {
     const time = v.operatingTimes.join(" · ");
     const days = v.operatingDays.join(" · ");
     const values: Record<string, string> = {
-        status: v.businessStatus,
         area: v.areaName,
         industry: v.industryName,
         franchise: v.isFranchise,
@@ -148,7 +146,7 @@ function restoreDraft(saved: Partial<AnalysisFormValues>): AnalysisFormValues {
         targetAges: merged.targetAges.filter((a) => TARGET_AGE_OPTIONS.includes(a)),
         targetGenders: merged.targetGenders.filter((g) => TARGET_GENDERS.includes(g)),
         isFranchise: FRANCHISE_OPTIONS.includes(merged.isFranchise) ? merged.isFranchise : "아니오",
-        businessStatus: BUSINESS_STATUSES.includes(merged.businessStatus) ? merged.businessStatus : "",
+        businessStatus: "", // 분석 목적 입력 화면을 없앴다 (서버에는 빈 값을 보낸다)
     };
 }
 
@@ -468,7 +466,7 @@ export default function AnalysisFormContainer() {
                             if (e.key === "Enter" && e.target instanceof HTMLInputElement && missing.length > 0) e.preventDefault();
                         }}
                         noValidate
-                        className="min-w-0 flex-1 pt-10"
+                        className="min-w-0 flex-1 pt-10 font-noto"
                     >
                         <div id="analysis-list" className="scroll-mt-32 space-y-4">
                             {list.slice(0, collapsed ? list.length : openIndex).map((v, i) => (
@@ -489,13 +487,6 @@ export default function AnalysisFormContainer() {
                             } ${motion === "open" || motion === "opening" ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
                         >
                             <div key={openIndex} className={`min-h-0 ${motion === "open" ? "" : "overflow-hidden"}`}>
-                                <FormSection id="status" title="분석 목적" hint="선택">
-                                    <div id={fieldId("status")}>
-                                        <ChipGroup options={BUSINESS_STATUSES} value={values.businessStatus}
-                                            onChange={(v) => set({ businessStatus: v })} />
-                                    </div>
-                                </FormSection>
-
                                 <FormSection id="area" title="희망 지역" required>
                                     <div id={fieldId("area")} className={shake("area")}>
                                         <AreaSearch
@@ -599,16 +590,22 @@ export default function AnalysisFormContainer() {
                             </div>
                         )}
 
-                        <div className="mt-6 flex flex-wrap items-center gap-5 rounded-2xl border border-dashed border-line px-6 py-5">
+                        <div className="mt-6">
                             <button
                                 type="button"
                                 onClick={addAnalysis}
                                 disabled={list.length >= MAX_ANALYSES || busy}
-                                className="rounded-xl bg-main px-6 py-3 text-[17px] font-bold text-white shadow-md transition-colors hover:bg-sub disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-300 disabled:shadow-none"
+                                aria-label="새 분석 추가하기"
+                                className="flex w-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line bg-surface px-6 py-8 transition-colors hover:bg-surface-light disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                                + 새 분석 추가하기
+                                <span className="flex size-12 items-center justify-center rounded-full bg-white text-ink-500 shadow-sm">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+                                        <path d="M12 5v14M5 12h14" />
+                                    </svg>
+                                </span>
+                                <span className="text-[15px] font-semibold text-ink-700">새 분석 추가하기</span>
                             </button>
-                            <p className="text-[15px] text-ink-400">
+                            <p className="mt-2.5 text-center text-[14px] text-ink-400">
                                 {list.length >= MAX_ANALYSES
                                     ? `분석은 최대 ${MAX_ANALYSES}개까지 한 번에 요청할 수 있어요.`
                                     : `다른 상권·업종도 함께 보고 싶다면 분석을 추가하세요. (최대 ${MAX_ANALYSES}개)`}

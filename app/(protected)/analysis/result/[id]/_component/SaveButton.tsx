@@ -57,10 +57,11 @@ export default function SaveButton({ inputId }: { inputId: string }) {
         type="button"
         onClick={handleSave}
         disabled={saving || saved}
-        className="flex cursor-pointer items-center gap-2 rounded-xl border border-point-blue bg-white px-4 py-2.5 text-sm font-bold text-point-blue transition-colors hover:bg-point-blue-50 disabled:cursor-default disabled:opacity-50"
+        aria-label={saved ? "저장됨" : "분석결과 저장하기"}
+        title={saved ? "저장됨" : "분석결과 저장하기"}
+        className="flex size-11 cursor-pointer items-center justify-center rounded-xl border border-point-blue bg-white text-point-blue transition-colors hover:bg-point-blue-50 disabled:cursor-default disabled:opacity-50"
       >
-        {saved ? <Check aria-hidden className="size-4" /> : <Bookmark aria-hidden className="size-4" />}
-        {saved ? "저장됨" : "분석결과 저장하기"}
+        {saved ? <Check aria-hidden className="size-5" /> : <Bookmark aria-hidden className="size-5" />}
       </button>
       <div role="status">
         {/* ✓ 표시가 있는 마이페이지 알림창을 그대로 쓴다 */}
