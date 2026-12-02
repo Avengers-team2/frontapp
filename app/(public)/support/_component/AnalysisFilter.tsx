@@ -42,7 +42,7 @@ export default function AnalysisFilter({ options, selected, onChange }: Analysis
             </button>
 
             {open && (
-                <ul role="listbox" className="absolute left-0 right-0 top-18 z-20 flex flex-col gap-1 rounded-2xl border border-line bg-white p-3 shadow-[0px_10px_30px_0px_rgba(11,27,51,0.12)]">
+                <ul role="listbox" data-lenis-prevent className="absolute left-0 right-0 top-18 z-20 flex max-h-[286px] flex-col gap-1 overflow-y-auto rounded-2xl border border-line bg-white p-3 shadow-[0px_10px_30px_0px_rgba(11,27,51,0.12)]">
                     {options.map((o) => {
                         const isSelected = selected?.inputId === o.inputId;
                         return (

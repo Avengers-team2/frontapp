@@ -6,6 +6,7 @@ interface PostDetailHeaderProps {
     isOwner: boolean;
     onEdit: () => void;
     onDelete: () => void;
+    onReport?: () => void; // 다른 사람 글일 때 신고 버튼
 }
 
 // 날짜 → "2026.11.04 14:20" 형식
@@ -16,7 +17,7 @@ const formatDateTime = (value: string) => {
 }
 
 // 상세 헤더 (작성자 / 작성일시 / 조회 / 댓글 수 / 분류 배지 / 수정·삭제 버튼 / 제목)
-export default function PostDetailHeader({post, isOwner, onEdit, onDelete}: PostDetailHeaderProps) {
+export default function PostDetailHeader({post, isOwner, onEdit, onDelete, onReport}: PostDetailHeaderProps) {
     const buttonClass = "rounded-full border border-line bg-white px-5 py-2 text-[15px] font-semibold shadow-[0px_4px_14px_0px_rgba(11,27,51,0.05)]";
 
     return (
@@ -39,6 +40,9 @@ export default function PostDetailHeader({post, isOwner, onEdit, onDelete}: Post
                             <button type="button" onClick={onEdit} className={`${buttonClass} text-ink-700`}>수정</button>
                             <button type="button" onClick={onDelete} className={`${buttonClass} text-[#E5533D]`}>삭제</button>
                         </>
+                    )}
+                    {!isOwner && onReport && (
+                        <button type="button" onClick={onReport} className={`${buttonClass} border-danger/40 text-danger`}>신고</button>
                     )}
                 </div>
             </div>

@@ -6,9 +6,12 @@ import { FIT } from "../_lib/fit";
 import { getMySubscription, isPremium as checkPremium } from "../../subscription/_lib/subscription";
 import {
     ApiError,
+    MismatchError,
+    type AreaMismatch,
     validateFile,
     uploadReportFile,
     startReportJob,
+    saveAreaNotices,
     getReportJob,
     deleteReportJob,
     type ReportJob as Job,
@@ -23,6 +26,9 @@ import LoginRequiredModal from "./modals/LoginRequiredModals";
 import PremiumModal from "./modals/PremiumModal";
 import LiquidSubmitButton from "@/app/(protected)/analysis/_component/LiquidSubmitButton";
 import useAuthStore from "@/stores/useAuthStore";
+import AreaMismatchModal from "./modals/AreaMismatchModal";
+import AnalysisLinkWidget from "./AnalysisLinkWidget";
+import { getMyAnalyses, type SavedAnalysis } from "../_lib/analysisLink";
 
 type ModalType = null | "progress" | "login" | "premium" | "guide";
 
@@ -91,9 +97,28 @@ export default function ReportJob({ resumeJobId }: Props) {
     const [uploading, setUploading] = useState(false);
     const [uploadError, setUploadError] = useState(false);
     const [starting, setStarting] = useState(false);
+    const [mismatch, setMismatch] = useState<AreaMismatch | null>(null);
     const [modal, setModal] = useState<ModalType>(null);
     const [polling, setPolling] = useState(false);
     const [status, setStatus] = useState<ReportJobStatus>("PENDING");
+
+    // 상권 분석 연결
+    const [linkEnabled, setLinkEnabled] = useState(true);
+    const [analyses, setAnalyses] = useState<SavedAnalysis[]>([]);
+    const [analysesLoading, setAnalysesLoading] = useState(true);
+    const [linkedId, setLinkedId] = useState<number | null>(null);
+
+    useEffect(() => {
+        if (!isLoggedIn) return;
+        getMyAnalyses()
+            .then((list) => {
+                setAnalyses(list);
+                setLinkedId((prev) => prev ?? list[0]?.id ?? null);
+                if (list.length === 0) setLinkEnabled(false);
+            })
+            .catch(() => setLinkEnabled(false))
+            .finally(() => setAnalysesLoading(false));
+    }, [isLoggedIn]);
 
     // 검토가 끝나 다른 화면으로 넘어갈 때 이 페이지 상태를 처음으로 되돌림
     // (next.config의 cacheComponents 때문에 다시 들어오면 이전 상태가 그대로 살아나서
@@ -214,9 +239,16 @@ export default function ReportJob({ resumeJobId }: Props) {
 
         if (!(await refreshPremium())) return setModal("premium");
 
+        await runStart(false);
+    };
+
+    // 실제 시작 요청. 상권을 연결했으면 analysisId를 함께 보내 서버가 불일치를 확인한다
+    const runStart = async (force: boolean) => {
+        if (!job) return;
         setStarting(true);
         try {
-            const started = await startReportJob(job.id);
+            const started = await startReportJob(job.id, linkEnabled ? linkedId : null, force);
+            saveAreaNotices(job.id, started.areaNotices);
             setStarting(false);
             setSent(true);
             await new Promise((resolve) => setTimeout(resolve, 400));
@@ -225,7 +257,12 @@ export default function ReportJob({ resumeJobId }: Props) {
             setModal("progress");
             setPolling(true);
         } catch (e) {
-            if (!isAuthError(e)) alert(errorText(e, "검토를 시작하지 못했어요."));
+            if (e instanceof MismatchError) {
+                if (process.env.NODE_ENV === "development") console.log("[report-job] 불일치 팝업 표시: true", e.data);
+                setMismatch(e.data);
+            } else if (!isAuthError(e)) {
+                alert(errorText(e, "검토를 시작하지 못했어요."));
+            }
         } finally {
             setStarting(false);
         }
@@ -328,6 +365,18 @@ export default function ReportJob({ resumeJobId }: Props) {
                         </div>
                     )}
 
+                    {/* 상권 분석 결과 연결 (선택) */}
+                    <div className="mt-[40px]">
+                        <AnalysisLinkWidget
+                            enabled={linkEnabled}
+                            onToggle={setLinkEnabled}
+                            analyses={analyses}
+                            loading={analysesLoading}
+                            selectedId={linkedId}
+                            onSelect={setLinkedId}
+                        />
+                    </div>
+
                     {/* 상권분석 입력 화면의 유리 버튼과 같은 디자인·모션. 화면에 붙어 따라오지 않고 제자리에 둔다 */}
                     <form
                         className={`mt-[30px] transition-[filter,opacity] duration-300 ${noFile ? "opacity-60 grayscale" : ""} ${UNFIT}`}
@@ -356,6 +405,16 @@ export default function ReportJob({ resumeJobId }: Props) {
             )}
             {modal === "login" && <LoginRequiredModal onClose={() => setModal(null)} />}
             {modal === "premium" && <PremiumModal onClose={() => setModal(null)} />}
+            {mismatch && (
+                <AreaMismatchModal
+                    data={mismatch}
+                    onClose={() => setMismatch(null)}
+                    onForce={() => {
+                        setMismatch(null);
+                        runStart(true);
+                    }}
+                />
+            )}
             {modal === "guide" && <PlanGuideModal onClose={() => setModal(null)} />}
         </div>
     );

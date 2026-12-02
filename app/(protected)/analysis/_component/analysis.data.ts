@@ -30,12 +30,6 @@ export const DEFAULT_VALUES: AnalysisFormValues = {
     isFranchise: "아니오", // "예" | "아니오" 둘 중 하나. 기본은 아니오
 };
 
-// 업종 상태 문구. 데이터가 없는 업종은 고를 수 없다
-export const INDUSTRY_STATUS_TEXT = {
-    analyzed: { short: "분석 가능", full: "예측 분석 가능" },
-    noRecord: { short: "데이터 없음", full: "이 상권은 이 업종의 분석 데이터가 없습니다" },
-} as const;
-
 // 결과 화면의 "조건 수정"으로 돌아올 때 입력값을 되살리기 위한 sessionStorage 키
 export const FORM_DRAFT_KEY = "analysis:form-draft"; // 마지막으로 제출한 입력값
 export const FORM_RESTORE_KEY = "analysis:form-restore"; // 있으면 다음 입력 화면 진입 때 draft 를 채운다

@@ -1,5 +1,6 @@
 "use client"
 
+import { getNoticesApi } from "@/api/notice/notice.api";
 import { getPostsApi } from "@/api/post/post.api";
 import ErrorComponent from "@/components/common/ErrorComponent";
 import Loading from "@/components/common/Loading";
@@ -12,6 +13,7 @@ import PostSearchBar from "./PostSearchBar";
 import PostTable from "./PostTable";
 
 const PAGE_SIZE = 10;
+const NOTICE_SIZE = 3; // 목록 맨 위에 보여줄 공지 수 (상단 고정 공지가 먼저, 그다음 최신순)
 
 // 게시판 목록 화면 (분류 / 검색 / 정렬 / 페이지 상태 + 부품 배치)
 export default function PostListContainer() {
@@ -35,6 +37,15 @@ export default function PostListContainer() {
     });
 
     const pageData = data?.data;
+
+    // 공지 (관리자 페이지에서 작성한 notices) — 전체 탭 · 검색 안 할 때 · 1페이지에서만 맨 위에 보여줌
+    const showNotices = category === undefined && !keyword && page === 1;
+    const { data: noticeData } = useQuery({
+        queryKey: ["notices", "board-top"],
+        queryFn: () => getNoticesApi(1, NOTICE_SIZE),
+        enabled: showNotices,
+    });
+    const notices = showNotices ? noticeData?.data?.items : undefined;
 
     // 분류 탭 클릭 → 해당 분류로 필터, 1페이지로 이동
     const handleCategoryClick = (next?: PostCategory) => {
@@ -80,7 +91,7 @@ export default function PostListContainer() {
 
             {/* 목록 */}
             <div className="mt-4.5">
-                {isLoading ? <Loading /> : error ? <ErrorComponent /> : <PostTable posts={pageData?.items} />}
+                {isLoading ? <Loading /> : error ? <ErrorComponent /> : <PostTable posts={pageData?.items} notices={notices} />}
             </div>
 
             <Pagination page={page} totalPages={pageData?.total_pages} onPageChange={handlePageChange} />
