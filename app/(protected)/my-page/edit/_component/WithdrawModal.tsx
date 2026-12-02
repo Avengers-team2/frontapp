@@ -5,7 +5,7 @@ import useAuthStore from "@/stores/useAuthStore";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { getMyAnalysesApi } from "../../_lib/myAnalysis.api";
+import { getMySavedAnalysesApi, MY_SAVED_ANALYSES_QUERY_KEY } from "../../_lib/myAnalysis.api";
 import { getMySupportBookmarksApi, MY_SUPPORT_BOOKMARKS_QUERY_KEY } from "../../_lib/myBookmark.api";
 import { withdrawApi } from "../_lib/profile.api";
 
@@ -22,10 +22,10 @@ export default function WithdrawModal({onClose}: WithdrawModalProps) {
     const setUser = useAuthStore((state) => state.setUser);
     const setIsAuthenticated = useAuthStore((state) => state.setIsAuthenticated);
 
-    // 저장한 분석 개수 (GET /analyses/me, 최근 10개까지만 와서 10이면 "10건 이상")
+    // 저장한 분석 개수 (GET /analyses/saved, 개수 제한 없이 전부 옴)
     const { data: myAnalyses } = useQuery({
-        queryKey: ["myAnalyses"],
-        queryFn: getMyAnalysesApi,
+        queryKey: [MY_SAVED_ANALYSES_QUERY_KEY],
+        queryFn: getMySavedAnalysesApi,
     });
     const analysisCount = myAnalyses?.data?.length ?? 0;
 
@@ -56,7 +56,7 @@ export default function WithdrawModal({onClose}: WithdrawModalProps) {
     const canWithdraw = password.length > 0 && agreed && !withdrawMutation.isPending;
 
     const removedItems = [
-        `저장한 분석 결과 ${analysisCount >= 10 ? "10건 이상" : `${analysisCount}건`}`,
+        `저장한 분석 결과 ${analysisCount}건`,
         `관심 지원사업 ${bookmarkCount}건 · 마감 알림`,
         "회원정보 (닉네임 · 사업자 상태)",
     ];
