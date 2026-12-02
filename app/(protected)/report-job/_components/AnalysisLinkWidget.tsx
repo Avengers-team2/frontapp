@@ -181,5 +181,5 @@ function ScoreRing({ score }: { score: number }) {
             </svg>
             <span className={`absolute text-[16px] font-bold ${good ? "text-[#13284a]" : "text-[#b7791f]"}`}>{score}</span>
         </span>
-    );
+    )
 }

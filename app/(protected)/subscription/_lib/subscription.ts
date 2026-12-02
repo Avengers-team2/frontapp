@@ -1,14 +1,12 @@
-// 구독 · 결제 API
-// 백엔드 API가 완성되기 전까지 USE_MOCK = true 로 두면 브라우저 안에서 모의로 동작해요.
+// 구독 · 결제 API (백엔드 /subscriptions, /payments)
+// 로그인은 쿠키 방식이라 fetch 에 credentials: "include" 를 씁니다.
 
 const API_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
-const PREFIX = "/subscriptions";
-export const USE_MOCK = true;
 export const PREMIUM_PRICE = 4990;
 
 export type SubscriptionStatus = "ACTIVE" | "CANCELED" | "EXPIRED";
 export type PaymentMethod = "CARD" | "KAKAOPAY" | "NAVERPAY" | "TOSSPAY";
-export type PaymentStatus = "PAID" | "FAILED";
+export type PaymentStatus = "READY" | "PAID" | "FAILED" | "CANCELED";
 
 export const METHOD_LABEL: Record<PaymentMethod, string> = {
     CARD: "신용 · 체크카드",
@@ -23,6 +21,7 @@ export interface Subscription {
     periodStart: string | null;
     periodEnd: string | null;
     cancelAtPeriodEnd: boolean;
+    isActive: boolean; // 서버가 계산한 "지금 이용 가능 여부"
 }
 
 export interface Payment {
@@ -45,39 +44,45 @@ export class SubscriptionError extends Error {
     }
 }
 
-// ---------- 응답 변환 (camelCase · snake_case 모두 대응) ----------
+// ---------- 응답 변환 (백엔드는 snake_case 로 줍니다) ----------
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Raw = Record<string, any>;
-const pick = (o: Raw, ...keys: string[]) => keys.map((k) => o?.[k]).find((v) => v !== undefined);
 
 function toSubscription(o: Raw | null | undefined): Subscription | null {
     if (!o) return null;
     return {
-        id: pick(o, "subscriptionId", "subscription_id", "id"),
-        status: pick(o, "subscriptionStatus", "subscription_status", "status"),
-        periodStart: pick(o, "subscriptionCurrentPeriodStart", "subscription_current_period_start", "periodStart") ?? null,
-        periodEnd: pick(o, "subscriptionCurrentPeriodEnd", "subscription_current_period_end", "periodEnd") ?? null,
-        cancelAtPeriodEnd: !!pick(o, "subscriptionCancelAtPeriodEnd", "subscription_cancel_at_period_end", "cancelAtPeriodEnd"),
+        id: o.subscription_id,
+        status: o.subscription_status,
+        periodStart: o.subscription_current_period_start ?? null,
+        periodEnd: o.subscription_current_period_end ?? null,
+        cancelAtPeriodEnd: !!o.subscription_cancel_at_period_end,
+        isActive: !!o.is_active,
     };
+}
+
+// 서버는 "FAKE_CARD" 같은 값을 줄 수 있어요. 화면이 아는 값이 아니면 카드로 보여 줍니다.
+function toMethod(v: unknown): PaymentMethod | null {
+    if (v === null || v === undefined || v === "") return null;
+    return typeof v === "string" && v in METHOD_LABEL ? (v as PaymentMethod) : "CARD";
 }
 
 function toPayment(o: Raw | null | undefined): Payment | null {
     if (!o) return null;
     return {
-        id: pick(o, "paymentId", "payment_id", "id"),
-        orderId: pick(o, "paymentOrderId", "payment_order_id", "orderId"),
-        amount: Number(pick(o, "paymentAmount", "payment_amount", "amount")),
-        method: pick(o, "paymentMethod", "payment_method", "method") ?? null,
-        status: pick(o, "paymentStatus", "payment_status", "status"),
-        paidAt: pick(o, "paymentPaidAt", "payment_paid_at", "paidAt"),
+        id: o.payment_id,
+        orderId: o.payment_order_id,
+        amount: Number(o.payment_amount),
+        method: toMethod(o.payment_method),
+        status: o.payment_status,
+        paidAt: o.payment_paid_at,
     };
 }
 
 // ---------- 공통 요청 ----------
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-    const res = await fetch(`${API_URL}${PREFIX}${path}`, {
+    const res = await fetch(`${API_URL}${path}`, {
         credentials: "include",
         ...init,
         headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
@@ -89,107 +94,53 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     return body?.data as T;
 }
 
-// ---------- 모의 저장소 (USE_MOCK 전용) ----------
-
-const MOCK_KEY = "startfit_mock_subscription";
-
-function readMock(): MySubscription {
-    try {
-        const saved = localStorage.getItem(MOCK_KEY);
-        if (saved) return JSON.parse(saved);
-    } catch {}
-    return { subscription: null, latestPayment: null };
-}
-
-function writeMock(data: MySubscription) {
-    try {
-        localStorage.setItem(MOCK_KEY, JSON.stringify(data));
-    } catch {}
-}
-
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 // ---------- API ----------
 
 /** 내 구독 상태와 최근 결제 내역 */
 export async function getMySubscription(): Promise<MySubscription> {
-    if (USE_MOCK) {
-        await wait(200);
-        return readMock();
-    }
+    let subscription: Subscription | null;
     try {
-        const data = await request<Raw>("/me");
-        return {
-            subscription: toSubscription(data?.subscription ?? data),
-            latestPayment: toPayment(data?.latestPayment ?? data?.latest_payment),
-        };
+        subscription = toSubscription(await request<Raw | null>("/subscriptions/me"));
     } catch (e) {
-        if (e instanceof SubscriptionError && e.status === 404) {
-            return { subscription: null, latestPayment: null };
-        }
+        if (e instanceof SubscriptionError && e.status === 404) return { subscription: null, latestPayment: null };
         throw e;
     }
+    if (!subscription) return { subscription: null, latestPayment: null };
+
+    // 결제 내역을 못 불러와도 구독 정보는 돌려줍니다
+    let latestPayment: Payment | null = null;
+    try {
+        const list = (await request<Raw[] | null>("/payments/me")) ?? [];
+        latestPayment =
+            list
+                .map(toPayment)
+                .filter((p): p is Payment => p !== null)
+                .sort((a, b) => new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime())[0] ?? null;
+    } catch {
+        latestPayment = null;
+    }
+    return { subscription, latestPayment };
 }
 
-/** 구독 결제 요청 */
+/** 구독 결제 요청 (서버는 결제 수단을 받지 않아요. 화면의 수단 선택은 보여 주기용입니다) */
 export async function subscribe(method: PaymentMethod): Promise<MySubscription> {
-    if (USE_MOCK) {
-        await wait(1200);
-        const current = readMock();
-        if (isPremium(current.subscription)) {
-            throw new SubscriptionError(409, "이미 Premium을 이용하고 있어요.");
-        }
-        const now = new Date();
-        const end = new Date(now);
-        end.setMonth(end.getMonth() + 1);
-        const result: MySubscription = {
-            subscription: {
-                id: Date.now(),
-                status: "ACTIVE",
-                periodStart: now.toISOString(),
-                periodEnd: end.toISOString(),
-                cancelAtPeriodEnd: false,
-            },
-            latestPayment: {
-                id: Date.now(),
-                orderId: `SF-${now.getTime()}`,
-                amount: 4990,
-                method,
-                status: "PAID",
-                paidAt: now.toISOString(),
-            },
-        };
-        writeMock(result);
-        return result;
-    }
-    const data = await request<Raw>("", {
-        method: "POST",
-        body: JSON.stringify({ paymentMethod: method }),
-    });
-    return {
-        subscription: toSubscription(data?.subscription),
-        latestPayment: toPayment(data?.payment ?? data?.latestPayment),
-    };
+    void method;
+    await request<Raw>("/subscriptions", { method: "POST" });
+    return getMySubscription();
 }
 
 /** 구독 해지 신청 (이용 종료일까지는 계속 사용) */
 export async function cancelSubscription(): Promise<Subscription | null> {
-    if (USE_MOCK) {
-        await wait(400);
-        const current = readMock();
-        if (current.subscription) current.subscription.cancelAtPeriodEnd = true;
-        writeMock(current);
-        return current.subscription;
-    }
-    const data = await request<Raw>("/me/cancel", { method: "POST" });
-    return toSubscription(data);
+    return toSubscription(await request<Raw>("/subscriptions/me/cancel", { method: "POST" }));
 }
 
 // ---------- 화면용 도우미 ----------
 
 /** 지금 Premium을 쓸 수 있는지 */
 export function isPremium(sub: Subscription | null): boolean {
-    if (!sub || sub.status !== "ACTIVE" || !sub.periodEnd) return false;
+    if (!sub) return false;
+    if (typeof sub.isActive === "boolean") return sub.isActive; // 서버 값 우선
+    if (sub.status !== "ACTIVE" || !sub.periodEnd) return false;
     return new Date(sub.periodEnd).getTime() > Date.now();
 }
 
