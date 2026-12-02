@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { FIT } from "../_lib/fit";
+import { loadAreaNotices } from "../_lib/reportJob";
 import { getReportResult, isWeak, type ReportResult } from "../_lib/reportExport";
 import Reveal from "../_components/Reveal";
 import ScoreGauge from "../_components/ScoreGauge";
@@ -21,6 +22,11 @@ export default function ReportExport({ jobId, failed = false }: Props) {
     const [state, setState] = useState<"loading" | "done" | "error">("loading");
     const [data, setData] = useState<ReportResult | null>(null);
     const [tab, setTab] = useState<Tab>("report");
+    const [areaNotices, setAreaNotices] = useState<string[]>([]);
+
+    useEffect(() => {
+        setAreaNotices(loadAreaNotices(jobId));
+    }, [jobId]);
 
     useEffect(() => {
     if (failed) {
@@ -75,8 +81,32 @@ export default function ReportExport({ jobId, failed = false }: Props) {
                             </p>
                         </Reveal>
 
+                        {/* 상권 연결 안내 (없으면 렌더하지 않음) */}
+                        {areaNotices.length > 0 && (
+                            <div className="mt-[60px] flex items-start gap-[12px] rounded-[14px] border border-[#cfeee8] bg-[#f0f8f7] px-[20px] py-[14px]">
+                                <svg
+                                    className="mt-[2px] h-[24px] w-[24px] shrink-0 text-[#2bb3a3]"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                                    <circle cx="12" cy="10" r="3" />
+                                </svg>
+                                <div className="text-[15px] leading-[24px] text-[#0b5e55]">
+                                    {areaNotices.map((n, i) => (
+                                        <p key={i}>{n}</p>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
                         {/* 종합 점수 게이지 (화면에 들어오면 스스로 떠오름) */}
-                        <div className="mt-[94px]">
+                        <div className={areaNotices.length > 0 ? "mt-[40px]" : "mt-[94px]"}>
                             <ScoreGauge score={data.total} grade={data.totalGrade} />
                         </div>
 
