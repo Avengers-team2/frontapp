@@ -1,10 +1,3 @@
-// ─────────────────────────────────────────
-// 테스트용 스위치
-// ─────────────────────────────────────────
-export const MOCK_PAY = {
-    fail: false, // true → 결제 실패 alert
-};
-
 export const PLAN = {
     name: "StartFit Premium",
     label: "Premium",
@@ -32,17 +25,3 @@ export const formatWon = (n: number) => `₩ ${n.toLocaleString("ko-KR")}`;
 
 export const getMethodLabel = (id?: string) =>
     METHODS.find((m) => m.id === id)?.label ?? METHODS[0].label;
-
-const toDateText = (d: Date) =>
-    `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
-
-// 구독 결제 요청
-export async function requestSubscription(method: MethodId): Promise<{ nextBillingDate: string }> {
-    // TODO: 실제 결제(PG) 연동은 백엔드와 함께 진행
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    if (MOCK_PAY.fail) throw new Error("payment failed");
-
-    const next = new Date();
-    next.setMonth(next.getMonth() + 1);
-    return { nextBillingDate: toDateText(next) };
-}

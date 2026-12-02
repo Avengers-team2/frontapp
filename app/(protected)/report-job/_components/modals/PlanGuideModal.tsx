@@ -57,7 +57,7 @@ export default function PlanGuideModal({ onClose }: Props) {
 
                 {/* 꼭 지켜야 하는 조건 */}
                 <p className="mt-[24px] text-[16px] leading-[1.6] text-[#6b6b6b]">
-                    10MB 이하의 PDF·DOCX 사업계획서만 검토할 수 있어요. 스캔한 이미지처럼 글자를 읽을 수 없는 파일은 제외돼요.
+                    10MB 이하의 PDF·DOCX·PNG·JPG 사업계획서만 검토할 수 있어요. 글자를 읽을 수 없는 흐린 이미지는 제외돼요.
                     <br />
                     검토 보고서나 이력서처럼 사업계획서가 아닌 문서는 검토되지 않아요.
                 </p>

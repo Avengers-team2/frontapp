@@ -24,7 +24,7 @@ function TileGrid({ tiles }: { tiles: Tile[] }) {
   );
 }
 
-function AreaProfileSection({ profile }: { profile: NonNullable<InfoPanelData["areaProfile"]> }) {
+export function AreaProfileSection({ profile }: { profile: NonNullable<InfoPanelData["areaProfile"]> }) {
   const pop = profile.floatingPopulation;
   const tiles: Tile[] = [];
   if (pop?.total != null) tiles.push({ label: "유동인구", value: `${pop.total.toLocaleString()}명` });
@@ -41,23 +41,12 @@ function AreaProfileSection({ profile }: { profile: NonNullable<InfoPanelData["a
 
   return (
     <Card title="상권 프로필">
-      <div className="space-y-1 rounded-2xl border border-line-light p-4 text-sm">
-        <p className="font-bold text-ink-900">
-          {[profile.areaName, profile.areaType].filter(Boolean).join(" · ")}
-        </p>
-        {change?.name && (
-          <p className="text-ink-500">
-            <span className="font-medium text-sub-700">{change.name}</span>
-            {change.meaning && ` — ${change.meaning}`}
-          </p>
-        )}
-      </div>
       {tiles.length > 0 && <TileGrid tiles={tiles} />}
     </Card>
   );
 }
 
-function OtherIndustriesSection({ data }: { data: NonNullable<InfoPanelData["otherIndustries"]> }) {
+export function OtherIndustriesSection({ data }: { data: NonNullable<InfoPanelData["otherIndustries"]> }) {
   if (data.items.length === 0) return null;
   return (
     <Card title="이 상권의 다른 업종" sub={data.basis === "sales" ? "매출 순" : "점포 수 순"}>
@@ -89,7 +78,7 @@ function SimilarAreasSection({ data }: { data: SimilarAreas }) {
   if (s.femaleShare != null) tiles.push({ label: "여성 고객 비중", value: percent(s.femaleShare) });
 
   return (
-    <Card title="비슷한 상권" sub={`${s.count}곳 기준`}>
+    <Card title="선택한 상권과 유사한 상권 요약 분석" sub={`${s.count}곳 기준`}>
       {tiles.length > 0 && <TileGrid tiles={tiles} />}
       {data.top5.length > 0 && (
         <div className="space-y-2">
@@ -114,22 +103,6 @@ function SimilarAreasSection({ data }: { data: SimilarAreas }) {
   );
 }
 
-function ReferenceSalesSection({ data }: { data: ReferenceSales }) {
-  if (data.median == null) return null;
-  return (
-    <Card title="참고 매출">
-      <div className="space-y-2 rounded-2xl border border-line-light p-4 text-sm">
-        <p className="font-bold text-ink-900">
-          비슷한 상권의 같은 업종 분기 매출 합계 중앙값 약 {formatKRW(data.median)}
-          {data.low != null && data.high != null && ` (범위 ${formatKRW(data.low)}~${formatKRW(data.high)})`}
-        </p>
-        <p className="text-xs text-ink-500">{data.basis}</p>
-        <p className="text-xs font-bold text-danger-strong">이 상권의 예측 매출이 아닙니다. 금액은 분기(3개월) 매출 합계 기준입니다.</p>
-      </div>
-    </Card>
-  );
-}
-
 interface InfoPanelProps {
   infoPanel?: InfoPanelData;
   referenceSales?: ReferenceSales;
@@ -142,10 +115,7 @@ export default function InfoPanel({ infoPanel, referenceSales, dataQuarterLabel 
 
   return (
     <div className="space-y-4">
-      {infoPanel?.areaProfile && <AreaProfileSection profile={infoPanel.areaProfile} />}
-      {infoPanel?.otherIndustries && <OtherIndustriesSection data={infoPanel.otherIndustries} />}
       {infoPanel?.similarAreas && <SimilarAreasSection data={infoPanel.similarAreas} />}
-      {referenceSales && <ReferenceSalesSection data={referenceSales} />}
       <p className="text-[11px] leading-relaxed text-ink-400">
         이 정보판의 값은 모델 예측이 아니라 최근 분기({dataQuarterLabel})의 실제 데이터 또는 비슷한 상권 요약입니다.
       </p>

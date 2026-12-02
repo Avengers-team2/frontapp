@@ -7,7 +7,7 @@ import { ApiError, getAreaPolygon } from "@/api/analysis/analysis.api";
 import { FORM_RESTORE_KEY } from "../../../_component/analysis.data";
 import KakaoMap from "./KakaoMap";
 import type { StoresState } from "./useAreaStores";
-import AreaLocator, { type LocatorState } from "./AreaLocator";
+import type { LocatorState } from "./AreaLocator";
 
 // 지도 영역. 카카오맵 위에 검색 조건 카드를 띄운다. stores 가 오면 선택 업종 점포를 마커로 보여준다.
 export default function MapContainer({ stores }: { stores?: StoresState }) {
@@ -74,16 +74,7 @@ export default function MapContainer({ stores }: { stores?: StoresState }) {
             조건 수정
           </button>
         </div>
-        {/* 주소 검색 → 상권 폴리곤 */}
-        <AreaLocator
-          value={locator}
-          error={areaError}
-          onEdit={() => setAreaError(null)}
-          onChange={(next) => {
-            setAreaError(null);
-            setLocator(next);
-          }}
-        />
+        {areaError && <p role="status" className="rounded-lg bg-white px-3 py-2 text-xs text-danger shadow">{areaError}</p>}
       </div>
 
       {/* 맵 영역 */}
@@ -97,23 +88,6 @@ export default function MapContainer({ stores }: { stores?: StoresState }) {
           stores={storeMarkers}
         />
       </div>
-
-      {/* 점포 마커 안내: 범례, 불러오는 중, 불러오지 못했을 때 (분석 결과 화면은 막지 않는다) */}
-      {stores && (stores.isLoading || stores.errorMessage || storeData) && (
-        <div className="absolute bottom-6 left-4 z-10 max-w-72 rounded-xl bg-white px-4 py-3 text-xs text-ink-700 shadow">
-          {stores.isLoading ? (
-            <p role="status" className="flex items-center gap-2">
-              <span className="size-3 shrink-0 animate-spin rounded-full border-2 border-line border-t-sub" />
-              점포 정보를 불러오는 중입니다
-              <span className="text-ink-400">(처음엔 몇 초 걸립니다)</span>
-            </p>
-          ) : stores.errorMessage ? (
-            <p role="status" className="text-ink-500">
-              {stores.errorMessage}
-            </p>
-          ) : null}
-        </div>
-      )}
     </div>
   );
 }

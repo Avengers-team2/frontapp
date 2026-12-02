@@ -1,5 +1,4 @@
-import type { Analysis } from "@/types/analysis";
-import type { AnalysisInsights } from "@/types/analysis-insights";
+import type { AnalysisRunResult } from "@/types/analysis";
 
 export type AreaSearchItem = {
     code: string;
@@ -8,17 +7,17 @@ export type AreaSearchItem = {
     dong: string;
     center_lat?: number | null;
     center_lng?: number | null;
-    has_sales_data?: boolean | null; // false 면 점수 없이 정보판만 나온다. null 이면 서버가 아직 모름
+    has_sales_data?: boolean | null; // false 면 예측 데이터가 없는 상권이라 분석 결과 대신 안내가 나온다. null 이면 서버가 아직 모름
 };
 
-// 업종 상태: analyzed 점수 분석 가능 / noRecord 이 상권엔 기록 없음 / unsupported 점수 미지원 (선택은 모두 가능, 정보판이 나온다)
-export type IndustryStatus = "analyzed" | "noRecord" | "unsupported";
+// 업종 상태: analyzed 예측 데이터 있음 (선택 가능) / noRecord 이 상권엔 예측 데이터 없음 (선택 불가)
+export type IndustryStatus = "analyzed" | "noRecord";
 
 export type AreaIndustryItem = {
-    industryCode: string;
-    industryName: string | null;
+    industryCode: string; // 업종 소분류 코드 (예: "CS300009"). 분석 요청에 이 값을 보낸다
+    industryName: string | null; // "도소매업 > 식료품 > 청과상" 형식. 코드와 같으면 이름이 없는 것
     status: IndustryStatus;
-    // 이 모델 업종에 연결된 우리 업종. small 이 null 이면 중분류 전체
+    // 이 업종에 연결된 우리 업종. small 이 null 이면 중분류 전체
     frontIndustries: { large: string; mid: string; small: string | null }[];
 };
 
@@ -30,24 +29,19 @@ export type BrandSearchItem = {
     disclosureUrl?: string;
 };
 
+// 분석 조건 저장 본문. 키 이름과 값은 명세 예시와 글자 그대로 같아야 한다.
 export type AnalysisInputCreateRequest = {
-    trdar_cd: string;
-    industry_large: string;
-    industry_mid: string;
-    industry_small: string;
-    deposit_min: number;
-    deposit_max: number;
-    monthly_rent_max: number | null;
-    interior_budget_max: number | null;
-    store_size: string | null;
-    operating_times: string[];
-    operating_days: string[]; // 영업 요일 (예: ["월", "화"]). 미정이면 빈 배열 또는 ["미정"]
-    target_ages: string[];
-    target_gender: string | null;
-    business_status: string;
-    is_franchise: string | null;
-    franchise_brand: string | null;
-    extra_note: string | null;
+    "상권_코드": number; // 정수
+    "업종_소분류": string; // 예: "CS300009"
+    "영업_요일": string[]; // 빈 배열 = 미정 (7일 전체로 계산)
+    "운영_시간대": string[]; // 빈 배열 = 4구간 전체
+    "타깃_성별": string; // "남성" | "여성" | "상관없음"
+    "타깃_연령대": string[] | "상관없음"; // "청년" | "중년" | "장년" 목록, 또는 "상관없음"
+    "예산_최소": number; // 만원. 계산에는 쓰지 않는다
+    "예산_최대": number; // 만원. 계산에는 쓰지 않는다
+    "매장_규모": string; // "소" | "중" | "대" | "" (고르지 않음). 계산에는 쓰지 않는다
+    "분석_목적": string; // 계산에는 쓰지 않는다
+    "프랜차이즈_여부": string; // "예" | "아니오" | "" (고르지 않음). 계산에는 쓰지 않는다
 };
 
 type BrandResponse = {
@@ -99,6 +93,19 @@ export async function searchAreas(keyword: string): Promise<AreaSearchItem[]> {
     return request<AreaSearchItem[]>(`/analyses/areas?keyword=${encodeURIComponent(keyword)}`);
 }
 
+// 예측 데이터가 있는 상권 전체 목록 (입력 화면 드롭다운용). 이 목록에 없는 상권은 고를 수 없다.
+export async function getAreasWithData(): Promise<AreaSearchItem[]> {
+    return request<AreaSearchItem[]>("/analyses/areas/with-data");
+}
+
+// 분석 결과 저장 (로그인 필요). 실행한 뒤에만 가능하다.
+export async function saveAnalysis(inputId: string | number): Promise<void> {
+    await request<unknown>(`/analyses/${encodeURIComponent(String(inputId))}/save`, {
+        method: "POST",
+        credentials: "include",
+    });
+}
+
 export async function searchBrands(keyword: string): Promise<BrandSearchItem[]> {
     const brands = await request<BrandResponse[]>(`/analyses/franchises?keyword=${encodeURIComponent(keyword)}`);
     return brands.map((b) => ({
@@ -110,6 +117,7 @@ export async function searchBrands(keyword: string): Promise<BrandSearchItem[]> 
     }));
 }
 
+// 분석 조건 저장. 400 존재하지 않는 상권 코드 / 422 지원하지 않는 업종 코드, 또는 요일·시간대·성별·연령대 값 오류 (detail 문구를 보여 준다)
 export async function createAnalysisInput(payload: AnalysisInputCreateRequest): Promise<{ input_id: number }> {
     return request<{ input_id: number }>("/analyses", {
         method: "POST",
@@ -147,15 +155,12 @@ export type StoreSummary = {
     first_floor_count: number;
     first_floor_ratio: number | null; // 0~1, 점포가 0개면 null
     same_brand_count: number | null; // brand 를 보냈을 때만 숫자
-    model_store_count: number | null; // 모델 기준 분기 점포 수
-    model_base_quarter: string | null; // "20254"
-    change_vs_model: number | null; // 현재 - 모델 기준
 };
 
 export type AreaStores = {
     area_code: string;
     industry_code: string;
-    industry_name: string;
+    industry_name: string; // "도소매업 > 식료품 > 청과상" 형식
     data_month: string; // "202609"
     same_industry_stores: StoreItem[]; // 선택 업종 일반 점포
     franchise_stores: StoreItem[]; // 선택 업종 프랜차이즈 점포 (위와 겹치지 않는다)
@@ -169,6 +174,7 @@ export async function getAreaStores(
     code: string,
     params: { industryCode: string; brand?: string | null },
 ): Promise<AreaStores> {
+    // 소분류 코드만 보낸다 (industry_large/mid/small 은 쓰지 않는다)
     const query = new URLSearchParams({ industry_code: params.industryCode });
     if (params.brand) query.set("brand", params.brand);
     return request<AreaStores>(`/analyses/areas/${encodeURIComponent(code)}/stores?${query}`, {
@@ -176,16 +182,7 @@ export async function getAreaStores(
     });
 }
 
-// 분석 결과 화면의 추가 정보 (업종 순위, 매출 추세·예측, 다른 업종 추천, 상권 비교, 프랜차이즈 비중). 로그인 필요.
-// 처음 부르면 7초쯤 걸리니 점수 화면을 먼저 그리고 따로 불러온다.
-// 401 로그인 필요 / 404 내 분석 조건이 아님 / 422 지원하지 않는 업종 / 503 모델 로드 실패
-export async function getAnalysisInsights(inputId: string | number): Promise<AnalysisInsights> {
-    return request<AnalysisInsights>(`/analyses/${encodeURIComponent(String(inputId))}/insights`, {
-        credentials: "include",
-    });
-}
-
-// 상권의 업종 목록과 분석 가능 여부 (로그인 불필요)
+// 상권의 업종 목록과 분석 가능 여부 (로그인 불필요). 항상 63개 항목이다.
 export async function getAreaIndustries(code: string): Promise<AreaIndustryItem[]> {
     return request<AreaIndustryItem[]>(`/analyses/areas/${encodeURIComponent(code)}/industries`);
 }
@@ -196,9 +193,10 @@ export async function getAreaPolygon(code: string): Promise<AreaLocateItem> {
     return { ...data, code: data.code ?? code };
 }
 
-// 분석 실행 (로그인 필요). 같은 조건이면 서버가 저장된 결과를 재사용하므로 다시 불러도 된다.
-export async function runAnalysis(inputId: string | number): Promise<Analysis> {
-    return request<Analysis>(`/analyses/${encodeURIComponent(String(inputId))}/run`, {
+// 분석 실행 (로그인 필요). 같은 조건이면 서버가 저장된 값을 돌려주므로 다시 불러도 된다.
+// 404 본인 조건 아님 / 422 업종 코드 오류 (detail 문구) / 503 예측 데이터 파일 문제 → 잠시 후 다시 시도
+export async function runAnalysis(inputId: string | number): Promise<AnalysisRunResult> {
+    return request<AnalysisRunResult>(`/analyses/${encodeURIComponent(String(inputId))}/run`, {
         method: "POST",
         credentials: "include",
     });

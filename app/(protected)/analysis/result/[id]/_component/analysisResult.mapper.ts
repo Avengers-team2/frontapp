@@ -1,57 +1,29 @@
-import type { Analysis, AnalysisResultDetail } from "@/types/analysis";
-import type {
-  ChartItem,
-  PreStartupResultView,
-  ResultStat,
-  ScoreItem,
-} from "@/types/analysis-result";
+import type { AnalysisResultDetail, AnalysisRunResult } from "@/types/analysis";
+import type { ChartItem, DetailCharts, ForecastResultView, ResultStat, ScoreItem, TrendPoint } from "@/types/analysis-result";
 
-// 백엔드 분석 결과(Analysis)를 화면용(PreStartupResultView)으로 바꾼다. 화면은 이 형태만 안다.
-// 서버에 없는 값(차트류)은 undefined 로 두고, 화면에서 그 구간을 숨긴다.
-
-const WARN_BELOW = 50; // 항목 점수가 이 값 미만이면 막대를 주황색으로
+// 백엔드 실행 결과(AnalysisRunResult)를 화면용(ForecastResultView)으로 바꾼다.
+// 점수·추정 매출·주변 평균은 계산하지 않고 응답 값을 그대로 보여 준다.
 
 export interface ResultContext {
   areaName?: string | null;
   industry?: string | null;
+  industryCode?: string | null;
 }
 
-// 항목 점수 정의. label 은 막대에, short 는 요약 문장에 쓴다.
-const SCORE_DEFS: { id: string; label: string; short: string; pick: (a: Analysis) => number | null }[] = [
-  { id: "sales", label: "매출 잠재력", short: "매출 잠재력", pick: (a) => a.analysis_sales_score },
-  { id: "competition", label: "경쟁 환경", short: "경쟁 환경", pick: (a) => a.analysis_competition_score },
-  { id: "customer", label: "고객층 적합성", short: "고객층 적합성", pick: (a) => a.analysis_customer_score },
-  { id: "time", label: "시간대 적합성", short: "시간대 적합성", pick: (a) => a.analysis_time_score },
-  { id: "stability", label: "상권 안정성", short: "상권 안정성", pick: (a) => a.analysis_stability_score },
-  { id: "closure", label: "폐업 위험도", short: "폐업 위험", pick: (a) => a.analysis_closure_score },
-];
-
-const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"];
-
-// "20271" → "2027년 1분기"
-export function formatQuarter(q: string | null | undefined): string {
-  const m = q?.match(/^(\d{4})(\d)$/);
-  return m ? `${m[1]}년 ${m[2]}분기` : (q ?? "");
-}
-
-// 7957789479 → "79.6억원"
+// 원 단위 금액 → 천 단위 콤마 (숫자만). 992066780496 → "992,066,780,496"
 export function formatKRW(v: number): string {
   if (v >= 1e8) return `${(v / 1e8).toFixed(1)}억원`;
   if (v >= 1e4) return `${Math.round(v / 1e4).toLocaleString()}만원`;
   return `${v.toLocaleString()}원`;
 }
 
-const pct = (r: number, digits = 1) => `${r > 0 ? "+" : ""}${(r * 100).toFixed(digits)}%`;
-
-// "20" → "20대", "60_이상" → "60대 이상"
-const ageLabel = (k: string) => k.replace(/^(\d+)_(.+)$/, "$1대 $2").replace(/^(\d+)$/, "$1대");
+const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"];
 
 // "20244" → "24.4Q"
 export const shortQuarter = (q: string) => (/^\d{4}\d$/.test(q) ? `${q.slice(2, 4)}.${q.slice(4)}Q` : q);
 
-// 서버가 주는 금액 항목 이름에 기준 기간(분기 합계)을 붙인다. 백엔드 기준: 매출 금액은 분기(3개월) 합계
-export const salesLabel = (label: string) =>
-  label === "매출" ? "분기 매출 합계" : label === "점포당 매출" ? "점포당 분기 매출" : label;
+// "20" → "20대", "60_이상" → "60대 이상"
+const ageLabel = (k: string) => k.replace(/^(\d+)_(.+)$/, "$1대 $2").replace(/^(\d+)$/, "$1대");
 
 // { 라벨: 값 } → 합계 대비 비중(%). 값이 비율이든 금액이든 상관없다. order 가 있으면 그 순서로 정렬한다.
 function toShares(
@@ -67,149 +39,71 @@ function toShares(
   return sorted.map(([label, v]) => ({ label: labelFn(label), value: (v / sum) * 100 }));
 }
 
-const RISK_TONE = { 낮음: "safe", 보통: "caution", 높음: "warn" } as const;
+// 금액을 만원 단위 콤마 문자열로. unit(원)의 단위로 반올림한다. 예) 86,059,959,431원, unit 10만원 → "8,606,000만원"
+export function formatManWon(v: number, unit: number): string {
+  const man = (Math.round(v / unit) * unit) / 1e4;
+  return `${man.toLocaleString("ko-KR")}만원`;
+}
 
-// 폐업 확률이 이 값(0~1) 이상이면 폐업 위험을 "높음"으로 본다
-const CLOSURE_HIGH_RISK = 0.7;
+export function formatWon(v: number): string {
+  return Math.round(v).toLocaleString("ko-KR");
+}
 
-export function toPreStartupView(a: Analysis, ctx: ResultContext = {}): PreStartupResultView {
-  const d = (a.analysis_result_detail ?? {}) as AnalysisResultDetail;
-  // estimate_type 이 없는 예전 결과는 점수 화면(normal)으로 본다
-  const isNoData = d.estimate_type === "noData";
-  const dataQuarterLabel = formatQuarter(a.analysis_data_quarter);
+export function toForecastView(r: AnalysisRunResult, ctx: ResultContext = {}): ForecastResultView {
+  // 상단 문구: "2026년 1분기 최신 예측 (기준 데이터: 2025년 4분기)"
+  const forecastLabel = r.예측_분기
+    ? `${r.예측_분기} 최신 예측${r.기준_데이터 ? ` (기준 데이터: ${r.기준_데이터})` : ""}`
+    : null;
 
-  // 폐업 위험: 폐업 확률이 70% 이상이면 "높음", 아니면 서버 등급을 쓴다
-  const closureProb = d.closure_probability;
-  const riskGrade = closureProb != null && closureProb >= CLOSURE_HIGH_RISK ? "높음" : (a.analysis_closure_grade ?? null);
+  // 항목별 점수. 점수가 없으면 excluded 로 두고 사유를 근거 자리에 보여 준다.
+  const scoreItems: ScoreItem[] = (r.항목별_점수 ?? []).map((item) => ({
+    id: item.항목,
+    label: item.항목,
+    score: item.점수 ?? 0,
+    tone: "default",
+    excluded: item.점수 == null,
+    detail: item.근거 ?? item.사유 ?? undefined,
+  }));
 
-  // 항목 점수는 analysis_result_detail.indicators 가 기준이고, 없으면 예전 컬럼 값을 쓴다. noData 는 점수를 아예 쓰지 않는다.
-  const scoreOf = (def: (typeof SCORE_DEFS)[number]): number | null =>
-    isNoData ? null : (d.indicators?.[def.id]?.score ?? def.pick(a));
-
-  // 요약 문장의 좋은/부족한 항목은 점수 항목끼리만 고른다 (폐업 위험도는 점수가 아니라 제외)
-  const entered = SCORE_DEFS.flatMap((def) => {
-    const score = scoreOf(def);
-    return score == null || def.id === "closure" ? [] : [{ def, score }];
-  });
-
-  // 점수가 없는 항목(입력하지 않았거나 점수를 낼 수 없음)도 목록에는 남기고, 점수 자리에 "?"와 사유를 보여준다
-  const scoreItems: ScoreItem[] = SCORE_DEFS.map((def) => {
-    const score = scoreOf(def);
-    const ind = isNoData ? undefined : d.indicators?.[def.id];
-    return score == null
-      ? { id: def.id, label: def.label, score: 0, tone: "default", excluded: true, detail: ind?.reason ?? undefined }
-      : def.id === "closure"
-        ? {
-            // 폐업 위험은 점수가 아니라 위험도(%)로 보여 준다. "보완 필요" 문구·경고 색은 붙이지 않는다
-            id: def.id,
-            label: def.label,
-            score,
-            tone: "default",
-            risk: {
-              percent: ind?.risk_percent ?? (closureProb ?? 0) * 100,
-              level: riskGrade,
-            },
-          }
-        : {
-            id: def.id,
-            label: def.label,
-            score,
-            tone: score < WARN_BELOW ? "warn" : "default",
-            detail: ind?.detail ?? undefined,
-          };
-  });
-
-  // 요약 문장: 가장 높은 항목과 가장 낮은 항목 (입력한 항목끼리만)
-  let headline = "분석 결과를 정리했습니다";
-  if (isNoData) {
-    headline = "이 조합은 점수를 낼 수 없습니다";
-  } else if (entered.length >= 2) {
-    const sorted = [...entered].sort((x, y) => y.score - x.score);
-    const best = sorted[0];
-    const worst = sorted[sorted.length - 1];
-    headline =
-      worst.score >= 70
-        ? "모든 항목이 고르게 양호합니다"
-        : `${best.def.short} 항목이 가장 좋고,\n${worst.def.short} 항목은 보완이 필요합니다`;
-  }
-
-
-  // 참고용 예측 매출. 오차가 커서 보조 정보로만 작게 보여준다 (금액은 "분기 매출 합계"로 표기한다)
-  const prediction =
-    !isNoData && a.analysis_predicted_sales != null
-      ? {
-          value: formatKRW(a.analysis_predicted_sales),
-          quarter: formatQuarter(a.analysis_predict_quarter),
-          baseQuarter: dataQuarterLabel,
-          // 같은 연령의 현재 매출 (예측 매출과 나란히 보여 준다)
-          currentAgeValue: d.current_sales_age != null ? formatKRW(d.current_sales_age) : undefined,
-          // 변화율은 예측 매출과 같은 연령의 현재 매출 기준이라 예측 카드 안에서만 보여 준다
-          changeRate: d.sales_change_rate != null ? pct(d.sales_change_rate) : undefined,
-        }
-      : undefined;
-
-  // 매출 · 폐업 근거
-  const stats: ResultStat[] = [];
-  // 현재 매출은 상권 전체 분기 매출이다 (연령별 값이 아니다)
-  if (d.current_sales != null)
-    stats.push({
-      label: "상권 전체 분기 매출",
-      value: formatKRW(d.current_sales),
-      note: `${dataQuarterLabel} 기준`,
-    });
-
-  // 경쟁 현황
-  const competition: ResultStat[] = [];
-  if (d.store_count != null) competition.push({ label: "같은 업종 점포 수", value: `${d.store_count}개` });
-  if (d.similar_store_count != null)
-    competition.push({ label: "유사 업종 점포 수", value: `${d.similar_store_count}개` });
-
-  const ft = d.foot_traffic;
-  const footTraffic = ft
-    ? {
-        byAge: toShares(ft.age, undefined, ageLabel),
-        byHour: toShares(ft.hour),
-        byWeekday: toShares(ft.weekday, WEEKDAYS),
-      }
-    : undefined;
+  const totalScore = r.점수 ?? null;
 
   return {
-    kind: isNoData ? "noData" : "normal",
-    industryCode: d.industry_code,
+    industryCode: ctx.industryCode ?? null,
     title: [ctx.areaName, ctx.industry].filter(Boolean).join(" · ") || "분석 결과",
-    caveat: isNoData
-      ? `${dataQuarterLabel} 실제 데이터 기준 · 모델 예측 아님`
-      : "이 결과 분석의 점수, 예측값은 이전 데이터를 이용한 예측값일 뿐이며, 실제 결과를 보장하지 않습니다.",
-    notice: isNoData ? (d.data_notice ?? undefined) : undefined,
-    staleNotice: d.data_not_latest ? "최신 데이터가 아닐 수 있습니다" : undefined,
-    totalScore: isNoData ? null : (a.analysis_total_score ?? null), // null 이면 화면에서 "?"
-    scoreLabel: isNoData ? "점수 없음" : "종합 적합도 · 0~100", // analysis_grade 는 항상 null 이라 쓰지 않는다
-    reliabilityLabel: !isNoData && d.reliability ? `신뢰도 ${d.reliability}` : undefined,
-    riskLabel: isNoData ? undefined : riskGrade ? `폐업 위험 ${riskGrade}` : "폐업 위험 확인 필요",
-    riskTone: (riskGrade && RISK_TONE[riskGrade as keyof typeof RISK_TONE]) || "caution",
-    prediction,
-    dataQuarterLabel,
-    rankLabel: d.rank_percent != null ? `이 업종에서 점수 상위 ${d.rank_percent}%` : undefined,
-    rankPercent: d.rank_percent ?? undefined,
-    referenceSales: isNoData ? (d.reference_sales ?? undefined) : undefined,
-    infoPanel: isNoData ? (d.info_panel ?? undefined) : undefined,
-    headline,
-    description: isNoData
-      ? "종합 점수와 항목별 점수는 ?로 표시됩니다"
-      : `${entered.map((s) => s.def.short).join(" · ")} ${entered.length}개 항목 종합`,
+    forecastLabel,
+    predictedSales: r.예측_매출_합계 != null ? `약 ${formatWon(Math.round(r.예측_매출_합계 / 100000) * 100000)}원` : null, // 10만원 단위, 원 단위 표기, 약 붙임
+    peerAverage: r.주변_평균 != null ? formatManWon(r.주변_평균, 10000) : null, // 만원 단위
+    combinationCount: r.선택_조합_수 ?? 0,
+    totalScore,
+    headline: totalScore != null ? `종합 점수 ${totalScore}점` : "종합 점수를 표시할 수 없습니다",
+    description: forecastLabel ?? "이 상권의 예측 기준 분기 정보가 없습니다.",
     scoreItems,
+    dataQuarterLabel: r.기준_데이터 ?? "-",
+    infoPanel: r.info_panel ?? undefined,
+    referenceSales: r.reference_sales ?? undefined,
+    charts: toDetailCharts(r.analysis_result_detail),
+  };
+}
+
+// 아래 그래프·표용 값. 서버 상세 값(analysis_result_detail)을 화면 형태로 바꾼다. 없으면 빈 값이라 뼈대만 보인다.
+export function toDetailCharts(d: AnalysisResultDetail | null | undefined): DetailCharts {
+  const ft = d?.foot_traffic;
+  const competition: ResultStat[] = [];
+  if (d?.store_count != null) competition.push({ label: "같은 업종 점포 수", value: `${d.store_count}개` });
+  if (d?.similar_store_count != null) competition.push({ label: "유사 업종 점포 수", value: `${d.similar_store_count}개` });
+  return {
     competition: competition.length > 0 ? competition : undefined,
-    salesByWeekday: toShares(d.sales_by_weekday, WEEKDAYS),
-    salesByHour: toShares(d.sales_by_hour),
-    customerByAge: toShares(d.customer_by_age, undefined, ageLabel),
-    customerByGender: toShares(d.customer_by_gender),
-    footTraffic:
-      footTraffic && (footTraffic.byAge || footTraffic.byHour || footTraffic.byWeekday) ? footTraffic : undefined,
-    openCloseTrend:
-      d.open_close_trend && d.open_close_trend.length > 0
-        ? d.open_close_trend.map((t) => ({ ...t, quarter: shortQuarter(t.quarter) }))
-        : undefined,
-    risks: d.risks ?? [],
-    improvements: d.improvements ?? [],
+    salesByWeekday: toShares(d?.sales_by_weekday, WEEKDAYS),
+    salesByHour: toShares(d?.sales_by_hour),
+    customerByAge: toShares(d?.customer_by_age, undefined, ageLabel),
+    customerByGender: toShares(d?.customer_by_gender),
+    footTraffic: ft
+      ? { byAge: toShares(ft.age, undefined, ageLabel), byHour: toShares(ft.hour), byWeekday: toShares(ft.weekday, WEEKDAYS) }
+      : undefined,
+    openCloseTrend: d?.open_close_trend?.length
+      ? d.open_close_trend.map((t) => ({ ...t, quarter: shortQuarter(t.quarter) }))
+      : undefined,
+    risks: d?.risks ?? [],
+    improvements: d?.improvements ?? [],
   };
 }

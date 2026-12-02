@@ -1,30 +1,63 @@
-import type { IndustryStatus } from "@/api/analysis/analysis.api";
-import { INDUSTRIES, INDUSTRY_STATUS_TEXT } from "./analysis.data";
+"use client";
 
-type IndustryValue = { large: string; mid: string; small: string };
+import { useState } from "react";
+import { INDUSTRY_TREE } from "./analysis.data";
+
+type IndustryValue = { code: string; name: string };
 type IndustrySelectProps = {
     value: IndustryValue;
     invalid?: boolean;
     onChange: (v: IndustryValue) => void;
-    // 선택한 상권 기준으로 업종의 분석 가능 여부를 알려 준다 (모르면 undefined → 표시 안 함)
-    statusOf?: (large: string, mid: string, small: string) => IndustryStatus | undefined;
 };
 
-export default function IndustrySelect({ value, invalid, onChange, statusOf }: IndustrySelectProps) {
-    const larges = Object.keys(INDUSTRIES);
-    const mids = value.large ? Object.keys(INDUSTRIES[value.large]) : [];
-    const smalls = value.large && value.mid ? INDUSTRIES[value.large][value.mid] : [];
+// 예전 3단 열 모양: 대분류 | 중분류 | 소분류. 소분류를 고르면 그 이름에 맞는 코드를 보낸다. 상권과 상관없이 모두 고를 수 있다.
+export default function IndustrySelect({ value, invalid, onChange }: IndustrySelectProps) {
+    // 처음 열 때 이미 고른 업종이 있으면 그 위치를 열어 둔다
+    const findPath = (code: string): [string, string] => {
+        for (const [large, mids] of Object.entries(INDUSTRY_TREE)) {
+            for (const [mid, leaves] of Object.entries(mids)) {
+                if (Object.values(leaves).includes(code)) return [large, mid];
+            }
+        }
+        return ["", ""];
+    };
+    const [initLarge, initMid] = value.code ? findPath(value.code) : ["", ""];
+    const [large, setLarge] = useState(initLarge);
+    const [mid, setMid] = useState(initMid);
+
+    const mids = large ? Object.keys(INDUSTRY_TREE[large]) : [];
+    const leaves = large && mid ? INDUSTRY_TREE[large][mid] : {};
 
     const columns = [
-        { title: "대분류", items: larges, selected: value.large, hasNext: true,
-          pick: (v: string) => onChange({ large: v, mid: "", small: "" }) },
-        { title: "중분류", items: mids, selected: value.mid, hasNext: true,
-          pick: (v: string) => onChange({ ...value, mid: v, small: "" }) },
-        { title: "소분류", items: smalls, selected: value.small, hasNext: false,
-          pick: (v: string) => onChange({ ...value, small: v }) },
+        {
+            title: "대분류",
+            items: Object.keys(INDUSTRY_TREE),
+            selected: large,
+            hasNext: true,
+            pick: (v: string) => {
+                setLarge(v);
+                setMid("");
+                onChange({ code: "", name: "" });
+            },
+        },
+        {
+            title: "중분류",
+            items: mids,
+            selected: mid,
+            hasNext: true,
+            pick: (v: string) => {
+                setMid(v);
+                onChange({ code: "", name: "" });
+            },
+        },
+        {
+            title: "소분류",
+            items: Object.keys(leaves),
+            selected: value.name,
+            hasNext: false,
+            pick: (v: string) => onChange({ code: leaves[v], name: v }),
+        },
     ];
-
-    const selectedStatus = value.small ? statusOf?.(value.large, value.mid, value.small) : undefined;
 
     return (
         <div>
@@ -32,7 +65,7 @@ export default function IndustrySelect({ value, invalid, onChange, statusOf }: I
                 {columns.map((col, i) => (
                     <div key={col.title} className={`min-h-[260px] ${i > 0 ? "border-l border-line" : ""}`}>
                         <p className="border-b border-line px-6 py-4 text-[14px] font-semibold text-ink-700">{col.title}</p>
-                        <ul className="py-2">
+                        <ul className="max-h-[320px] overflow-y-auto py-2">
                             {col.items.map((item) => {
                                 const selected = col.selected === item;
                                 return (
@@ -49,9 +82,7 @@ export default function IndustrySelect({ value, invalid, onChange, statusOf }: I
                                             }`}
                                         >
                                             <span className="min-w-0 truncate">{item}</span>
-                                            <span className="flex shrink-0 items-center gap-1.5">
-                                                {selected && <span className={col.hasNext ? "text-ink-500" : "text-sub-700"}>{col.hasNext ? "›" : "✓"}</span>}
-                                            </span>
+                                            {selected && <span className={col.hasNext ? "text-ink-500" : "text-sub-700"}>{col.hasNext ? "›" : "✓"}</span>}
                                         </button>
                                     </li>
                                 );
@@ -63,16 +94,10 @@ export default function IndustrySelect({ value, invalid, onChange, statusOf }: I
 
             <div className="mt-4 flex items-center justify-between text-[14px]">
                 <p className="text-ink-400">
-                    선택한 업종{" "}
-                    <b className="ml-2 text-sub-700">
-                        {[value.large, value.mid, value.small].filter(Boolean).join(" › ") || "-"}
-                    </b>
-                    {selectedStatus && (
-                        <span className="ml-3 text-[13px] text-ink-500">· {INDUSTRY_STATUS_TEXT[selectedStatus].full}</span>
-                    )}
+                    선택한 업종 <b className="ml-2 text-sub-700">{value.code ? [large, mid, value.name].join(" › ") : "-"}</b>
                 </p>
-                {value.large && (
-                    <button type="button" onClick={() => onChange({ large: "", mid: "", small: "" })} className="font-semibold text-ink-800 underline">
+                {value.code && (
+                    <button type="button" onClick={() => { setLarge(""); setMid(""); onChange({ code: "", name: "" }); }} className="font-semibold text-ink-800 underline">
                         다시 고르기
                     </button>
                 )}

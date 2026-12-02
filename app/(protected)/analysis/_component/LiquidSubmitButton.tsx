@@ -111,7 +111,7 @@ export default function LiquidSubmitButton({ state, disabled, label, doneLabel, 
         <div className="relative isolate w-full">
             <div
                     aria-hidden
-                    className={`pointer-events-none absolute inset-y-0 right-0 -z-10 transition-[width] duration-300 motion-reduce:transition-none ${expanded ? "w-full" : "w-[220px]"}`}
+                    className={`pointer-events-none absolute inset-y-0 right-0 -z-10 ${move} ${width}`}
                 >
                     <i className={`${BLOB} left-[8%] top-1 h-10 w-[40%] bg-main/30`} />
                     <i className={`${BLOB} bottom-0 right-[8%] h-10 w-[45%] bg-sub/45 [animation-delay:-4s]`} />
