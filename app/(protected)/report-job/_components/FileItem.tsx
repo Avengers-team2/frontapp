@@ -10,6 +10,7 @@ type Props = {
 
 export default function FileItem({ fileName, fileSize, pageCount, state, onRemove }: Props) {
     const error = state === "error";
+    const isImage = ["png", "jpg", "jpeg"].includes(getExt(fileName));
 
     const meta =
         state === "uploading"
@@ -37,6 +38,11 @@ export default function FileItem({ fileName, fileSize, pageCount, state, onRemov
             <div className="ml-[16px] min-w-0">
                 <p className="text-[18px] font-semibold leading-[1.4] text-[#111] truncate">{fileName}</p>
                 <p className={`mt-[4px] text-[15px] leading-[1.4] ${error ? "text-[#e5484d]" : "text-[#6b6b6b]"}`}>{meta}</p>
+                {isImage && (
+                    <p className="mt-[2px] text-[13px] leading-[1.4] text-[#6b6b6b] truncate">
+                        이미지는 글자를 인식해서 읽기 때문에 숫자가 틀릴 수 있어요. 가능하면 PDF·DOCX로 올려 주세요.
+                    </p>
+                )}
             </div>
 
             {/* 상태 · 삭제 */}

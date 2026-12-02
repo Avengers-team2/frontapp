@@ -10,18 +10,10 @@ function authHeaders(): Record<string, string> {
 }
 
 // ─────────────────────────────────────────
-// 임시값 (팀 로그인 상태 · 구독 여부 연결 전까지)
-// ─────────────────────────────────────────
-export const MOCK = {
-    loggedIn: true, // false → 로그인 필요 모달
-    premium: true,  // false → Premium 안내 모달
-};
-
-// ─────────────────────────────────────────
 // 업로드 가능한 파일 (백엔드 report_job_service와 동일하게)
 // ─────────────────────────────────────────
-export const ACCEPT = ".pdf,.docx";
-const ALLOWED = ["pdf", "docx"];
+export const ACCEPT = ".pdf,.docx,.png,.jpg,.jpeg";
+const ALLOWED = ["pdf", "docx", "png", "jpg", "jpeg"];
 export const MAX_SIZE_MB = 10;
 
 export function getExt(name: string) {
@@ -31,7 +23,7 @@ export function getExt(name: string) {
 // 문제가 있으면 안내 문구, 없으면 null
 export function validateFile(file: File): string | null {
     if (!ALLOWED.includes(getExt(file.name))) {
-        return "PDF, DOCX 파일만 올릴 수 있어요.";
+        return "PDF, DOCX, PNG, JPG 파일만 올릴 수 있어요";
     }
     if (file.size > MAX_SIZE_MB * 1024 * 1024) {
         return `파일 용량은 ${MAX_SIZE_MB}MB까지 올릴 수 있어요.`;
