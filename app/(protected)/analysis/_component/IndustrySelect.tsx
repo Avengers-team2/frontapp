@@ -10,12 +10,6 @@ type IndustrySelectProps = {
     statusOf?: (large: string, mid: string, small: string) => IndustryStatus | undefined;
 };
 
-const STATUS_BADGE: Record<IndustryStatus, string> = {
-    analyzed: "bg-sub-50 text-sub-700",
-    noRecord: "bg-surface text-ink-400",
-    unsupported: "bg-surface text-ink-400",
-};
-
 export default function IndustrySelect({ value, invalid, onChange, statusOf }: IndustrySelectProps) {
     const larges = Object.keys(INDUSTRIES);
     const mids = value.large ? Object.keys(INDUSTRIES[value.large]) : [];
@@ -41,8 +35,6 @@ export default function IndustrySelect({ value, invalid, onChange, statusOf }: I
                         <ul className="py-2">
                             {col.items.map((item) => {
                                 const selected = col.selected === item;
-                                // 상태는 소분류 칸에만 붙인다
-                                const status = !col.hasNext ? statusOf?.(value.large, value.mid, item) : undefined;
                                 return (
                                     <li key={item}>
                                         <button
@@ -58,11 +50,6 @@ export default function IndustrySelect({ value, invalid, onChange, statusOf }: I
                                         >
                                             <span className="min-w-0 truncate">{item}</span>
                                             <span className="flex shrink-0 items-center gap-1.5">
-                                                {status && (
-                                                    <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${STATUS_BADGE[status]}`}>
-                                                        {INDUSTRY_STATUS_TEXT[status].short}
-                                                    </span>
-                                                )}
                                                 {selected && <span className={col.hasNext ? "text-ink-500" : "text-sub-700"}>{col.hasNext ? "›" : "✓"}</span>}
                                             </span>
                                         </button>
