@@ -55,9 +55,16 @@ export default function ProgramCard({ program, bookmarked, onToggleBookmark }: P
                 className="flex h-56 shrink-0 flex-col items-center justify-center gap-4 px-9"
                 style={{ backgroundImage: background }}
             >
-                <span className="inline-flex h-8.75 min-w-24 items-center justify-center whitespace-nowrap rounded-full bg-white/70 px-3.5 text-[15px] font-semibold text-ink-700">
-                    {program.category ?? "기타"}
-                </span>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                    <span className="inline-flex h-8.75 min-w-24 items-center justify-center whitespace-nowrap rounded-full bg-white/70 px-3.5 text-[15px] font-semibold text-ink-700">
+                        {program.category ?? "기타"}
+                    </span>
+                    {program.matched && (
+                        <span className="inline-flex h-8.75 items-center whitespace-nowrap rounded-full bg-main/80 px-3.5 text-[15px] font-semibold text-white">
+                            내 분석 관련
+                        </span>
+                    )}
+                </div>
 
                 <ul className="flex flex-wrap justify-center gap-x-3 gap-y-1">
                     {program.tags.slice(0, 3).map((tag) => (
