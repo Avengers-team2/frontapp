@@ -81,6 +81,24 @@ export class ApiError extends Error {
     }
 }
 
+// 기획서와 연결한 상권이 다를 때 (409 + data). 오류 화면이 아니라 불일치 팝업으로 처리한다
+export type AreaMismatch = {
+    planRegion: string;
+    planIndustry: string;
+    analysisRegion: string;
+    analysisIndustry: string;
+    regionMismatch: boolean;
+    industryMismatch: boolean;
+};
+
+export class MismatchError extends Error {
+    constructor(public data: AreaMismatch) {
+        super("기획서와 연결한 상권이 달라요");
+    }
+}
+
+const isDev = process.env.NODE_ENV === "development";
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const res = await fetch(`${API_URL}${REPORT_PREFIX}${path}`, {
         ...init,
@@ -88,6 +106,24 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
         headers: { ...authHeaders(), ...(init.headers ?? {}) },
     });
     const body = await res.json().catch(() => null);
+
+    if (isDev && path.endsWith("/start")) console.log("[report-job] start 응답 상태 코드:", res.status);
+
+    // 409 + 불일치 data → 항상 MismatchError (그 외 409는 아래 ApiError)
+    if (res.status === 409 && body?.data && typeof body.data === "object") {
+        const d = body.data;
+        const planRegion = d.planRegion ?? d.plan_region;
+        if (planRegion !== undefined) {
+            throw new MismatchError({
+                planRegion,
+                planIndustry: d.planIndustry ?? d.plan_industry ?? "",
+                analysisRegion: d.analysisRegion ?? d.analysis_region ?? "",
+                analysisIndustry: d.analysisIndustry ?? d.analysis_industry ?? "",
+                regionMismatch: Boolean(d.regionMismatch ?? d.region_mismatch),
+                industryMismatch: Boolean(d.industryMismatch ?? d.industry_mismatch),
+            });
+        }
+    }
 
     if (!res.ok) {
         const detail = typeof body?.detail === "string" ? body.detail : body?.message;
@@ -108,8 +144,45 @@ export async function uploadReportFile(file: File): Promise<ReportJob> {
 }
 
 // 2. 검토 시작 (PENDING → FILE_CHECK)
-export async function startReportJob(id: number): Promise<ReportJob> {
-    return toJob(await request(`/jobs/${id}/start`, { method: "POST" }));
+// analysisId가 있을 때만 백엔드가 지역·업종 불일치를 확인한다 (불일치면 MismatchError, force: true면 건너뜀)
+export type StartedReportJob = ReportJob & { areaNotices: string[] };
+
+export async function startReportJob(
+    id: number,
+    analysisId: number | null = null,
+    force = false,
+): Promise<StartedReportJob> {
+    if (isDev) console.log("[report-job] start 요청 직전:", { jobId: id, analysisId, force });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d: any = await request(`/jobs/${id}/start`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ analysisId, force }),
+    });
+    const notices = d?.areaNotices ?? d?.area_notices;
+    return { ...toJob(d), areaNotices: Array.isArray(notices) ? notices : [] };
+}
+
+// 안내 문구는 백엔드에 저장되지 않아서, 결과 화면에서 읽을 수 있게 sessionStorage에 잠시 보관한다
+const noticeKey = (jobId: number) => `startfit_area_notices_${jobId}`;
+
+export function saveAreaNotices(jobId: number, notices: string[]) {
+    try {
+        sessionStorage.setItem(noticeKey(jobId), JSON.stringify(notices));
+    } catch {
+        // 저장소를 못 쓰는 환경이면 안내 문구만 생략
+    }
+}
+
+export function loadAreaNotices(jobId: number | null): string[] {
+    if (jobId === null) return [];
+    try {
+        const raw = sessionStorage.getItem(noticeKey(jobId));
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.filter((t): t is string => typeof t === "string" && t !== "") : [];
+    } catch {
+        return [];
+    }
 }
 
 // 3. 검토 상태 조회
