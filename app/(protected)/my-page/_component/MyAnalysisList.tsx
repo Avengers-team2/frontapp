@@ -9,14 +9,15 @@ import { deleteSavedAnalysesApi, getMySavedAnalysesApi, MY_SAVED_ANALYSES_QUERY_
 import DeleteConfirmModal from "./DeleteConfirmModal";
 import MyPageListHeader from "./MyPageListHeader";
 import MyPageToast from "./MyPageToast";
+import SelectAllBar from "./SelectAllBar";
 import useToast from "./useToast";
 
-// 내 분석 (저장한 분석 목록) — 체크한 2곳 비교하기
+// 내 분석 (저장한 분석 목록) — 체크한 2곳 비교하기, 체크해서 여러 건 삭제
 export default function MyAnalysisList() {
     const [keyword, setKeyword] = useState("");
     const [checkedIds, setCheckedIds] = useState<number[]>([]);
 
-    const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
+    const [deleteTargetIds, setDeleteTargetIds] = useState<number[] | null>(null);
     const { message, showToast } = useToast();
     const queryClient = useQueryClient();
 
@@ -27,23 +28,24 @@ export default function MyAnalysisList() {
     });
     const analyses = (data?.data ?? []).filter((a) => a.label.includes(keyword) || a.summary.includes(keyword));
 
-    // 체크 / 체크 해제 (최대 2곳)
+    // 체크 / 체크 해제 (삭제는 여러 곳, 비교는 정확히 2곳일 때만 버튼이 켜짐)
     const toggleCheck = (id: number) => {
-        setCheckedIds((prev) => {
-            if (prev.includes(id)) return prev.filter((v) => v !== id);
-            if (prev.length >= 2) return prev; // 비교는 2곳까지
-            return [...prev, id];
-        });
+        setCheckedIds((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]));
     }
 
-    // 휴지통 → 팝업에서 삭제 (DELETE /analyses/saved)
+    // 전체 선택 (지금 검색으로 보이는 목록 기준)
+    const visibleIds = analyses.map((a) => a.input_id);
+    const allChecked = visibleIds.length > 0 && visibleIds.every((id) => checkedIds.includes(id));
+    const toggleAll = () => setCheckedIds(allChecked ? [] : visibleIds);
+
+    // 휴지통 1건 / 선택 삭제 여러 건 → 팝업에서 삭제 (DELETE /analyses/saved, 여러 건 한 번에)
     const deleteMutation = useMutation({
-        mutationFn: (inputId: number) => deleteSavedAnalysesApi([inputId]),
-        onSuccess: (_, inputId) => {
-            setCheckedIds((prev) => prev.filter((v) => v !== inputId));
-            setDeleteTargetId(null);
+        mutationFn: (inputIds: number[]) => deleteSavedAnalysesApi(inputIds),
+        onSuccess: (_, inputIds) => {
+            setCheckedIds((prev) => prev.filter((v) => !inputIds.includes(v)));
+            setDeleteTargetIds(null);
             queryClient.invalidateQueries({ queryKey: [MY_SAVED_ANALYSES_QUERY_KEY] });
-            showToast("저장한 분석을 삭제했어요");
+            showToast(inputIds.length === 1 ? "저장한 분석을 삭제했어요" : `저장한 분석 ${inputIds.length}곳을 삭제했어요`);
         },
         onError: (err) => window.alert(err.message),
     });
@@ -67,6 +69,13 @@ export default function MyAnalysisList() {
             ) : analyses.length === 0 ? (
                 <p className="py-20 text-center text-lg text-ink-300">저장한 분석이 없어요.</p>
             ) : (
+            <>
+            <SelectAllBar
+                checked={allChecked}
+                selectedCount={checkedIds.length}
+                onToggleAll={toggleAll}
+                onDeleteSelected={() => setDeleteTargetIds(checkedIds)}
+            />
             <ul>
                 {analyses.map((analysis) => {
                     const isChecked = checkedIds.includes(analysis.input_id);
@@ -90,7 +99,7 @@ export default function MyAnalysisList() {
                                 <span className="text-base text-ink-300">{analysis.summary}</span>
                                 <button
                                     type="button"
-                                    onClick={() => setDeleteTargetId(analysis.input_id)}
+                                    onClick={() => setDeleteTargetIds([analysis.input_id])}
                                     aria-label="삭제"
                                     className="text-danger"
                                 >
@@ -101,6 +110,7 @@ export default function MyAnalysisList() {
                     );
                 })}
             </ul>
+            </>
             )}
 
             <div className="mt-7 flex items-center justify-between">
@@ -115,11 +125,11 @@ export default function MyAnalysisList() {
                 </button>
             </div>
 
-            {deleteTargetId !== null && (
+            {deleteTargetIds !== null && (
                 <DeleteConfirmModal
                     isPending={deleteMutation.isPending}
-                    onCancel={() => setDeleteTargetId(null)}
-                    onConfirm={() => deleteMutation.mutate(deleteTargetId)}
+                    onCancel={() => setDeleteTargetIds(null)}
+                    onConfirm={() => deleteMutation.mutate(deleteTargetIds)}
                 />
             )}
         </section>

@@ -36,3 +36,18 @@ export const getReportExportUrlApi = async (reportJobId: number): Promise<ApiRes
     const datas: ApiResponseDTO<ReportExportDownload> = await response.json();
     return datas;
 };
+
+// 검토 기록 삭제 — DELETE /reports/jobs/{report_job_id} (진행 중인 검토는 삭제 불가, 검토 결과·PDF도 같이 삭제)
+export const deleteReportJobApi = async (reportJobId: number): Promise<ApiResponseDTO<null>> => {
+    const response = await fetch(`${BASE_URL}/jobs/${reportJobId}`, {
+        method: "DELETE",
+        credentials: "include"
+    });
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail ?? "검토 기록을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    }
+    const datas: ApiResponseDTO<null> = await response.json();
+    return datas;
+};
