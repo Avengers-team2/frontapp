@@ -25,7 +25,7 @@ export default function PlanScoreCard({ data }: Props) {
                 </p>
 
                 <div className="mt-[22px] flex gap-[36px]">
-                    <ScoreRing score={data.total} tone="amber" />
+                    <ScoreRing score={data.total} tone={data.total >= 75 ? "teal" : "amber"} />
                     <div className="min-w-0 flex-1">
                         <p className="text-[14px] font-bold text-[#3a4456]">항목별 점수</p>
                         <ul className="mt-[12px] flex flex-col gap-[6px]">

@@ -61,7 +61,7 @@ export default function SubscriptionComplete() {
     return (
         <main className="pt-[160px] pb-[160px] px-[24px]">
             <div className="flex flex-col items-center text-center">
-                <span className="flex h-[112px] w-[112px] items-center justify-center rounded-full bg-linear-to-b from-[#5ef0dc] to-[#1fae9a] shadow-[0_12px_32px_rgba(31,174,154,0.35)] animate-in zoom-in-50 fade-in duration-500">
+                <span className="flex h-[112px] w-[112px] items-center justify-center rounded-full bg-linear-to-b from-[#5ef0dc] to-[#1fae9a] shadow-[0_12px_32px_rgba(31,174,154,0.35)] animate-in fade-in duration-500">
                     <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                         <path d="M5 12.5l4.5 4.5L19 7.5" />
                     </svg>
