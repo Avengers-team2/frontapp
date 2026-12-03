@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ApiError, runAnalysis } from "@/api/analysis/analysis.api";
+import { ApiError, getAnalysisResultDetail, runAnalysis } from "@/api/analysis/analysis.api";
 import { toLoginHref } from "@/lib/loginRedirect";
 import type { AnalysisRunResult } from "@/types/analysis";
 import type { AnalysisStep } from "@/types/analysis-result";
@@ -50,6 +50,16 @@ export function useAnalysisResult(id: string) {
         if (!alive) return;
         setRaw(data);
         setIsPending(false);
+        // /run 응답에 그래프 상세 값이 없으면 결과 엔드포인트에서 따로 받아 붙인다 (실패해도 화면은 그대로)
+        if (!data.analysis_result_detail) {
+          getAnalysisResultDetail(id)
+            .then((r) => {
+              if (alive && r.analysis_result_detail) {
+                setRaw((prev) => (prev ? { ...prev, analysis_result_detail: r.analysis_result_detail } : prev));
+              }
+            })
+            .catch(() => {});
+        }
       })
       .catch((err) => {
         if (!alive) return;

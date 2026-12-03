@@ -20,6 +20,7 @@ export interface ScoreItem {
   tone: ScoreTone;
   excluded?: boolean;
   detail?: string; // 점수 근거 한 줄, 점수가 없으면 사유
+  hint?: string; // 점수 방향 설명 (예: 경쟁 환경은 점수가 낮을수록 점포가 많다)
   // 폐업 위험도: 점수 대신 위험도(%)로 보여 준다 (지금 응답에는 없어서 쓰지 않는다)
   risk?: { percent: number; level: string | null };
 }

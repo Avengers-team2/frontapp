@@ -60,9 +60,11 @@ export function toForecastView(r: AnalysisRunResult, ctx: ResultContext = {}): F
     id: item.항목,
     label: item.항목,
     score: item.점수 ?? 0,
-    tone: "default",
+    // 50점 미만은 "보완 필요"(warn), 그 밖은 mapper 가 정하지 않고 ScoreBar 가 점수대로 강점·보통을 고른다
+    tone: item.점수 != null && item.점수 < 50 ? "warn" : "default",
     excluded: item.점수 == null,
     detail: item.근거 ?? item.사유 ?? undefined,
+    hint: item.항목 === "경쟁 환경" ? "점수가 낮을수록 같은 업종 점포가 많다는 뜻입니다." : undefined,
   }));
 
   const totalScore = r.점수 ?? null;
