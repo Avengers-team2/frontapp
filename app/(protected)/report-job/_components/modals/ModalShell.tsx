@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect } from "react";
-import { FIT } from "../../_lib/fit";
 
 type Props = {
     children: React.ReactNode;
@@ -24,13 +23,13 @@ export default function ModalShell({ children, onClose }: Props) {
     return (
         <div
             onClick={onClose}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(20,33,61,0.5)] animate-in fade-in duration-300"
+            className="fixed inset-0 z-[100] flex overflow-y-auto p-[24px] bg-[rgba(20,33,61,0.5)] animate-in fade-in duration-300"
         >
             <div
                 role="dialog"
                 aria-modal="true"
                 onClick={(e) => e.stopPropagation()}
-                className={`${FIT} animate-in fade-in zoom-in-95 slide-in-from-bottom-4 duration-300`}
+                className="m-auto animate-in fade-in slide-in-from-bottom-4 duration-300"
             >
                 {children}
             </div>

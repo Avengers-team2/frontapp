@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react";
 import { useInView } from "./Reveal";
+import { Star, useCountUp } from "./gaugeMotion";
 
 type Props = {
     score: number;
@@ -11,8 +11,6 @@ type Props = {
 const RING = 330;   // 링 지름
 const STROKE = 26;  // 링 두께
 const R = (RING - STROKE) / 2;
-const FILL_DURATION = 2200; // 링이 차오르는 시간
-const FILL_DELAY = 500;     // 위젯이 떠오른 뒤 링이 시작되기까지
 
 // 링 모양으로 자르는 마스크
 const RING_MASK = `radial-gradient(farthest-side, transparent calc(100% - ${STROKE}px), #000 calc(100% - ${STROKE}px))`;
@@ -40,42 +38,10 @@ const INNER_STARS = [
     { left: 168, top: 150, size: 12, delay: "-1.8s" },
 ];
 
-// 네 갈래 별 모양
-function Star({ size, color }: { size: number; color: string }) {
-    return (
-        <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 0 L14.2 9.8 L24 12 L14.2 14.2 L12 24 L9.8 14.2 L0 12 L9.8 9.8 Z" fill={color} />
-        </svg>
-    );
-}
-
 export default function ScoreGauge({ score, grade }: Props) {
     const { ref, inView } = useInView<HTMLDivElement>(0.35);
-    const [value, setValue] = useState(0);
-    const [done, setDone] = useState(false); // 다 차오르면 반짝임 시작
-
-    // 화면에 들어오면 0 → score 로 천천히 차오름
-    useEffect(() => {
-        if (!inView) return;
-        let raf = 0;
-
-        const timer = setTimeout(() => {
-            const start = performance.now();
-            const tick = (now: number) => {
-                const t = Math.min((now - start) / FILL_DURATION, 1);
-                const eased = 1 - Math.pow(1 - t, 3);
-                setValue(score * eased);
-                if (t < 1) raf = requestAnimationFrame(tick);
-                else setDone(true);
-            };
-            raf = requestAnimationFrame(tick);
-        }, FILL_DELAY);
-
-        return () => {
-            clearTimeout(timer);
-            cancelAnimationFrame(raf);
-        };
-    }, [inView, score]);
+    // 화면에 들어오면 0 → score 로 천천히 차오름 (다 차오르면 done: 반짝임 시작)
+    const { value, done } = useCountUp(score, inView);
 
     // 링 끝 동그라미 위치
     const angle = (value / 100) * Math.PI * 2 - Math.PI / 2;

@@ -104,7 +104,7 @@ export default function AboutTarget() {
                                             alt=""
                                             width={68}
                                             height={68}
-                                            className="animate-in fade-in zoom-in-75 duration-500"
+                                            className="animate-in fade-in duration-500"
                                         />
                                     )}
                                 </li>
