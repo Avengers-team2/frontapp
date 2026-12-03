@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import AnalysisPending from "./AnalysisPending";
+import ResultSkeleton from "./ResultSkeleton";
 import DownloadButton from "./DownloadButton";
 import SaveButton from "./SaveButton";
 import { useAreaStores } from "./useAreaStores";
@@ -55,22 +56,23 @@ export default function ResultContainer({ id }: { id: string }) {
           {result ? (
             <ForecastResult result={result} inputId={id} stores={stores} />
           ) : error ? (
-            <div className="space-y-4 py-10 text-center">
-              <p className="text-sm font-medium text-danger">{error}</p>
-              <button
-                type="button"
-                onClick={() => router.push("/analysis")}
-                className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-ink-900 hover:bg-surface"
-              >
-                입력 화면으로 돌아가기
-              </button>
+            <div className="space-y-6">
+              <p role="alert" className="rounded-xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger-strong">
+                계산이 실패했습니다. {error}
+              </p>
+              <ResultSkeleton />
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => router.push("/analysis")}
+                  className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-ink-900 hover:bg-surface"
+                >
+                  입력 화면으로 돌아가기
+                </button>
+              </div>
             </div>
           ) : (
-            <div className="space-y-4">
-              <div className="h-8 w-2/3 rounded bg-surface" />
-              <div className="h-4 w-full rounded bg-surface" />
-              <div className="h-40 w-full rounded-xl bg-surface" />
-            </div>
+            <ResultSkeleton />
           )}
         </div>
         {/* 스크롤과 상관없이 항상 보이는 아래 칸 */}

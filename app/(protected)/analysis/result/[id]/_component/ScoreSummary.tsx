@@ -41,7 +41,7 @@ export default function ScoreSummary({
   rankPercent,
   footnote,
 }: ScoreSummaryProps) {
-  const { ref, inView } = useInView<HTMLDivElement>(0.6);
+  const { ref, inView } = useInView<HTMLDivElement>(0.25);
   const [activeId, setActiveId] = useState<ScoreItem["id"] | null>(null);
   const { ref: heroRef, inView: heroInView } = useInView<HTMLDivElement>(0.3);
 
@@ -135,6 +135,7 @@ export default function ScoreSummary({
               tone={item.tone}
               excluded={item.excluded}
               detail={item.detail}
+              hint={item.hint}
               risk={item.risk}
               inView={inView}
               index={index}

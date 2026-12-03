@@ -7,15 +7,15 @@ import { loadKakaoSdk, type PlacePoint } from "@/lib/kakaoMap";
 
 // 상권 폴리곤 스타일. 색·투명도를 바꾸려면 여기만 고치면 된다.
 const POLYGON_STYLE = {
-  fillColor: "#0B7468",
-  fillOpacity: 0.25,
+  fillColor: "#7FD8CC",
+  fillOpacity: 0.32,
   strokeColor: "#0B7468",
   strokeStyle: "dash",
   strokeWeight: 3,
   strokeOpacity: 1,
 };
 // 여러 상권이 같이 보일 때 선택되지 않은 상권은 연하게
-const POLYGON_DIM_STYLE = { ...POLYGON_STYLE, fillOpacity: 0.08, strokeOpacity: 0.5, strokeWeight: 2 };
+const POLYGON_DIM_STYLE = { ...POLYGON_STYLE, fillOpacity: 0.12, strokeOpacity: 0.6, strokeWeight: 2 };
 
 // 상권이 아닌 위치를 검색했을 때 주변을 대충 둘러 보여주는 원
 const AROUND_RADIUS_M = 300;
