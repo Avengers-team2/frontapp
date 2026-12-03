@@ -5,6 +5,9 @@ import { useEffect, useState } from "react";
 type Props = {
     fileName: string;
     status: ReportJobStatus;
+    isImage?: boolean;            // 이미지 파일이면 예상 시간 안내가 달라진다
+    notice?: string | null;       // 상태 확인이 멈췄을 때 안내
+    onRetryPoll?: () => void;     // 다시 확인하기
     onCancel: () => void;
 };
 
@@ -18,12 +21,21 @@ const CURRENT: Record<ReportJobStatus, number> = {
     FAILED: 0,
 };
 
-// 예상 소요 시간 안내 (모델 모드 실측: 업로드 → 결과 약 15초, Gemini 재무 추출이 느릴 때를 감안)
-const ESTIMATE_TEXT = "보통 30초 안팎 걸려요";
-const SLOW_SECONDS = 90; // 이 시간을 넘으면 '조금 더 걸리고 있어요' 안내
+// 예상 소요 시간 안내. 이미지는 글자 인식(OCR) 때문에 PDF·DOCX보다 오래 걸린다
+const ESTIMATE_TEXT = "보통 30초~1분 걸려요";
+const ESTIMATE_IMAGE_TEXT = "이미지는 글자를 읽는 시간 때문에 보통 2~5분 걸려요";
+
+// 오래 걸릴 때 경과 시간별 안내
+function slowText(seconds: number): string | null {
+    if (seconds >= 600) return "10분이 넘었어요. 문제가 생겼을 수 있어요. 화면을 닫고 마이페이지에서 상태를 확인하거나, 다시 업로드해 주세요.";
+    if (seconds >= 300) return "5분 넘게 걸리고 있어요. 화면을 닫아도 분석은 계속되고, 마이페이지에서 결과를 볼 수 있어요.";
+    if (seconds >= 180) return "3분이 넘었어요. 파일이 크거나 AI 서버가 붐비면 더 걸릴 수 있어요.";
+    if (seconds >= 90) return "요청이 많아 조금 더 걸리고 있어요.";
+    return null;
+}
 
 // 경과 시간 (컴포넌트 밖에 두어야 상태 조회 때마다 0초로 초기화되지 않는다)
-function ElapsedTime({ running }: { running: boolean }) {
+function ElapsedTime({ running, isImage }: { running: boolean; isImage: boolean }) {
     const [seconds, setSeconds] = useState(0);
 
     useEffect(() => {
@@ -34,19 +46,16 @@ function ElapsedTime({ running }: { running: boolean }) {
 
     const m = Math.floor(seconds / 60);
     const s = String(seconds % 60).padStart(2, "0");
-    const slow = seconds >= SLOW_SECONDS;
 
     return (
         <p className="mt-[4px] text-[13px] leading-[1.5] text-[#8a94a6]">
-            {slow
-                ? "요청이 많아 조금 더 걸리고 있어요. 창을 닫아도 마이페이지에서 결과를 볼 수 있어요."
-                : ESTIMATE_TEXT}
+            {slowText(seconds) ?? (isImage ? ESTIMATE_IMAGE_TEXT : ESTIMATE_TEXT)}
             <span className="ml-[6px] font-semibold text-[#0b7468] tabular-nums">경과 시간 {m}:{s}</span>
         </p>
     );
 }
 
-export default function ReviewProgressModal({ fileName, status, onCancel }: Props) {
+export default function ReviewProgressModal({ fileName, status, isImage = false, notice = null, onRetryPoll, onCancel }: Props) {
     const current = CURRENT[status];
 
     const steps = [
@@ -95,7 +104,7 @@ export default function ReviewProgressModal({ fileName, status, onCancel }: Prop
                         <p className="text-[26px] font-bold leading-[1.5] text-[#111]">AI 검토 중이에요</p>
                         <p className="text-[16px] leading-[1.5] text-[#6b6b6b]">완료되면 검토 결과 화면으로 넘어가요.</p>
                         {/* 예상 소요 시간 · 경과 시간 */}
-                        <ElapsedTime running={status !== "COMPLETED" && status !== "FAILED"} />
+                        <ElapsedTime running={status !== "COMPLETED" && status !== "FAILED"} isImage={isImage} />
                     </div>
                 </div>
 
@@ -157,13 +166,29 @@ export default function ReviewProgressModal({ fileName, status, onCancel }: Prop
                     })}
                 </ul>
 
-                {/* 나중에 확인 */}
+                {/* 상태 확인이 멈췄을 때 */}
+                {notice && (
+                    <div className="mt-[18px] rounded-[10px] bg-[#fff4df] px-[18px] py-[14px] text-[14px] leading-[1.5] text-[#8a5a0b]">
+                        <p>{notice}</p>
+                        {onRetryPoll && (
+                            <button
+                                type="button"
+                                onClick={onRetryPoll}
+                                className="mt-[8px] h-[32px] px-[14px] rounded-full bg-[#13284a] text-[13px] font-semibold text-white cursor-pointer hover:bg-[#1d3a66]"
+                            >
+                                다시 확인하기
+                            </button>
+                        )}
+                    </div>
+                )}
+
+                {/* 화면 닫기 (분석은 서버에서 계속된다) */}
                 <button
                     type="button"
                     onClick={onCancel}
                     className="block mx-auto mt-[18px] h-[30px] px-[14px] rounded-full border border-[#d5dae2] bg-transparent text-[13px] font-medium text-[#5b6b85] cursor-pointer transition-colors hover:border-[#13284a] hover:text-[#13284a] hover:bg-[#f4f6f9]"
                 >
-                    ← 분석 취소
+                    ← 화면 닫기 (분석은 계속돼요)
                 </button>
             </div>
         </ModalShell>
