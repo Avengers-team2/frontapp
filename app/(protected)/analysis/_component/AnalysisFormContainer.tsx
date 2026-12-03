@@ -8,7 +8,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { ApiError, createAnalysisInput, type AnalysisInputCreateRequest } from "@/api/analysis/analysis.api";
 import {
     AnalysisFormValues, DEFAULT_VALUES, FORM_DRAFT_KEY, FORM_RESTORE_KEY, MAX_ANALYSES,
-    OPERATING_DAYS, OPERATING_TIMES, SECTIONS, STORE_SIZES, TARGET_AGE_OPTIONS, TARGET_GENDERS,
+    OPERATING_DAYS, OPERATING_TIMES, SECTIONS, STORE_SIZES, TARGET_AGE_OPTIONS, TARGET_AGES, TARGET_GENDERS,
 } from "./analysis.data";
 
 // 성별 버튼 글자. 값(서버에 보내는 글자)은 그대로 "상관없음" 등이다.
@@ -105,9 +105,11 @@ function toAges(ages: string[]): string[] | "상관없음" {
 }
 
 // 연령대 칩: "상관없음"을 고르면 나머지는 풀리고, 다른 연령을 고르면 "상관없음"은 풀린다
-function pickWithAll(prev: string[], next: string[]): string[] {
+// "전체"(상관없음)를 고르면 나머지도 전부 고른 상태가 되고, 전체를 끄면 모두 푼다
+function pickWithAll(prev: string[], next: string[], all: string[]): string[] {
     const added = next.filter((a) => !prev.includes(a));
-    if (added.includes("상관없음")) return ["상관없음"];
+    if (added.includes("상관없음")) return ["상관없음", ...all];
+    if (prev.includes("상관없음") && !next.includes("상관없음")) return [];
     return next.filter((a) => a !== "상관없음");
 }
 
@@ -240,20 +242,24 @@ export default function AnalysisFormContainer() {
         const finish = () => {
             setAnalyses(snapshot);
             setCollapsed(true);
-            setMotion("hidden");
             setMarkedNames([]);
-            window.setTimeout(() => {
-                switching.current = false;
-                syncDock();
-            }, 600);
+            setMotion("hidden");
         };
         switching.current = true;
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
             finish();
+            switching.current = false;
             return;
         }
+        // 1) 입력 폼이 세로로 쓰윽 접힌다 (헤더는 그대로)  2) 접힌 뒤에 요약 줄로 바뀐다
         setMotion("closing");
-        window.setTimeout(finish, 350);
+        window.setTimeout(() => {
+            finish();
+            window.setTimeout(() => {
+                switching.current = false;
+                syncDock();
+            }, 600);
+        }, 800);
     };
     const list = collapsed ? analyses : analyses.map((a, i) => (i === openIndex ? values : a));
 
@@ -465,21 +471,27 @@ export default function AnalysisFormContainer() {
                         className="min-w-0 flex-1 pt-10 font-noto"
                     >
                         <div id="analysis-list" className="scroll-mt-32 space-y-4">
-                            {list.slice(0, collapsed ? list.length : openIndex).map((v, i) => (
+                            {/* 목록은 같은 자리에 같은 키로 둔다. 열린 분석 자리만 헤더(열림) ↔ 요약 줄(접힘)로 바뀐다 */}
+                            {list.slice(0, openIndex).map((v, i) => (
                                 <AnalysisSummaryRow key={i} index={i} open={false} lines={summaryLines(v)} done={doneOf(v)} total={REQUIRED_TOTAL}
                                     canRemove={list.length > 1} onOpen={() => openAnalysis(i)} onRemove={() => removeAnalysis(i)} />
                             ))}
-                            {!collapsed && (
+                            {collapsed ? (
+                                <AnalysisSummaryRow key={`row-${openIndex}`} index={openIndex} open={false} lines={summaryLines(list[openIndex])}
+                                    done={doneOf(list[openIndex])} total={REQUIRED_TOTAL} canRemove={list.length > 1}
+                                    onOpen={() => openAnalysis(openIndex)} onRemove={() => removeAnalysis(openIndex)} />
+                            ) : (
                                 <div id="analysis-open" className="scroll-mt-32">
-                                    <AnalysisSummaryRow index={openIndex} open lines={[]} done={done} total={REQUIRED_TOTAL}
-                                        canRemove={list.length > 1} onOpen={collapseAll} onRemove={() => removeAnalysis(openIndex)} />
+                                    <AnalysisSummaryRow index={openIndex} open lines={summaryLines(values)} done={done} total={REQUIRED_TOTAL}
+                                        canRemove={list.length > 1} onOpen={collapseAll} onRemove={() => removeAnalysis(openIndex)}
+                                        bodyVisible={motion === "closing"} />
                                 </div>
                             )}
                         </div>
 
                         <div
                             className={`grid transition-[grid-template-rows,opacity] ease-in-out ${
-                                motion === "closing" ? "duration-300" : "duration-500"
+                                motion === "closing" ? "duration-[800ms]" : "duration-700"
                             } ${motion === "open" || motion === "opening" ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
                         >
                             <div key={openIndex} className={`min-h-0 ${motion === "open" ? "" : "overflow-hidden"}`}>
@@ -547,7 +559,7 @@ export default function AnalysisFormContainer() {
                                         </p>
                                         <div className={shake("ages")}>
                                             <ChipGroup multiple options={TARGET_AGE_OPTIONS} labels={TARGET_AGE_LABELS} value={values.targetAges}
-                                                invalid={errorOf("ages")} onChange={(v) => set({ targetAges: pickWithAll(values.targetAges, v) })} />
+                                                invalid={errorOf("ages")} onChange={(v) => set({ targetAges: pickWithAll(values.targetAges, v, TARGET_AGES) })} />
                                         </div>
                                         <FieldMessage message={messageOf("ages")} />
                                     </div>
@@ -558,7 +570,7 @@ export default function AnalysisFormContainer() {
                                         <div className={shake("gender")}>
                                             {/* 성별은 하나만 고른다 (남성 · 여성 · 상관없음) */}
                                             <ChipGroup multiple options={TARGET_GENDERS} labels={TARGET_GENDER_LABELS} value={values.targetGenders}
-                                                invalid={errorOf("gender")} onChange={(v) => set({ targetGenders: pickWithAll(values.targetGenders, v) })} />
+                                                invalid={errorOf("gender")} onChange={(v) => set({ targetGenders: pickWithAll(values.targetGenders, v, ["남성", "여성"]) })} />
                                         </div>
                                         <FieldMessage message={messageOf("gender")} />
                                     </div>
@@ -567,7 +579,7 @@ export default function AnalysisFormContainer() {
                             </div>
                         </div>
 
-                        {!collapsed && list.length > openIndex + 1 && (
+                        {list.length > openIndex + 1 && (
                             <div className="mt-10 space-y-4">
                                 {list.slice(openIndex + 1).map((v, k) => {
                                     const i = openIndex + 1 + k;
