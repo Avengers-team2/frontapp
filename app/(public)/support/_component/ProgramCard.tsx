@@ -11,12 +11,28 @@ const GRADIENTS: [string, string][] = [
     ["#BFE0E8", "#3A7CA5"],
 ];
 
+// 색 막의 진하기: cc = 80%. 숫자가 작을수록(a6 = 65%) 뒤의 사진이 더 비친다
+const OVERLAY_ALPHA = "a6";
+
 const pickGradient = (key: string) => {
     let hash = 0;
     for (const ch of key) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
     const [from, to] = GRADIENTS[hash % GRADIENTS.length];
-    return `linear-gradient(to bottom, ${from}cc, ${to}cc)`;
+    return `linear-gradient(to bottom, ${from}${OVERLAY_ALPHA}, ${to}${OVERLAY_ALPHA})`;
 };
+
+// 카테고리 그룹(백엔드 category_group) → 배경 사진 (public/support). 그룹 값이 없거나 모르는 값이면 기타 사진
+const GROUP_IMAGES: Record<string, string> = {
+    FUNDING: "/support/support_img1.jpg",
+    BUSINESS: "/support/support_img2.jpg",
+    EDUCATION: "/support/support_img3.jpg",
+    FACILITY: "/support/support_img4.jpg",
+    EVENT: "/support/support_img5.jpg",
+    MARKET: "/support/support_img6.jpg",
+    TECH_HR: "/support/support_img7.jpg",
+    ETC: "/support/support_img8.jpg",
+};
+const pickImage = (group: string | null) => GROUP_IMAGES[group ?? "ETC"] ?? GROUP_IMAGES.ETC;
 
 const formatPeriod = (start: string | null, end: string | null) => {
     const f = (d: string | null) => (d ? d.slice(0, 7).replace("-", "/") : "");
@@ -32,6 +48,7 @@ type ProgramCardProps = {
 
 export default function ProgramCard({ program, bookmarked, onToggleBookmark }: ProgramCardProps) {
     const background = pickGradient(`${program.source}:${program.sourceId}`);
+    const image = pickImage(program.categoryGroup);
     const url = program.detailUrl;
 
     const openDetail = () => {
@@ -51,17 +68,20 @@ export default function ProgramCard({ program, bookmarked, onToggleBookmark }: P
                 url ? "cursor-pointer hover:-translate-y-1 hover:shadow-[0px_12px_28px_0px_rgba(11,27,51,0.12)] focus-visible:outline-2 focus-visible:outline-sub" : ""
             }`}
         >
-            <div
-                className="flex h-56 shrink-0 flex-col items-center justify-center gap-4 px-9"
-                style={{ backgroundImage: background }}
-            >
-                <span className="inline-flex h-8.75 min-w-24 items-center justify-center whitespace-nowrap rounded-full bg-white/70 px-3.5 text-[15px] font-semibold text-ink-700">
+            <div className="relative flex h-56 shrink-0 flex-col items-center justify-center gap-4 overflow-hidden px-9">
+                {/* 뒤에는 사진, 그 위에 카드 색을 반투명하게 얹는다 (사진이 없어도 색 배경은 그대로 나온다) */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={image} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
+                <div className="absolute inset-0" style={{ backgroundImage: background }} />
+                <div className="absolute inset-0 bg-black/10" />
+
+                <span className="relative inline-flex h-8.75 min-w-24 items-center justify-center whitespace-nowrap rounded-full bg-white/70 px-3.5 text-[15px] font-semibold text-ink-700">
                     {program.category ?? "기타"}
                 </span>
 
-                <ul className="flex flex-wrap justify-center gap-x-3 gap-y-1">
+                <ul className="relative flex flex-wrap justify-center gap-x-3 gap-y-1">
                     {program.tags.slice(0, 3).map((tag) => (
-                        <li key={tag} className="whitespace-nowrap text-[15px] font-semibold text-white">
+                        <li key={tag} className="whitespace-nowrap text-[15px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.35)]">
                             #{tag.replace(/\s+/g, "")}
                         </li>
                     ))}
