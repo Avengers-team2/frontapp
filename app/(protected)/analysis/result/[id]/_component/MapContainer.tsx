@@ -3,14 +3,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
-import { ApiError, getAreaPolygon } from "@/api/analysis/analysis.api";
+import { ApiError, getAreaPolygon, type AreaLocateItem } from "@/api/analysis/analysis.api";
+import type { SubstituteArea } from "@/types/analysis";
+import { runOnce } from "./useAnalysisResult";
 import { FORM_RESTORE_KEY } from "../../../_component/analysis.data";
 import KakaoMap from "./KakaoMap";
 import type { StoresState } from "./useAreaStores";
 import type { LocatorState } from "./AreaLocator";
 
 // 지도 영역. 카카오맵 위에 검색 조건 카드를 띄운다. stores 가 오면 선택 업종 점포를 마커로 보여준다.
-export default function MapContainer({ stores }: { stores?: StoresState }) {
+const NO_ALT: AreaLocateItem[] = [];
+
+export default function MapContainer({ stores, inputId }: { stores?: StoresState; inputId?: string }) {
+  // 데이터가 없어 대신 계산한 상권 (있으면 주황색 폴리곤과 지도 중심으로 쓴다)
+  const [substitute, setSubstitute] = useState<SubstituteArea | null>(null);
+  const [altAreas, setAltAreas] = useState<AreaLocateItem[]>(NO_ALT);
   const [locator, setLocator] = useState<LocatorState>({ point: null, result: null, selectedCode: null });
 
   const router = useRouter();
@@ -26,6 +33,28 @@ export default function MapContainer({ stores }: { stores?: StoresState }) {
     () => (storeData ? { same: storeData.same_industry_stores, franchise: storeData.franchise_stores } : null),
     [storeData],
   );
+
+  useEffect(() => {
+    if (!inputId) return;
+    let alive = true;
+    runOnce(inputId)
+      .then(async (r) => {
+        if (!alive) return;
+        const sub = r.대체_상권 ?? null;
+        setSubstitute(sub);
+        if (!sub) return setAltAreas(NO_ALT);
+        try {
+          const item = await getAreaPolygon(sub.계산_상권_코드);
+          if (alive) setAltAreas([item]);
+        } catch {
+          if (alive) setAltAreas(NO_ALT);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [inputId]);
 
   // URL 의 ?area=상권코드 가 있으면 열릴 때 그 상권 폴리곤을 불러온다
   useEffect(() => {
@@ -74,7 +103,6 @@ export default function MapContainer({ stores }: { stores?: StoresState }) {
             조건 수정
           </button>
         </div>
-        {areaError && <p role="status" className="rounded-lg bg-white px-3 py-2 text-xs text-danger shadow">{areaError}</p>}
       </div>
 
       {/* 맵 영역 */}
@@ -85,6 +113,8 @@ export default function MapContainer({ stores }: { stores?: StoresState }) {
           areas={locator.result?.items ?? []}
           selectedCode={locator.selectedCode}
           onSelect={(code) => setLocator((prev) => ({ ...prev, selectedCode: code }))}
+          altAreas={altAreas}
+          focus={substitute?.계산_상권_중심 ?? null}
           stores={storeMarkers}
         />
       </div>

@@ -141,7 +141,7 @@ export function OpenCloseChart({ points }: { points: TrendPoint[] }) {
       </div>
       <div ref={ref} className="flex h-40 items-end">
         {points.map((p, index) => (
-          <div key={p.quarter} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+          <div key={`${p.quarter}-${index}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
             <div className="flex min-h-0 w-full flex-1 items-end justify-center gap-1.5">
               {[
                 { v: p.open, color: "bg-point-mint", text: "text-sub-700" },

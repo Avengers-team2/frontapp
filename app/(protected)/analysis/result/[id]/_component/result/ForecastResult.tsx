@@ -6,14 +6,58 @@ import InfoPanel from "./InfoPanel";
 import DataCharts from "./DataCharts";
 import { AreaProfileSection, OtherIndustriesSection } from "./InfoPanel";
 import type { StoresState } from "../useAreaStores";
+import { SkeletonLines } from "../ResultSkeleton";
+
+// 대체 상권 안내 문장. "선택한 상권"은 선택 상권 폴리곤 색(파랑), 대체 상권 이름은 주황 폴리곤 색으로 칠해서 어느 영역인지 보여 준다.
+const SELECTED_CHIP = "bg-[rgba(127,216,204,0.45)] text-[#0B7468]";
+const ALT_CHIP = "bg-[rgba(255,192,138,0.5)] text-[#B84A00]";
+function SubstituteNote({ note, target }: { note: string; target: string | null }) {
+  const idx = target ? note.indexOf(target) : -1;
+  const box = "rounded-2xl bg-sub-50 px-4 py-3.5 text-center text-sm font-semibold leading-loose text-main-dark break-keep";
+  if (!target || idx < 0) return <div className={box}>{note}</div>;
+  const before = note.slice(0, idx);
+  const after = note.slice(idx + target.length);
+  const SELECTED = "선택한 상권";
+  const selIdx = before.indexOf(SELECTED);
+  return (
+    <div className={box}>
+      {selIdx >= 0 ? (
+        <>
+          {before.slice(0, selIdx)}
+          <span className={`mx-0.5 my-1 inline-block whitespace-nowrap rounded-md px-1.5 py-0.5 ${SELECTED_CHIP}`}>{SELECTED}</span>
+          {before.slice(selIdx + SELECTED.length)}
+        </>
+      ) : (
+        before
+      )}
+      <span className={`mx-0.5 my-1 inline-block whitespace-nowrap rounded-md px-1.5 py-0.5 ${ALT_CHIP}`}>{target}</span>
+      {after}
+    </div>
+  );
+}
+
+const NO_CALC = "계산할 수 없습니다";
+
+// 금액 한 칸 (예측 매출 · 실제 매출 · 서울 평균 매출이 같은 모양을 쓴다. 디자인은 여기서만 바꾼다)
+function MoneyBox({ label, value, note, tone = "blue" }: { label: string; value: string | null; note?: string | null; tone?: "blue" | "sub" }) {
+  return (
+    <div className={`space-y-1 rounded-2xl p-3.5 ${tone === "sub" ? "bg-sub-50" : "bg-point-blue-50"}`}>
+      <p className="text-xs text-ink-500">{label}</p>
+      <p className="text-lg font-bold text-main-dark">{value ?? "-"}</p>
+      {note && <p className="text-xs leading-relaxed text-ink-500">{note}</p>}
+    </div>
+  );
+}
 
 interface ForecastResultProps {
   result: ForecastResultView;
   inputId?: string; // 분석 조건 id. 지원사업 페이지로 넘겨서 이 조건에 맞는 지원사업만 보여 준다
   stores?: StoresState; // 지금 점포 현황 (지도 마커와 같은 데이터)
+  placeholder?: boolean; // 값이 없을 때: 같은 레이아웃을 회색 뼈대로 보여 준다
 }
 
-export default function ForecastResult({ result, inputId, stores }: ForecastResultProps) {
+export default function ForecastResult({ result, inputId, stores, placeholder = false }: ForecastResultProps) {
+  const noSales = placeholder || result.noData; // 계산할 수 없을 때는 ? 로 두고 틀은 그대로 둔다
   return (
     <div className="space-y-4">
       <header className="space-y-2">
@@ -21,12 +65,17 @@ export default function ForecastResult({ result, inputId, stores }: ForecastResu
           <i aria-hidden className="size-2 rounded-full bg-point-mint ring-4 ring-point-mint/20" />
           <span className="ml-0.5">상권 분석 리포트</span>
         </p>
-        <h2 className="text-[28px] font-bold leading-tight tracking-tight text-main-dark">{result.title}</h2>
+        <h2 className="text-[28px] font-bold leading-tight tracking-tight text-main-dark">
+          {result.title || <span aria-hidden className="block h-7 w-2/3 rounded bg-surface" />}
+        </h2>
         <p className="text-xs leading-relaxed text-ink-300">
-          이 결과의 예측값은 이전 데이터로 미리 계산한 값이며, 실제 매출을 보장하지 않습니다.
+          이전 데이터를 바탕으로 예측한 값이며, 실제 매출을 보장하지 않습니다.
         </p>
       </header>
 
+      {result.substituteNote && <SubstituteNote note={result.substituteNote} target={result.substitutePhrase} />}
+
+      {!result.noData && (
       <ScoreSummary
         supportHref={inputId ? `/support?input_id=${encodeURIComponent(inputId)}` : undefined}
         totalScore={result.totalScore}
@@ -35,26 +84,40 @@ export default function ForecastResult({ result, inputId, stores }: ForecastResu
         description={result.description}
         scoreItems={result.scoreItems}
       />
+      )}
 
       <Card title="예측 매출">
         <div className="space-y-2">
-          {result.predictedSales && (
-            <p className="text-lg font-bold text-main-dark">{result.predictedSales}</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <MoneyBox
+              label="예측 매출"
+              value={result.noData ? result.seoulAverage?.sales ?? "?" : noSales ? "?" : result.predictedSales}
+              note={result.noData ? result.seoulAverage?.note ?? NO_CALC : noSales ? NO_CALC : result.predictedNote}
+            />
+            <MoneyBox label="실제 매출 (최근 3개월)" value={noSales ? "?" : result.actualSales} note={noSales ? NO_CALC : result.actualNote} tone="sub" />
+          </div>
+          {result.seoulRank && (
+            <div className="flex items-center gap-3 rounded-2xl border border-sub-200 bg-sub-50 px-4 py-3.5">
+              <span className="shrink-0 rounded-lg bg-main-dark px-2.5 py-1 text-xs font-bold text-white">서울 순위</span>
+              <p className="text-sm font-semibold leading-relaxed text-main-dark">{result.seoulRank}</p>
+            </div>
           )}
-          <p className="text-sm text-ink-600">
-            {result.peerAverage ? `주변 상권 평균: ${result.peerAverage}` : "주변 상권 데이터가 없습니다"}
-          </p>
-          <p className="text-sm text-ink-500">{result.combinationCount}개 조건 조합 기준</p>
         </div>
       </Card>
 
-      <InfoPanel infoPanel={result.infoPanel} referenceSales={result.referenceSales} dataQuarterLabel={result.dataQuarterLabel} />
+      <InfoPanel infoPanel={result.infoPanel} referenceSales={result.referenceSales} dataQuarterLabel={result.dataQuarterLabel} placeholder={placeholder} />
 
       {/* 지금 이 상권의 같은 업종 점포 현황 */}
-      {stores && (stores.isLoading || stores.errorMessage || stores.data) && (
+      {placeholder ? (
         <Card title="선택한 상권·업종과 비슷한 점포 현황">
-          <StoreCompetitionCard stores={stores} />
+          <SkeletonLines lines={3} />
         </Card>
+      ) : (
+        stores && (stores.isLoading || stores.errorMessage || stores.data) && (
+          <Card title="선택한 상권·업종과 비슷한 점포 현황">
+            <StoreCompetitionCard stores={stores} />
+          </Card>
+        )
       )}
 
       {/* 예전 그래프·표: 분석 결과 아래로 이어서 보여준다 */}
@@ -64,7 +127,13 @@ export default function ForecastResult({ result, inputId, stores }: ForecastResu
       />
 
       {/* 이 상권의 다른 업종: 결과 화면 맨 아래 */}
-      {result.infoPanel?.otherIndustries && <OtherIndustriesSection data={result.infoPanel.otherIndustries} />}
+      {placeholder ? (
+        <Card title="이 상권의 다른 업종">
+          <SkeletonLines lines={4} />
+        </Card>
+      ) : (
+        result.infoPanel?.otherIndustries && <OtherIndustriesSection data={result.infoPanel.otherIndustries} />
+      )}
     </div>
   );
 }

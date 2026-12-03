@@ -10,11 +10,20 @@ import { toForecastView } from "./analysisResult.mapper";
 
 // 개발 모드(strict mode)에서 같은 id 로 두 번 실행되지 않게 진행 중인 요청을 공유한다
 const inflight = new Map<string, Promise<AnalysisRunResult>>();
+// 이미 받은 결과 (지도·탭·결과 화면이 같은 값을 다시 요청하지 않게 한다)
+const finished = new Map<string, AnalysisRunResult>();
 
-function runOnce(id: string) {
+export function runOnce(id: string) {
+  const done = finished.get(id);
+  if (done) return Promise.resolve(done);
   let p = inflight.get(id);
   if (!p) {
-    p = runAnalysis(id).finally(() => inflight.delete(id));
+    p = runAnalysis(id)
+      .then((r) => {
+        finished.set(id, r);
+        return r;
+      })
+      .finally(() => inflight.delete(id));
     inflight.set(id, p);
   }
   return p;

@@ -1,6 +1,7 @@
 import type { InfoPanel as InfoPanelData, ReferenceSales, SimilarAreas } from "@/types/analysis";
 import { formatKRW } from "../analysisResult.mapper";
 import Card from "./Card";
+import { SkeletonLines } from "../ResultSkeleton";
 
 // 점수를 낼 수 없는 조합(noData)에서 점수 대신 보여주는 정보판.
 // 값은 모델 예측이 아니라 최근 분기의 실제 데이터이거나 비슷한 상권 요약이다. 값이 null 이면 그 섹션은 숨긴다.
@@ -13,9 +14,9 @@ type Tile = { label: string; value: string };
 // 옅은 색 타일 3열
 function TileGrid({ tiles }: { tiles: Tile[] }) {
   return (
-    <div className="grid grid-cols-3 gap-2.5 text-xs text-ink-500">
+    <div className="grid auto-rows-fr grid-cols-3 gap-2.5 text-xs text-ink-500">
       {tiles.map((t) => (
-        <div key={t.label} className="space-y-1 rounded-2xl bg-point-blue-50 p-3.5">
+        <div key={t.label} className="h-full space-y-1 rounded-2xl bg-point-blue-50 p-3.5">
           <p>{t.label}</p>
           <p className="text-base font-bold text-main-dark">{t.value}</p>
         </div>
@@ -54,7 +55,7 @@ export function OtherIndustriesSection({ data }: { data: NonNullable<InfoPanelDa
         {data.items.map((item, i) => (
           <li key={item.industryCode} className="flex items-center gap-3 px-4 py-2.5">
             <span className="w-5 shrink-0 text-xs font-bold text-ink-300">{i + 1}</span>
-            <span className="min-w-0 flex-1 truncate font-medium text-ink-900">{item.industryName ?? item.industryCode}</span>
+            <span className="min-w-0 flex-1 break-keep font-medium text-ink-900">{item.industryName ?? item.industryCode}</span>
             <span className="shrink-0 text-xs text-ink-500">
               점포 {item.storeCount ?? "-"}개 · 폐업률 {rate(item.closeRate)}
             </span>
@@ -107,9 +108,18 @@ interface InfoPanelProps {
   infoPanel?: InfoPanelData;
   referenceSales?: ReferenceSales;
   dataQuarterLabel: string;
+  placeholder?: boolean;
 }
 
-export default function InfoPanel({ infoPanel, referenceSales, dataQuarterLabel }: InfoPanelProps) {
+export default function InfoPanel({ infoPanel, referenceSales, dataQuarterLabel, placeholder = false }: InfoPanelProps) {
+  if (placeholder) {
+    return (
+      <div className="space-y-4">
+        <Card title="상권 프로필"><SkeletonLines lines={3} /></Card>
+        <Card title="선택한 상권과 유사한 상권 요약 분석"><SkeletonLines lines={3} /></Card>
+      </div>
+    );
+  }
   const hasAny = !!infoPanel?.areaProfile || !!infoPanel?.otherIndustries || !!infoPanel?.similarAreas || referenceSales?.median != null;
   if (!hasAny) return null;
 
