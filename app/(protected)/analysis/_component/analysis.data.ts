@@ -59,9 +59,9 @@ export const OPERATING_DAYS = ["월", "화", "수", "목", "금", "토", "일"];
 
 // 타깃 연령대 (서버 값). "상관없음"은 다른 연령과 함께 고를 수 없다
 export const TARGET_AGES = ["청년", "중년", "장년"];
-export const TARGET_AGE_OPTIONS = [...TARGET_AGES, "상관없음"];
+export const TARGET_AGE_OPTIONS = ["상관없음", ...TARGET_AGES]; // 맨 앞은 전체(상관없음)
 export const TARGET_AGE_RANGES = "청년 10~30대 · 중년 40~50대 · 장년 60대 이상";
-export const TARGET_GENDERS = ["남성", "여성", "상관없음"];
+export const TARGET_GENDERS = ["상관없음", "남성", "여성"]; // 맨 앞은 전체(상관없음)
 export const FRANCHISE_OPTIONS = ["예", "아니오"];
 // 분석 목적 선택지 (버튼 두 개). 고르지 않으면 "" 로 보낸다
 export const BUSINESS_STATUSES = ["창업 예정", "운영 중"];
