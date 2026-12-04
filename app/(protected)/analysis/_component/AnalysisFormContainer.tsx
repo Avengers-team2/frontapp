@@ -254,8 +254,8 @@ export default function AnalysisFormContainer() {
             window.setTimeout(() => {
                 switching.current = false;
                 syncDock();
-            }, 600);
-        }, 800);
+            }, 300);
+        }, 400);
     };
     const list = collapsed ? analyses : analyses.map((a, i) => (i === openIndex ? values : a));
 
@@ -466,7 +466,7 @@ export default function AnalysisFormContainer() {
 
             <div className="bg-white px-[5%] overflow-x-clip">
                 <div className="mx-auto flex w-full max-w-[1440px] gap-16 pb-24">
-                    <div className={`shrink-0 transition-opacity duration-300 ${collapsed ? "pointer-events-none opacity-30" : ""}`}>
+                    <div className={`sticky top-0 flex h-screen shrink-0 items-center self-start transition-opacity duration-300 ${collapsed ? "pointer-events-none opacity-30" : ""}`}>
                         <SectionNav key={openIndex} />
                     </div>
 
@@ -500,7 +500,7 @@ export default function AnalysisFormContainer() {
 
                         <div
                             className={`grid transition-[grid-template-rows,opacity] ease-in-out ${
-                                motion === "closing" ? "duration-[800ms]" : "duration-700"
+                                motion === "closing" ? "duration-[400ms]" : "duration-700"
                             } ${motion === "open" || motion === "opening" ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
                         >
                             <div key={openIndex} className={`min-h-0 ${motion === "open" ? "" : "overflow-hidden"}`}>

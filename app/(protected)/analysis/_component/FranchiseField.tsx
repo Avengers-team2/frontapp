@@ -1,5 +1,5 @@
 import "@/keyframes/form-motion.keyframe.css";
-import SelectedBrandCard from "@/components/analysis/SelectedBrandCard";
+import SelectedBrandCard from "./SelectedBrandCard";
 import { BrandSearchItem } from "@/api/analysis/analysis.api";
 import { FieldMessage } from "@/components/form/FormMotion";
 import BrandSearch from "./BrandSearch";

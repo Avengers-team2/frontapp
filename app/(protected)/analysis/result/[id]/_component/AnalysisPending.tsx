@@ -28,9 +28,10 @@ export default function AnalysisPending({ steps, onCancel }: AnalysisPendingProp
           </div>
           <div>
             <h2 id="analysis-pending-title" className="text-xl font-bold text-ink-900">
-              분석 중입니다
+              분석 중입니다 (상권분석)
             </h2>
             <p className="text-sm text-ink-500">완료되면 결과 화면으로 넘어갑니다.</p>
+            <p className="mt-1 text-xs text-ink-400">약 10초 정도 소요됩니다.</p>
           </div>
         </div>
 
