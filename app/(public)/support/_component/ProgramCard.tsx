@@ -67,7 +67,7 @@ export default function ProgramCard({ program, bookmarked, onToggleBookmark }: P
                 </div>
 
                 <ul className="flex flex-wrap justify-center gap-x-3 gap-y-1">
-                    {program.tags.slice(0, 3).map((tag) => (
+                    {program.tags.map((tag) => (
                         <li key={tag} className="whitespace-nowrap text-[15px] font-semibold text-white">
                             #{tag.replace(/\s+/g, "")}
                         </li>

@@ -27,15 +27,13 @@ export default function SupportContainer() {
     const queryClient = useQueryClient();
 
     useEffect(() => {
-        // 분석 결과 화면에서 넘어온 경우(?input_id=) 그 분석 조건을 미리 선택해 둔다
         getMyAnalyses()
             .then((list) => {
                 setAnalyses(list);
                 const id = new URLSearchParams(window.location.search).get("input_id");
                 const match = id ? list.find((o) => o.inputId === Number(id)) : undefined;
                 if (match) setSelected(match);
-            })
-            .catch(() => setAnalyses([]));
+            });
         getMyBookmarkKeys().then((keys) => setBookmarks(new Set(keys)));
     }, []);
 
@@ -49,7 +47,7 @@ export default function SupportContainer() {
                 setPrograms(list);
                 setVisibleCount(PAGE_SIZE);
             })
-            .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "목록을 불러오지 못했어요."))
+            .catch((e: Error) => !cancelled && setError(e.message))
             .finally(() => !cancelled && setLoading(false));
         return () => {
             cancelled = true;
@@ -63,7 +61,7 @@ export default function SupportContainer() {
         if (!el || loading || !hasMore) return;
         const observer = new IntersectionObserver(
             ([entry]) => {
-                if (entry.isIntersecting) setVisibleCount((n) => Math.min(n + PAGE_SIZE, programs.length));
+                if (entry.isIntersecting) setVisibleCount((n) => n + PAGE_SIZE);
             },
             { rootMargin: "400px 0px" },
         );
