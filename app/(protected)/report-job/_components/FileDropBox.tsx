@@ -7,17 +7,20 @@ import "@/keyframes/form-motion.keyframe.css";
 
 type Props = {
     error: boolean;
+    errorMessage?: string | null; // 오류 이유 (없으면 기본 문구)
+    busy?: boolean;          // 업로드 중에는 새 파일을 받지 않는다
     canUpload: boolean;      // 로그인 여부
     onBlocked: () => void;   // 로그인 안 했을 때 (로그인 모달 열기)
     onFile: (file: File) => void;
 };
 
-export default function FileDropBox({ error, canUpload, onBlocked, onFile }: Props) {
+export default function FileDropBox({ error, errorMessage, busy = false, canUpload, onBlocked, onFile }: Props) {
     const inputRef = useRef<HTMLInputElement>(null);
     const [dragging, setDragging] = useState(false);
 
     // 파일 선택하기 버튼
     const handlePick = () => {
+        if (busy) return;
         if (!canUpload) {
             onBlocked();
             return;
@@ -28,6 +31,7 @@ export default function FileDropBox({ error, canUpload, onBlocked, onFile }: Pro
     const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
         e.preventDefault();
         setDragging(false);
+        if (busy) return;
         if (!canUpload) {
             onBlocked();
             return;
@@ -80,7 +84,11 @@ export default function FileDropBox({ error, canUpload, onBlocked, onFile }: Pro
                 <p className="mt-[78px] text-center text-[30px] font-bold leading-[1.4] text-[#e5484d]">
                     오류가 발생했습니다
                     <br />
-                    다시 시도 해주세요
+                    {errorMessage ? (
+                        <span className="mt-[6px] inline-block text-[18px] font-medium leading-[1.5]">{errorMessage}</span>
+                    ) : (
+                        "다시 시도 해주세요"
+                    )}
                 </p>
             ) : (
                 <>
@@ -101,6 +109,8 @@ export default function FileDropBox({ error, canUpload, onBlocked, onFile }: Pro
                 {error ? "파일을 드래그 하거나 아래 파일 선택하기 버튼을 눌러주세요" : "또는 아래 버튼으로 파일을 선택해 주세요"}
                 <br />
                 (PDF, DOCX, PNG, JPG 파일만 · 최대 10MB)
+                <br />
+                <span className="text-[14px] text-[#8a94a6]">이미지(PNG·JPG)는 글자를 읽는 시간 때문에 몇 분 걸릴 수 있어요. PDF·DOCX가 더 빨라요.</span>
             </p>
 
             <button

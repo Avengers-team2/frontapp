@@ -55,6 +55,12 @@ export type ReportJob = {
 // 응답을 화면에서 쓰기 좋은 모양으로 (camelCase · snake_case 둘 다 대응)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function toJob(d: any): ReportJob {
+    // 응답이 비었거나 핵심 값이 없으면 화면이 깨지기 전에 오류로 알린다
+    const id = d?.reportJobId ?? d?.report_job_id;
+    const rawStatus = d?.reportJobStatus ?? d?.report_job_status;
+    if (id === undefined || id === null || rawStatus === undefined || rawStatus === null) {
+        throw new ApiError(0, "서버 응답을 이해하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    }
     return {
         id: d.reportJobId ?? d.report_job_id,
         fileName: d.reportJobFileName ?? d.report_job_file_name,
@@ -91,13 +97,47 @@ export class MismatchError extends Error {
 
 const isDev = process.env.NODE_ENV === "development";
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const res = await fetch(`${API_URL}${REPORT_PREFIX}${path}`, {
-        ...init,
-        credentials: "include",
-        headers: { ...authHeaders(), ...(init.headers ?? {}) },
-    });
-    const body = await res.json().catch(() => null);
+// 요청마다 기다리는 최대 시간(ms). 넘으면 무한 로딩 대신 오류로 처리한다
+const TIMEOUT_DEFAULT = 20_000;
+const TIMEOUT_UPLOAD = 120_000;
+const TIMEOUT_START = 120_000; // 시작 요청은 서버가 파일을 읽는 동안 걸릴 수 있다
+
+type RequestOptions = RequestInit & { timeoutMs?: number };
+
+// 서버가 준 오류 문구 (FastAPI 422의 detail은 배열이라 문자열이 아니면 쓰지 않는다)
+function serverMessage(body: unknown): string | null {
+    const b = body as { detail?: unknown; message?: unknown } | null;
+    if (typeof b?.detail === "string" && b.detail) return b.detail;
+    if (typeof b?.message === "string" && b.message) return b.message;
+    return null;
+}
+
+async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
+    const { timeoutMs = TIMEOUT_DEFAULT, ...rest } = init;
+
+    let res: Response;
+    try {
+        res = await fetch(`${API_URL}${REPORT_PREFIX}${path}`, {
+            ...rest,
+            credentials: "include",
+            headers: { ...authHeaders(), ...(rest.headers ?? {}) },
+            signal: rest.signal ? AbortSignal.any([rest.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
+        });
+    } catch (e) {
+        // 상태 코드 0 = 서버에 닿지 못함 (시간 초과 · 네트워크 끊김 · 주소 오류)
+        if (e instanceof DOMException && (e.name === "TimeoutError" || e.name === "AbortError")) {
+            throw new ApiError(0, "서버 응답이 너무 늦어요. 잠시 후 다시 시도해 주세요.");
+        }
+        throw new ApiError(0, "서버에 연결하지 못했어요. 네트워크 연결을 확인해 주세요.");
+    }
+
+    let body: any = null; // eslint-disable-line @typescript-eslint/no-explicit-any
+    let parsed = true;
+    try {
+        body = await res.json();
+    } catch {
+        parsed = false; // HTML 오류 페이지 등 JSON이 아닌 응답
+    }
 
     if (isDev && path.endsWith("/start")) console.log("[report-job] start 응답 상태 코드:", res.status);
 
@@ -118,8 +158,14 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
 
     if (!res.ok) {
-        const detail = typeof body?.detail === "string" ? body.detail : body?.message;
-        throw new ApiError(res.status, detail ?? "요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
+        const fallback = res.status >= 500
+            ? "서버에 문제가 생겼어요. 잠시 후 다시 시도해 주세요."
+            : "요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.";
+        throw new ApiError(res.status, serverMessage(body) ?? fallback);
+    }
+    // 성공(2xx)인데 JSON이 아니면 서버 앞단(프록시) 문제로 본다. DELETE처럼 본문이 없어도 되는 요청은 통과시킨다
+    if (!parsed && res.status !== 204 && rest.method !== "DELETE") {
+        throw new ApiError(res.status, "서버 응답을 읽지 못했어요. 잠시 후 다시 시도해 주세요.");
     }
     return body?.data as T;
 }
@@ -132,7 +178,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 export async function uploadReportFile(file: File): Promise<ReportJob> {
     const form = new FormData();
     form.append("file", file);
-    return toJob(await request("/jobs", { method: "POST", body: form }));
+    return toJob(await request("/jobs", { method: "POST", body: form, timeoutMs: TIMEOUT_UPLOAD }));
 }
 
 // 2. 검토 시작 (PENDING → FILE_CHECK)
@@ -150,6 +196,7 @@ export async function startReportJob(
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ analysisId, force }),
+        timeoutMs: TIMEOUT_START,
     });
     const notices = d?.areaNotices ?? d?.area_notices;
     return { ...toJob(d), areaNotices: Array.isArray(notices) ? notices : [] };
@@ -178,8 +225,8 @@ export function loadAreaNotices(jobId: number | null): string[] {
 }
 
 // 3. 검토 상태 조회
-export async function getReportJob(id: number): Promise<ReportJob> {
-    return toJob(await request(`/jobs/${id}`));
+export async function getReportJob(id: number, signal?: AbortSignal): Promise<ReportJob> {
+    return toJob(await request(`/jobs/${id}`, { signal }));
 }
 
 // 4. 검토 요청 삭제 (PENDING · FAILED만)
@@ -202,6 +249,9 @@ export type ReportExportDownload = {
 export async function getReportExportUrl(id: number): Promise<ReportExportDownload> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const d: any = await request(`/jobs/${id}/export`);
+    if (!d || !(d.downloadUrl ?? d.download_url)) {
+        throw new ApiError(0, "보고서 내려받기 주소를 받지 못했어요. 잠시 후 다시 시도해 주세요.");
+    }
     return {
         downloadUrl: d.downloadUrl ?? d.download_url,
         fileName: d.fileName ?? d.file_name,

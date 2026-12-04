@@ -151,7 +151,14 @@ export default function MyPageOverview() {
                                     {item.category && <span className={chipClass}>{item.category}</span>}
                                     <span className="truncate text-xl font-medium text-ink-900">{item.title}</span>
                                 </span>
-                                <span className="shrink-0 text-base text-ink-300">{item.end_date ? `마감 ${item.end_date}` : "상시"}</span>
+                                {!item.is_available || (item.dday !== null && item.dday < 0) ? (
+                                    <span className="flex shrink-0 items-center gap-3">
+                                        <span className="flex h-7.5 items-center rounded-full bg-[#fdecec] px-3 text-sm font-semibold text-danger">마감</span>
+                                        {item.end_date && <span className="text-base text-ink-300">{item.end_date}</span>}
+                                    </span>
+                                ) : (
+                                    <span className="shrink-0 text-base text-ink-300">{item.end_date ? `마감 ${item.end_date}` : "상시"}</span>
+                                )}
                             </a>
                         ) : (
                             <div className={rowClass + " border-b-0"}>
@@ -159,7 +166,7 @@ export default function MyPageOverview() {
                                     {item.category && <span className={chipClass}>{item.category}</span>}
                                     <span className="truncate text-xl font-medium text-ink-300">{item.title}</span>
                                 </span>
-                                <span className="shrink-0 text-base text-ink-300">마감</span>
+                                <span className="flex h-7.5 shrink-0 items-center rounded-full bg-[#fdecec] px-3 text-sm font-semibold text-danger">마감</span>
                             </div>
                         )}
                     </li>

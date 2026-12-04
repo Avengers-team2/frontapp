@@ -1,8 +1,25 @@
+import { countNeedCheck, normalizeComparison, type AreaComparison } from "./marketCompare";
 import { getExt, getReportResultData } from "./reportJob";
+
+export type { AreaComparison, CompareRow, CompareVerdict, CompareGroup } from "./marketCompare";
 
 // name: 검토 보고서 항목 이름, shortName: 점수 카드용 짧은 이름
 export type ScoreItem = { name: string; shortName: string; score: number; grade: string };
 export type FixItem = { item: string; text: string };
+
+// 재무 수치 점검 한 줄 (백엔드 finance_checks). result: 일치 / 불일치 / 근거 누락 → 그 밖의 값은 UNKNOWN 으로 두고 rawResult 를 그대로 보여 준다
+export type FinanceResult = "MATCH" | "MISMATCH" | "MISSING" | "UNKNOWN";
+export type FinanceCheck = {
+    label: string;
+    original: string | null;
+    formula: string | null;
+    result: FinanceResult;
+    rawResult: string;
+};
+
+// 기획서에서 값을 읽지 못한 경우 (null / 빈 값 / "[판독불가]") → 화면에 "읽지 못했어요"로 표시
+export const isUnreadable = (original: string | null) =>
+    original === null || original.replace(/\s/g, "") === "" || original.replace(/\s/g, "").includes("판독불가");
 
 export type ReportResult = {
     jobId: number;
@@ -19,12 +36,12 @@ export type ReportResult = {
     fileType: string;     // 원본 파일 종류 (소문자 확장자: pdf / docx / png / jpg / jpeg)
     linkedAnalysis: LinkedAnalysis | null;  // 연결한 상권 분석 (없으면 null)
     areaComparison: AreaComparison | null;  // 상권 분석 비교 (없으면 null)
+    financeChecks: FinanceCheck[];          // 재무 수치 점검 (백엔드 응답이 없으면 빈 배열 → 화면에서 숨김)
 };
 
 // ─────────────────────────────────────────
 // 상권 분석 연결 · 비교 (백엔드 linkedAnalysis / areaComparison)
 // ─────────────────────────────────────────
-export type CompareResult = "MATCH" | "DIFF" | "MISSING";
 export type KeyIndicator = { key: string; label: string; value: string; note: string | null };
 export type LinkedAnalysis = {
     inputId: number | null;    // 결과 화면 주소용 (analysis_id 가 아님). 예전 job 은 없을 수 있음
@@ -32,32 +49,13 @@ export type LinkedAnalysis = {
     areaName: string | null;   // 상권 이름 (못 찾으면 null)
     region: string;
     industry: string;
+    industryCode: string | null; // 업종 코드 (결과 화면 주소용)
     savedAt: string;          // 2026.11.04 형식
     score: number | null;     // 상권 적합도 (100점)
     keyIndicators: KeyIndicator[]; // 백엔드가 준 순서 그대로
 };
-export type CompareRow = {
-    group: "required" | "detail";
-    key: string;
-    label: string;
-    analysisValue: string;
-    analysisNote: string | null;
-    planValue: string | null;   // 기획서에서 못 찾으면 null
-    planNote: string | null;
-    result: CompareResult;
-    diffText: string | null;    // "+52%" 같은 보조 표기
-};
-export type CompareHighlight = { key: string; title: string; text: string };
-export type AreaComparison = {
-    rows: CompareRow[];
-    highlights: CompareHighlight[];
-    insight: { title: string; text: string } | null;
-    detailReady: boolean;
-};
-
-// 비교 결과가 DIFF / MISSING 인 행 수 (탭 배지)
-export const countDiff = (cmp: AreaComparison | null) =>
-    cmp ? cmp.rows.filter((r) => r.result !== "MATCH").length : 0;
+// 확인이 필요한 비교 항목 수 (탭 배지: 차이 · 큰 차이 · 기획서에 없음)
+export const countDiff = countNeedCheck;
 
 // 보완 필요 기준: 등급 "미흡" 이하 = 60점 미만 (백엔드 report_score_util과 같은 기준)
 export const PASS_SCORE = 60;
@@ -99,33 +97,32 @@ function toLinkedAnalysis(o: Raw | null | undefined): LinkedAnalysis | null {
         areaName: o.areaName ?? null,
         region: o.region,
         industry: o.industry,
+        industryCode: o.industryCode ?? null,
         savedAt: formatDate(o.savedAt),
-        score: o.score === null || o.score === undefined ? null : Number(o.score),
+        score: o.score === null || o.score === undefined ? null : Math.round(Number(o.score)), // 63.4 → 63 (상권 분석 화면과 같게)
         keyIndicators: ((o.keyIndicators ?? []) as Raw[])
             .filter((k) => k.value !== null && k.value !== undefined && k.value !== "")
             .map((k) => ({ key: k.key, label: k.label, value: String(k.value), note: k.note ?? null })),
     };
 }
 
-// areaComparison → 화면용 (없으면 null)
-function toAreaComparison(o: Raw | null | undefined): AreaComparison | null {
-    if (!o) return null;
-    return {
-        rows: ((o.rows ?? []) as Raw[]).map((r) => ({
-            group: r.group,
-            key: r.key,
-            label: r.label,
-            analysisValue: r.analysisValue,
-            analysisNote: r.analysisNote ?? null,
-            planValue: r.planValue ?? null,
-            planNote: r.planNote ?? null,
-            result: r.result,
-            diffText: r.diffText ?? null,
-        })),
-        highlights: ((o.highlights ?? []) as Raw[]).map((h) => ({ key: h.key, title: h.title, text: h.text })),
-        insight: o.insight ? { title: o.insight.title, text: o.insight.text } : null,
-        detailReady: Boolean(o.detailReady),
-    };
+const FINANCE_RESULT: Record<string, FinanceResult> = { "일치": "MATCH", "불일치": "MISMATCH", "근거 누락": "MISSING" };
+
+// finance_checks / financeChecks 둘 다 대응
+function toFinanceChecks(d: Raw): FinanceCheck[] {
+    const list = d.financeChecks ?? d.finance_checks;
+    if (!Array.isArray(list)) return [];
+    return (list as Raw[]).map((c) => {
+        const rawResult = String(c.result ?? "").trim();
+        const text = (v: unknown) => (v === null || v === undefined || String(v).trim() === "" ? null : String(v));
+        return {
+            label: String(c.label ?? ""),
+            original: text(c.original),
+            formula: text(c.formula),
+            result: FINANCE_RESULT[rawResult] ?? "UNKNOWN",
+            rawResult,
+        };
+    });
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -157,7 +154,8 @@ function toReportResult(d: any): ReportResult {
         originalUrl: d.originalUrl ?? null,
         fileType: String(d.fileType ?? d.file_type ?? getExt(d.fileName ?? "")).toLowerCase().replace(/^\./, ""),
         linkedAnalysis: toLinkedAnalysis(d.linkedAnalysis),
-        areaComparison: toAreaComparison(d.areaComparison),
+        areaComparison: normalizeComparison(d.areaComparison),
+        financeChecks: toFinanceChecks(d),
     };
 }
 
@@ -168,6 +166,7 @@ export function buildAnalysisResultHref(a: LinkedAnalysis): string {
     const query = new URLSearchParams({ area: a.areaCode });
     if (a.areaName) query.set("areaName", a.areaName);
     query.set("industry", a.industry);
+    if (a.industryCode) query.set("industryCode", a.industryCode);
     return `/analysis/result/${a.inputId}?${query}`;
 }
 
