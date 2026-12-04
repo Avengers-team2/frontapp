@@ -7,6 +7,20 @@ export type { AreaComparison, CompareRow, CompareVerdict, CompareGroup } from ".
 export type ScoreItem = { name: string; shortName: string; score: number; grade: string };
 export type FixItem = { item: string; text: string };
 
+// 재무 수치 점검 한 줄 (백엔드 finance_checks). result: 일치 / 불일치 / 근거 누락 → 그 밖의 값은 UNKNOWN 으로 두고 rawResult 를 그대로 보여 준다
+export type FinanceResult = "MATCH" | "MISMATCH" | "MISSING" | "UNKNOWN";
+export type FinanceCheck = {
+    label: string;
+    original: string | null;
+    formula: string | null;
+    result: FinanceResult;
+    rawResult: string;
+};
+
+// 기획서에서 값을 읽지 못한 경우 (null / 빈 값 / "[판독불가]") → 화면에 "읽지 못했어요"로 표시
+export const isUnreadable = (original: string | null) =>
+    original === null || original.replace(/\s/g, "") === "" || original.replace(/\s/g, "").includes("판독불가");
+
 export type ReportResult = {
     jobId: number;
     fileName: string;     // 원본 기획서 파일명
@@ -22,6 +36,7 @@ export type ReportResult = {
     fileType: string;     // 원본 파일 종류 (소문자 확장자: pdf / docx / png / jpg / jpeg)
     linkedAnalysis: LinkedAnalysis | null;  // 연결한 상권 분석 (없으면 null)
     areaComparison: AreaComparison | null;  // 상권 분석 비교 (없으면 null)
+    financeChecks: FinanceCheck[];          // 재무 수치 점검 (백엔드 응답이 없으면 빈 배열 → 화면에서 숨김)
 };
 
 // ─────────────────────────────────────────
@@ -91,6 +106,25 @@ function toLinkedAnalysis(o: Raw | null | undefined): LinkedAnalysis | null {
     };
 }
 
+const FINANCE_RESULT: Record<string, FinanceResult> = { "일치": "MATCH", "불일치": "MISMATCH", "근거 누락": "MISSING" };
+
+// finance_checks / financeChecks 둘 다 대응
+function toFinanceChecks(d: Raw): FinanceCheck[] {
+    const list = d.financeChecks ?? d.finance_checks;
+    if (!Array.isArray(list)) return [];
+    return (list as Raw[]).map((c) => {
+        const rawResult = String(c.result ?? "").trim();
+        const text = (v: unknown) => (v === null || v === undefined || String(v).trim() === "" ? null : String(v));
+        return {
+            label: String(c.label ?? ""),
+            original: text(c.original),
+            formula: text(c.formula),
+            result: FINANCE_RESULT[rawResult] ?? "UNKNOWN",
+            rawResult,
+        };
+    });
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function toReportResult(d: any): ReportResult {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -121,6 +155,7 @@ function toReportResult(d: any): ReportResult {
         fileType: String(d.fileType ?? d.file_type ?? getExt(d.fileName ?? "")).toLowerCase().replace(/^\./, ""),
         linkedAnalysis: toLinkedAnalysis(d.linkedAnalysis),
         areaComparison: normalizeComparison(d.areaComparison),
+        financeChecks: toFinanceChecks(d),
     };
 }
 

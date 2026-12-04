@@ -8,6 +8,7 @@ import ScoreGauge from "../_components/ScoreGauge";
 import ScoreCards from "../_components/ScoreCards";
 import ReportViewer from "../_components/ReportViewer";
 import FixList from "../_components/FixList";
+import FinanceCheckList from "../_components/FinanceCheckList";
 import ReportError, { type ErrorKind } from "../_components/ReportError";
 import AreaFitCard from "../_components/AreaFitCard";
 import PlanScoreCard from "../_components/PlanScoreCard";
@@ -237,7 +238,16 @@ export default function ReportExport({ jobId, failed = false }: Props) {
                             ) : (
                                 <div className="mt-[42px] flex gap-[66px]">
                                     <ReportViewer data={data} tab={tab} />
-                                    <FixList fixes={data.fixes} />
+                                    <div className="flex-1 min-w-[420px]">
+                                        <FixList fixes={data.fixes} />
+                                        {tab === "report" && (
+                                            <FinanceCheckList
+                                                checks={data.financeChecks}
+                                                fileType={data.fileType}
+                                                onOpenOriginal={() => setTab("original")}
+                                            />
+                                        )}
+                                    </div>
                                 </div>
                             )}
                         </Reveal>
