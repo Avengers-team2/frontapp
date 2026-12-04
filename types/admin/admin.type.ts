@@ -145,3 +145,66 @@ export interface NoticeSaveRequest {
     notice_content: string;
     notice_is_pinned: boolean;
 }
+
+// ----- 제재 회원 (경고·정지) -----
+export type SanctionStatusFilter = "ALL" | "WARNED" | "SUSPENDED" | "PERMANENT";
+
+export interface SanctionState {
+    user_id: number;
+    warning_count: number;           // 유효 경고 수 (취소 제외)
+    sanction_level: number;          // 도달한 단계 (경고 수 / 3)
+    is_suspended: boolean;           // 지금 정지 중인지
+    is_permanent: boolean;           // 영구정지인지
+    suspended_until: string | null;  // 기간 정지 종료 일시
+    released_at: string | null;      // 마지막 해제 일시
+    release_reason: string | null;
+}
+
+export interface WarningResult {
+    warning_id: number;
+    user_id: number;
+    post_id: number;
+    newly_suspended: boolean;        // 이번 경고로 정지가 걸렸는지
+    state: SanctionState;
+}
+
+export interface WarningItem {
+    warning_id: number;
+    post_id: number | null;
+    post_title: string | null;
+    warning_reason: string;
+    warning_created_at: string;
+    admin_name: string | null;
+    is_cancelled: boolean;
+    cancelled_at: string | null;
+    cancel_reason: string | null;
+    cancelled_admin_name: string | null;
+}
+
+export interface SanctionUserListItem {
+    user_id: number;
+    user_nickname: string | null;
+    user_email: string;
+    user_status: string;
+    reported_post_count: number;
+    pending_inquiry_count: number;   // 답변 대기 문의 수 (이의 신청 확인용)
+    state: SanctionState;
+}
+
+export interface SanctionInquiryItem {
+    inquiry_id: number;
+    inquiry_type: InquiryType;
+    inquiry_title: string;
+    inquiry_status: InquiryStatus;
+    inquiry_created_at: string;
+}
+
+export interface SanctionUserDetail {
+    user_id: number;
+    user_nickname: string | null;
+    user_email: string;
+    user_status: string;
+    state: SanctionState;
+    warnings: WarningItem[];
+    inquiries: SanctionInquiryItem[];
+}

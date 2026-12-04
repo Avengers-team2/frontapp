@@ -1,6 +1,6 @@
 "use client";
 
-import { deleteAdminPostApi, getAdminReportsApi, processAdminReportApi } from "@/api/admin/admin.api";
+import { deleteAdminPostApi, getAdminReportsApi, processAdminReportApi, warnAdminPostAuthorApi } from "@/api/admin/admin.api";
 import { PostReportReasonLabel, PostReportStatus, PostReportStatusLabel } from "@/types/admin/admin.type";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -13,6 +13,9 @@ import {
     formatDateTime,
     secondaryButtonClass,
 } from "../../../_component/AdminUi";
+import { sanctionBadge } from "../../sanctions/_component/sanctionStatus";
+
+const MAX_WARNING_REASON = 500;
 
 const statusTone: Record<PostReportStatus, BadgeTone> = {
     PENDING: "red",
@@ -20,20 +23,23 @@ const statusTone: Record<PostReportStatus, BadgeTone> = {
     REJECTED: "gray",
 };
 
-// 글 하나 관리 팝업: 신고 내역 보기, 신고 처리(처리 완료/반려), 글 삭제
+// 글 하나 관리 팝업: 신고 내역 보기, 신고 처리(처리 완료/반려), 작성자 경고, 글 삭제
 export default function PostManageModal({
     postId,
     title,
     author,
+    authorId,
     onClose,
 }: {
     postId: number;
     title: string;
     author: string;
+    authorId: number | null;
     onClose: () => void;
 }) {
     const queryClient = useQueryClient();
     const [message, setMessage] = useState("");
+    const [warningReason, setWarningReason] = useState("");
 
     // 이 글의 신고 전체 (최대 50건)
     const reportsQuery = useQuery({
@@ -62,6 +68,32 @@ export default function PostManageModal({
         },
         onError: (error) => setMessage(errorText(error)),
     });
+
+    // 작성자 경고 (같은 글로는 1번만, 3회마다 정지)
+    const warnMutation = useMutation({
+        mutationFn: () => warnAdminPostAuthorApi(postId, warningReason.trim()),
+        onSuccess: (res) => {
+            setWarningReason("");
+            refresh();
+            const state = res.data?.state;
+            if (res.data?.newly_suspended && state) {
+                setMessage(`경고를 줬습니다. 누적 ${state.warning_count}회로 ${sanctionBadge(state).label} 처리됐어요.`);
+            } else {
+                setMessage(`경고를 줬습니다. 누적 경고 ${state?.warning_count ?? "-"}회`);
+            }
+        },
+        onError: (error) => setMessage(errorText(error)),
+    });
+
+    const handleWarn = () => {
+        if (!warningReason.trim()) {
+            setMessage("경고 사유를 입력하세요.");
+            return;
+        }
+        if (confirm(`${author}님에게 경고를 줄까요? 경고 3회마다 글·댓글 작성이 정지됩니다.`)) {
+            warnMutation.mutate();
+        }
+    };
 
     const handleDelete = () => {
         if (confirm("이 글을 삭제할까요? 회원 게시판에서 더 이상 보이지 않습니다.")) {
@@ -145,6 +177,37 @@ export default function PostManageModal({
                             ))}
                         </ul>
                     )}
+
+                    <div className="mt-8 mb-3 flex items-center justify-between">
+                        <h3 className="text-[15px] font-bold">작성자 경고</h3>
+                        {authorId != null && (
+                            <Link href={`/admin/sanctions/${authorId}`} className="text-[13px] font-bold text-[#3B82F6]">
+                                제재 내역 보기 →
+                            </Link>
+                        )}
+                    </div>
+                    <div className="rounded-xl border border-[#E5E7EB] px-5 py-4">
+                        <p className="text-[13px] text-[#6B7280]">
+                            경고 3회 7일 · 6회 30일 · 9회 1년 · 12회 영구 정지 (글·댓글 작성 금지)
+                        </p>
+                        <div className="mt-3 flex gap-2">
+                            <input
+                                value={warningReason}
+                                maxLength={MAX_WARNING_REASON}
+                                onChange={(e) => setWarningReason(e.target.value)}
+                                placeholder="경고 사유를 입력하세요 (회원 제재 내역에 남습니다)"
+                                className="h-9 min-w-0 flex-1 rounded-lg border border-[#D1D5DB] px-3 text-[13px] outline-none placeholder:text-[#9CA3AF] focus:border-[#3B82F6]"
+                            />
+                            <button
+                                type="button"
+                                onClick={handleWarn}
+                                disabled={warnMutation.isPending}
+                                className="rounded-lg bg-[#F59E0B] px-4 py-1.5 text-[13px] font-bold whitespace-nowrap text-white disabled:opacity-60"
+                            >
+                                경고 주기
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-3 border-t border-[#E5E7EB] px-8 py-5">
