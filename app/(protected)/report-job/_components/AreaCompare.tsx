@@ -23,6 +23,14 @@ type Props = {
     comparison: AreaComparison | null;
 };
 
+// 그룹별 막대 구간 (왼쪽부터 순서대로)
+const GROUP_BAR_SEGMENTS: { verdict: CompareVerdict; label: string; color: string }[] = [
+    { verdict: "MATCH", label: "일치", color: "#2bb3a3" },
+    { verdict: "DIFF", label: "차이", color: "#f2a05a" },
+    { verdict: "BIG_DIFF", label: "큰 차이", color: "#c2410c" },
+    { verdict: "MISSING_IN_PLAN", label: "기획서에 없음", color: "#b8c0cc" },
+];
+
 // 판정 뱃지 / 요약 칩 색
 const TONE: Record<CompareVerdict, string> = {
     MATCH: "bg-[#e6f6f3] text-[#1d8a7d]",
@@ -154,6 +162,7 @@ export default function AreaCompare({ analysis, comparison }: Props) {
     const rows = comparison?.rows ?? [];
     const total = rows.length;
     const counts = countVerdicts(rows);
+    const comparable = total - counts.NO_DATA;
     const checks = buildCheckItems(rows);
     const byGroup = GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.id) })).filter((g) => g.rows.length > 0);
 
@@ -202,27 +211,68 @@ export default function AreaCompare({ analysis, comparison }: Props) {
                     <>
                         {/* 맨 위 요약 */}
                         <div className="mt-[28px] rounded-[16px] border border-[#dde3ea] bg-white px-[24px] py-[22px]">
-                            <p className="text-[20px] font-bold text-[#111]">
-                                기획서 가정 {total}개 중 <span className="text-[#1d8a7d]">{counts.MATCH}개</span>가 상권 데이터와 맞아요
-                            </p>
+                            <div className="flex flex-wrap items-baseline gap-x-[12px] gap-y-[4px]">
+                                <p className="text-[20px] font-bold text-[#111]">
+                                    {comparable === 0 ? (
+                                        "상권 데이터가 준비되면 비교 결과를 보여 드려요"
+                                    ) : (
+                                        <>
+                                            기획서 가정 {comparable}개 중 <span className="text-[#1d8a7d]">{counts.MATCH}개</span>가 상권 데이터와 맞아요
+                                        </>
+                                    )}
+                                </p>
+                                {counts.NO_DATA > 0 && (
+                                    <span className="text-[14px] text-[#8a94a6]">상권 데이터 준비 중 {counts.NO_DATA}개</span>
+                                )}
+                            </div>
                             <ul className="mt-[16px] flex flex-col gap-[10px]">
                                 {byGroup.map((g) => {
                                     const match = g.rows.filter((r) => r.verdict === "MATCH").length;
+                                    const pending = g.rows.filter((r) => r.verdict === "NO_DATA").length;
+                                    const gComparable = g.rows.length - pending;
+                                    const allPending = gComparable === 0;
+                                    const segments = GROUP_BAR_SEGMENTS.map((seg) => ({
+                                        ...seg,
+                                        count: g.rows.filter((r) => r.verdict === seg.verdict).length,
+                                    })).filter((seg) => seg.count > 0);
+                                    const ariaParts = [
+                                        `일치 ${match}`,
+                                        ...segments.filter((seg) => seg.verdict !== "MATCH").map((seg) => `${seg.label} ${seg.count}`),
+                                        ...(pending > 0 ? [`준비 중 ${pending}`] : []),
+                                    ];
                                     return (
-                                        <li key={g.id} className="flex items-center gap-[12px]">
+                                        <li key={g.id} className="flex min-h-[34px] items-center gap-[12px]">
                                             <span className="w-[100px] shrink-0 text-[15px] font-medium text-[#4b5563]">{g.title}</span>
                                             <div
-                                                className="h-[12px] flex-1 rounded-full bg-[#eef1f5]"
+                                                className={`flex h-[12px] flex-1 overflow-hidden rounded-full ${
+                                                    allPending ? "border border-dashed border-[#c5ccd6] bg-[#fafbfc]" : "bg-[#eef1f5]"
+                                                }`}
                                                 role="img"
-                                                aria-label={`${g.title} 일치 ${match} / ${g.rows.length}`}
+                                                aria-label={allPending ? `${g.title} 준비 중 ${pending}` : `${g.title} ${ariaParts.join(", ")}`}
                                             >
-                                                <div
-                                                    className="h-full rounded-full bg-[#2bb3a3] transition-[width] duration-500 motion-reduce:transition-none"
-                                                    style={{ width: `${(match / g.rows.length) * 100}%` }}
-                                                />
+                                                {!allPending &&
+                                                    segments.map((seg, i) => (
+                                                        <div
+                                                            key={seg.verdict}
+                                                            title={`${seg.label} ${seg.count}개`}
+                                                            className={`h-full transition-[width] duration-500 motion-reduce:transition-none ${
+                                                                i > 0 ? "border-l-[2px] border-white" : ""
+                                                            }`}
+                                                            style={{ width: `${(seg.count / gComparable) * 100}%`, backgroundColor: seg.color }}
+                                                        />
+                                                    ))}
                                             </div>
-                                            <span className="w-[44px] shrink-0 text-right text-[14px] font-semibold text-[#111]">
-                                                {match}/{g.rows.length}
+                                            <span className="flex w-[64px] shrink-0 flex-col items-end leading-tight">
+                                                {allPending ? (
+                                                    <span className="text-[14px] text-[#8a94a6]">준비 중</span>
+                                                ) : (
+                                                    <>
+                                                        <span className="text-[14px] font-semibold text-[#111]">
+                                                            {match}/{gComparable}
+                                                        </span>
+                                                        {pending > 0 && <span className="text-[12px] text-[#8a94a6]">준비 중 {pending}</span>}
+                                                    </>
+                                                )}
                                             </span>
                                         </li>
                                     );
