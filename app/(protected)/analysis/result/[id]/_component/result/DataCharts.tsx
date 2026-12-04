@@ -2,15 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useInView } from "@/app/(protected)/report-job/_components/Reveal";
-import type { ChartItem, DetailCharts, ResultStat } from "@/types/analysis-result";
+import type { ChartItem, DetailCharts, ResultStat, TrendPoint } from "@/types/analysis-result";
 import { BarList, ColumnChart, OpenCloseChart, SplitBar } from "./charts";
 import Card from "./Card";
 import { AgeSummary, FootHourSummary, OpenCloseSummary, SalesHourSummary, WeekdaySummary } from "./Summaries";
-
-// 데이터가 없으면 카드 뼈대만 보여 준다.
-function Skeleton() {
-  return <div aria-hidden className="h-24 animate-pulse rounded-xl bg-surface" />;
-}
+import { OPERATING_TIMES } from "@/app/(protected)/analysis/_component/analysis.data";
 
 // 예전 결과 화면에서 분석 결과 아래로 주르륵 보여 주던 그래프·표 묶음.
 function SentenceList({ items, row, marker }: { items: string[]; row: string; marker: string }) {
@@ -166,112 +162,92 @@ function StatGrid({ stats }: { stats: { label: string; value: string; note?: str
 
 const has = (items?: ChartItem[]) => !!items && items.length > 0;
 
+// 값이 없을 때 쓰는 빈 자리 값: 같은 칸 수에 값만 0 이다. 막대는 0%라 비어 있고, 그래프 틀은 그대로 보인다.
+const zeroed = (labels: string[]): ChartItem[] => labels.map((label) => ({ label, value: 0 }));
+const WEEKDAY_LABELS = ["월", "화", "수", "목", "금", "토", "일"];
+const AGE_LABELS = ["10대", "20대", "30대", "40대", "50대", "60대 이상"];
+const GENDER_LABELS = ["남성", "여성"];
+const EMPTY_TRENDS: TrendPoint[] = [1, 2, 3, 4].map(() => ({ quarter: "-", open: 0, close: 0 }));
+const EMPTY_COMPETITION: ResultStat[] = [
+  { label: "같은 업종 점포 수", value: "-" },
+  { label: "유사 업종 점포 수", value: "-" },
+];
+
 // 예측 카드: 예측 매출과 같은 연령의 현재 매출을 나란히 보여 준다. 변화율은 이 카드 안에서만 보여 준다.
 
 export default function DataCharts({ c, areaProfile }: { c: DetailCharts; areaProfile?: React.ReactNode }) {
   const footTraffic: NonNullable<DetailCharts["footTraffic"]> = c.footTraffic ?? {};
-  const hasSales = has(c.salesByWeekday) || has(c.salesByHour);
-  const hasCustomer = has(c.customerByAge) || has(c.customerByGender);
-  const hasFoot = !!footTraffic && (has(footTraffic.byAge) || has(footTraffic.byHour) || has(footTraffic.byWeekday));
+  const weekday = has(c.salesByWeekday) ? c.salesByWeekday! : zeroed(WEEKDAY_LABELS);
+  const hour = has(c.salesByHour) ? c.salesByHour! : zeroed(OPERATING_TIMES);
+  const age = has(c.customerByAge) ? c.customerByAge! : zeroed(AGE_LABELS);
+  const gender = has(c.customerByGender) ? c.customerByGender! : zeroed(GENDER_LABELS);
+  const footAge = has(footTraffic.byAge) ? footTraffic.byAge! : zeroed(AGE_LABELS);
+  const footHour = has(footTraffic.byHour) ? footTraffic.byHour! : zeroed(OPERATING_TIMES);
+  const footWeekday = has(footTraffic.byWeekday) ? footTraffic.byWeekday! : zeroed(WEEKDAY_LABELS);
 
   return (
     <div className="space-y-4">
-      {(
-        <Card title="경쟁 현황">
-          {!c.competition && <Skeleton />}
-          <StatGrid stats={c.competition ?? []} />
-        </Card>
-      )}
+      <Card title="경쟁 현황">
+        <StatGrid stats={c.competition ?? EMPTY_COMPETITION} />
+      </Card>
 
       {areaProfile}
 
-      {(
-        <Card title="매출 분석">
-          {!hasSales && <Skeleton />}
-          {has(c.salesByWeekday) && (
-            <div>
-              <SubTitle>요일별 매출 비중</SubTitle>
-              <BarList items={c.salesByWeekday!} />
-              <WeekdaySummary items={c.salesByWeekday!} subject="매출" />
-            </div>
-          )}
-          {has(c.salesByHour) && (
-            <div className="pt-2">
-              <SubTitle>시간대별 매출 비중</SubTitle>
-              <ColumnChart items={c.salesByHour!} />
-              <SalesHourSummary items={c.salesByHour!} foot={footTraffic?.byHour} />
-            </div>
-          )}
-        </Card>
-      )}
+      <Card title="매출 분석">
+        <div>
+          <SubTitle>요일별 매출 비중</SubTitle>
+          <BarList items={weekday} />
+          {has(c.salesByWeekday) && <WeekdaySummary items={c.salesByWeekday!} subject="매출" />}
+        </div>
+        <div className="pt-2">
+          <SubTitle>시간대별 매출 비중</SubTitle>
+          <ColumnChart items={hour} />
+          {has(c.salesByHour) && <SalesHourSummary items={c.salesByHour!} foot={footTraffic?.byHour} />}
+        </div>
+      </Card>
 
-      {(
-        <Card title="손님 구성">
-          {!hasCustomer && <Skeleton />}
-          {has(c.customerByAge) && (
-            <div>
-              <SubTitle>연령대별 손님 비중</SubTitle>
-              <BarList items={c.customerByAge!} />
-              <AgeSummary items={c.customerByAge!} subject="손님" />
-            </div>
-          )}
-          {has(c.customerByGender) && (
-            <div className="pt-2">
-              <SubTitle>성별 손님 비중</SubTitle>
-              <SplitBar items={c.customerByGender!} />
-            </div>
-          )}
-        </Card>
-      )}
+      <Card title="손님 구성">
+        <div>
+          <SubTitle>연령대별 손님 비중</SubTitle>
+          <BarList items={age} />
+          {has(c.customerByAge) && <AgeSummary items={c.customerByAge!} subject="손님" />}
+        </div>
+        <div className="pt-2">
+          <SubTitle>성별 손님 비중</SubTitle>
+          <SplitBar items={gender} />
+        </div>
+      </Card>
 
-      {(
-        <Card title="유동인구">
-          {!hasFoot && <Skeleton />}
-          {has(footTraffic.byAge) && (
-            <div>
-              <SubTitle>연령대별</SubTitle>
-              <BarList items={footTraffic.byAge!} tone="foot" />
-              <AgeSummary items={footTraffic.byAge!} subject="유동인구" />
-            </div>
-          )}
-          {has(footTraffic.byHour) && (
-            <div className="pt-2">
-              <SubTitle>시간대별</SubTitle>
-              <ColumnChart items={footTraffic.byHour!} tone="foot" />
-              <FootHourSummary items={footTraffic.byHour!} />
-            </div>
-          )}
-          {has(footTraffic.byWeekday) && (
-            <div className="pt-2">
-              <SubTitle>요일별</SubTitle>
-              <BarList items={footTraffic.byWeekday!} tone="foot" />
-              <WeekdaySummary items={footTraffic.byWeekday!} subject="유동인구" />
-            </div>
-          )}
-        </Card>
-      )}
+      <Card title="유동인구">
+        <div>
+          <SubTitle>연령대별</SubTitle>
+          <BarList items={footAge} tone="foot" />
+          {has(footTraffic.byAge) && <AgeSummary items={footTraffic.byAge!} subject="유동인구" />}
+        </div>
+        <div className="pt-2">
+          <SubTitle>시간대별</SubTitle>
+          <ColumnChart items={footHour} tone="foot" />
+          {has(footTraffic.byHour) && <FootHourSummary items={footTraffic.byHour!} />}
+        </div>
+        <div className="pt-2">
+          <SubTitle>요일별</SubTitle>
+          <BarList items={footWeekday} tone="foot" />
+          {has(footTraffic.byWeekday) && <WeekdaySummary items={footTraffic.byWeekday!} subject="유동인구" />}
+        </div>
+      </Card>
 
-      {(
-        <Card title="개업 · 폐업 추이 (최근 4분기)">
-          {!c.openCloseTrend && <Skeleton />}
-          <OpenCloseChart points={c.openCloseTrend ?? []} />
-          <OpenCloseSummary points={c.openCloseTrend ?? []} />
-        </Card>
-      )}
+      <Card title="개업 · 폐업 추이 (최근 4분기)">
+        <OpenCloseChart points={c.openCloseTrend ?? EMPTY_TRENDS} />
+        {c.openCloseTrend && <OpenCloseSummary points={c.openCloseTrend} />}
+      </Card>
 
-      {(
-        <Card title="위험 요인">
-          {c.risks.length === 0 && <Skeleton />}
-          <SentenceList items={c.risks} row="bg-danger-bg/50" marker="bg-danger-strong" />
-        </Card>
-      )}
+      <Card title="위험 요인">
+        <SentenceList items={c.risks} row="bg-danger-bg/50" marker="bg-danger-strong" />
+      </Card>
 
-      {(
-        <Card title="개선 방향">
-          {c.improvements.length === 0 && <Skeleton />}
-          <SentenceList items={c.improvements} row="bg-sub-50" marker="bg-sub-700" />
-        </Card>
-      )}
+      <Card title="개선 방향">
+        <SentenceList items={c.improvements} row="bg-sub-50" marker="bg-sub-700" />
+      </Card>
     </div>
   );
 }

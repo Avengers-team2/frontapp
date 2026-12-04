@@ -4,19 +4,66 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import AnalysisPending from "./AnalysisPending";
-import ResultSkeleton from "./ResultSkeleton";
 import DownloadButton from "./DownloadButton";
 import SaveButton from "./SaveButton";
 import { useAreaStores } from "./useAreaStores";
 import MapContainer from "./MapContainer";
 import ForecastResult from "./result/ForecastResult";
 import { useAnalysisResult } from "./useAnalysisResult";
+import { useAnalysisBatch } from "./useAnalysisBatch";
+import type { AnalysisBatchItem } from "@/app/(protected)/analysis/_component/analysis.data";
+import type { DetailCharts, ForecastResultView, ScoreItem } from "@/types/analysis-result";
+
+// 결과가 아직 없을 때 같은 레이아웃을 회색 뼈대로 그리기 위한 빈 값
+const PLACEHOLDER_SCORE_LABELS = ["매출", "예산", "경쟁 환경", "고객층", "시간대", "안정성"];
+const EMPTY_CHARTS: DetailCharts = { risks: [], improvements: [] };
+function placeholderView(title: string): ForecastResultView {
+  const scoreItems: ScoreItem[] = PLACEHOLDER_SCORE_LABELS.map((label) => ({ id: label, label, score: 0, tone: "default", excluded: true, detail: "" }));
+  return {
+    industryCode: null,
+    title,
+    forecastLabel: null,
+    predictedSales: null,
+    predictedNote: null,
+    actualSales: null,
+    actualNote: null,
+    seoulRank: null,
+    substituteNote: null,
+    substitutePhrase: null,
+    noData: false,
+    seoulAverage: null,
+    totalScore: null,
+    headline: "",
+    description: "",
+    scoreItems,
+    dataQuarterLabel: "-",
+    charts: EMPTY_CHARTS,
+  };
+}
 import "../../../../../../keyframes/analysis-result.keyframe.css";
 
 
 export default function ResultContainer({ id }: { id: string }) {
   const router = useRouter();
   const { isPending, steps, result, error } = useAnalysisResult(id);
+  const batch = useAnalysisBatch(id);
+
+  // 탭 이동: 그 분석의 상권·업종을 URL 에 실어 다시 연다
+  const openTab = (item: AnalysisBatchItem) => {
+    const query = new URLSearchParams({
+      area: item.areaCode,
+      areaName: item.areaName,
+      industry: item.industryName,
+      industryCode: item.industryCode,
+    });
+    router.push(`/analysis/result/${item.id}?${query.toString()}`);
+  };
+  // 탭 닫기: 목록에서 빼고, 지금 보던 탭이었으면 남은 첫 번째로 옮긴다
+  const closeTab = (item: AnalysisBatchItem) => {
+    const rest = batch.items.filter((x) => x.id !== item.id);
+    batch.removeItem(item.id);
+    if (item.id === id && rest[0]) openTab(rest[0]);
+  };
 
   // 선택 업종의 점포 (지도 마커 + 경쟁 현황 카드). 분석 결과를 기다리지 않고 바로 부른다.
   // 업종 코드와 상권 코드는 입력 화면이 URL 에 남긴 값을 쓴다. 점포를 못 불러와도 분석 결과 화면은 막지 않는다.
@@ -38,13 +85,38 @@ export default function ResultContainer({ id }: { id: string }) {
     <div className="fixed inset-x-0 bottom-0 top-0 z-20 overflow-hidden bg-bg font-noto print:static print:overflow-visible print:bg-white">
       {/* 지도 컴포넌트 */}
       <div className={`absolute inset-0 print:hidden ${isPending ? "pointer-events-none blur-sm" : ""}`}>
-        <MapContainer stores={stores} />
+        <MapContainer stores={stores} inputId={id} />
       </div>
 
       {/* 분석창 영역 */}
+      {/* 여러 분석을 한 번에 만들었을 때: 패널 위에 탭으로 붙는다 (지금 보는 탭은 흰색, 나머지는 회색) */}
+      {batch.items.length > 1 && (
+        <div className="absolute right-4 top-[96px] z-10 flex w-[calc(100vw-2rem)] items-end gap-1 print:hidden lg:w-[480px]">
+          {batch.items.map((item) => {
+            const active = item.id === id;
+            const score = batch.scores[item.id];
+            return (
+              <div
+                key={item.id}
+                className={`relative flex h-12 min-w-0 flex-1 flex-col justify-center rounded-t-xl px-3 ${active ? "bg-white shadow-[0_-4px_12px_rgba(19,40,74,0.08)]" : "bg-[#e9edf3]"}`}
+              >
+                <button type="button" aria-current={active} onClick={() => !active && openTab(item)} className="min-w-0 pr-4 text-left">
+                  <span className="block truncate text-[11px] font-bold text-main-dark">{item.areaName} · {item.industryName}</span>
+                  <span className="flex items-baseline gap-1 text-main-dark">
+                    <span className="text-[17px] font-bold leading-none">{score == null ? "?" : score}</span>
+                    <span className="text-[10px] text-ink-400">점 종합 점수</span>
+                  </span>
+                </button>
+                <button type="button" aria-label={`${item.areaName} 분석 탭 닫기`} onClick={() => closeTab(item)} className="absolute right-2 top-1.5 text-[12px] leading-none text-ink-300 hover:text-ink-700">×</button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       <div
         data-print-area
-        className={`absolute bottom-4 right-4 top-25 flex w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl bg-white shadow-xl lg:w-[480px] print:static print:mx-auto print:block print:w-[480px] print:overflow-visible print:rounded-none print:shadow-none print:[print-color-adjust:exact] ${
+        className={`absolute bottom-4 right-4 ${batch.items.length > 1 ? "top-[144px]" : "top-25"} flex w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl bg-white shadow-xl lg:w-[480px] print:static print:mx-auto print:block print:w-[480px] print:overflow-visible print:rounded-none print:shadow-none print:[print-color-adjust:exact] ${
           isPending ? "pointer-events-none blur-sm" : ""
         }`}
       >
@@ -53,26 +125,22 @@ export default function ResultContainer({ id }: { id: string }) {
           data-lenis-prevent
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 print:overflow-visible print:p-0"
         >
-          {result ? (
-            <ForecastResult result={result} inputId={id} stores={stores} />
-          ) : error ? (
-            <div className="space-y-6">
-              <p role="alert" className="rounded-xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger-strong">
-                계산이 실패했습니다. {error}
-              </p>
-              <ResultSkeleton />
-              <div className="text-center">
-                <button
-                  type="button"
-                  onClick={() => router.push("/analysis")}
-                  className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-ink-900 hover:bg-surface"
-                >
-                  입력 화면으로 돌아가기
-                </button>
-              </div>
+          <ForecastResult
+            result={result ?? placeholderView([searchParams.get("areaName"), searchParams.get("industry")].filter(Boolean).join(" · "))}
+            inputId={id}
+            stores={stores}
+            placeholder={!result}
+          />
+          {error && !result && (
+            <div className="mt-6 text-center">
+              <button
+                type="button"
+                onClick={() => router.push("/analysis")}
+                className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-ink-900 hover:bg-surface"
+              >
+                입력 화면으로 돌아가기
+              </button>
             </div>
-          ) : (
-            <ResultSkeleton />
           )}
         </div>
         {/* 스크롤과 상관없이 항상 보이는 아래 칸 */}

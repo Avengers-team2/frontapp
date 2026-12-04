@@ -7,14 +7,9 @@ import { toLoginHref } from "@/lib/loginRedirect";
 import { useForm, useWatch } from "react-hook-form";
 import { ApiError, createAnalysisInput, type AnalysisInputCreateRequest } from "@/api/analysis/analysis.api";
 import {
-    AnalysisFormValues, DEFAULT_VALUES, FORM_DRAFT_KEY, FORM_RESTORE_KEY, MAX_ANALYSES,
+    AnalysisFormValues, AnalysisBatchItem, DEFAULT_VALUES, FORM_BATCH_KEY, FORM_DRAFT_KEY, FORM_RESTORE_KEY, MAX_ANALYSES,
     OPERATING_DAYS, OPERATING_TIMES, SECTIONS, STORE_SIZES, TARGET_AGE_OPTIONS, TARGET_AGES, TARGET_GENDERS,
 } from "./analysis.data";
-
-// 성별 버튼 글자. 값(서버에 보내는 글자)은 그대로 "상관없음" 등이다.
-const TARGET_GENDER_LABELS: Record<string, string> = {
-    상관없음: "전체",
-};
 
 // 연령대 버튼 안에 나이 범위를 함께 보여 준다. 값(서버에 보내는 글자)은 그대로 "청년" 등이다.
 const TARGET_AGE_LABELS: Record<string, string> = {
@@ -94,7 +89,7 @@ function summaryLines(v: AnalysisFormValues) {
         budget: v.depositMax > 0 ? `${money(v.depositMin)}원 ~ ${money(v.depositMax)}원` : "",
         size: size ? `${size.label} (${size.desc})` : "",
         time: [time, days].filter(Boolean).join(" / "),
-        target: [v.targetAges.join(" · "), v.targetGenders.join(" · ")].filter(Boolean).join(" / "),
+        target: [v.targetAges.includes("상관없음") ? "전체" : v.targetAges.join(" · "), v.targetGenders.includes("상관없음") ? "전체" : v.targetGenders.join(" · ")].filter(Boolean).join(" / "),
     };
     return SECTIONS.filter((s) => s.required || values[s.id]).map((s) => ({ label: s.label, value: values[s.id] ?? "" }));
 }
@@ -104,13 +99,14 @@ function toAges(ages: string[]): string[] | "상관없음" {
     return ages.length === 0 || ages.includes("상관없음") ? "상관없음" : ages;
 }
 
-// 연령대 칩: "상관없음"을 고르면 나머지는 풀리고, 다른 연령을 고르면 "상관없음"은 풀린다
-// "전체"(상관없음)를 고르면 나머지도 전부 고른 상태가 되고, 전체를 끄면 모두 푼다
-function pickWithAll(prev: string[], next: string[], all: string[]): string[] {
-    const added = next.filter((a) => !prev.includes(a));
-    if (added.includes("상관없음")) return ["상관없음", ...all];
-    if (prev.includes("상관없음") && !next.includes("상관없음")) return [];
-    return next.filter((a) => a !== "상관없음");
+// 연령대: 세 연령을 모두 고르면 "상관없음"(전체)도 함께 켠다 (다른 섹션의 전체 버튼과 같은 동작)
+function withAllAges(next: string[]): string[] {
+    return TARGET_AGES.every((a) => next.includes(a)) ? ["상관없음", ...TARGET_AGES] : next;
+}
+
+// 성별: 남성과 여성을 모두 고르면 "상관없음"(전체)도 함께 켠다 (연령대와 같은 방식)
+function withAllGenders(next: string[]): string[] {
+    return ["남성", "여성"].every((g) => next.includes(g)) ? ["상관없음", "남성", "여성"] : next;
 }
 
 // 타깃 성별: 남성과 여성을 둘 다 고르거나 "전체"를 고르면 "상관없음", 하나만 고르면 그 값을 보낸다
@@ -389,6 +385,19 @@ export default function AnalysisFormContainer() {
                 ids.push(input_id);
             }
             const input_id = ids[0];
+            // 한 번에 만든 분석들을 결과 화면의 탭으로 보여 주려고 남긴다
+            try {
+                const batch: AnalysisBatchItem[] = all.map((v, i) => ({
+                    id: String(ids[i]),
+                    areaCode: v.areaCode,
+                    areaName: v.areaName,
+                    industryName: v.industryName,
+                    industryCode: v.industryCode,
+                }));
+                sessionStorage.setItem(FORM_BATCH_KEY, JSON.stringify(batch));
+            } catch {
+                // 저장소를 못 써도 분석 진행에는 영향 없음
+            }
             // "조건 수정"으로 돌아올 때 되살릴 수 있게 입력값을 남긴다
             try {
                 sessionStorage.setItem(FORM_DRAFT_KEY, JSON.stringify(data));
@@ -558,8 +567,8 @@ export default function AnalysisFormContainer() {
                                             연령대 <span className="ml-1 text-[13px] font-normal text-ink-300">복수 선택</span>
                                         </p>
                                         <div className={shake("ages")}>
-                                            <ChipGroup multiple options={TARGET_AGE_OPTIONS} labels={TARGET_AGE_LABELS} value={values.targetAges}
-                                                invalid={errorOf("ages")} onChange={(v) => set({ targetAges: pickWithAll(values.targetAges, v, TARGET_AGES) })} />
+                                            <ChipGroup multiple allLabel="전체" options={TARGET_AGES} labels={TARGET_AGE_LABELS} value={values.targetAges}
+                                                invalid={errorOf("ages")} onChange={(v) => set({ targetAges: withAllAges(v) })} />
                                         </div>
                                         <FieldMessage message={messageOf("ages")} />
                                     </div>
@@ -569,8 +578,8 @@ export default function AnalysisFormContainer() {
                                         </p>
                                         <div className={shake("gender")}>
                                             {/* 성별은 하나만 고른다 (남성 · 여성 · 상관없음) */}
-                                            <ChipGroup multiple options={TARGET_GENDERS} labels={TARGET_GENDER_LABELS} value={values.targetGenders}
-                                                invalid={errorOf("gender")} onChange={(v) => set({ targetGenders: pickWithAll(values.targetGenders, v, ["남성", "여성"]) })} />
+                                            <ChipGroup multiple allLabel="전체" options={["남성", "여성"]} value={values.targetGenders}
+                                                invalid={errorOf("gender")} onChange={(v) => set({ targetGenders: withAllGenders(v) })} />
                                         </div>
                                         <FieldMessage message={messageOf("gender")} />
                                     </div>

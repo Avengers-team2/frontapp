@@ -31,6 +31,15 @@ export const DEFAULT_VALUES: AnalysisFormValues = {
 // 결과 화면의 "조건 수정"으로 돌아올 때 입력값을 되살리기 위한 sessionStorage 키
 export const FORM_DRAFT_KEY = "analysis:form-draft"; // 마지막으로 제출한 입력값
 export const FORM_RESTORE_KEY = "analysis:form-restore"; // 있으면 다음 입력 화면 진입 때 draft 를 채운다
+// 한 번에 만든 분석들 (결과 화면에서 탭으로 보여 준다)
+export const FORM_BATCH_KEY = "analysis:batch";
+export interface AnalysisBatchItem {
+    id: string;
+    areaCode: string;
+    areaName: string;
+    industryName: string;
+    industryCode: string;
+}
 
 // 필수 항목: 전부 (상권, 업종, 예산, 매장 규모, 운영 시간, 타깃 고객층)
 export const SECTIONS = [

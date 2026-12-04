@@ -45,6 +45,12 @@ export function formatManWon(v: number, unit: number): string {
   return `${man.toLocaleString("ko-KR")}만원`;
 }
 
+// 원 단위 → "약 81.9억 원" (억 단위, 소수 첫째 자리)
+export function formatEok(v: number | null): string | null {
+  if (v == null) return null;
+  return `약 ${(v / 1e8).toFixed(1)}억 원`;
+}
+
 export function formatWon(v: number): string {
   return Math.round(v).toLocaleString("ko-KR");
 }
@@ -73,9 +79,15 @@ export function toForecastView(r: AnalysisRunResult, ctx: ResultContext = {}): F
     industryCode: ctx.industryCode ?? null,
     title: [ctx.areaName, ctx.industry].filter(Boolean).join(" · ") || "분석 결과",
     forecastLabel,
-    predictedSales: r.예측_매출_합계 != null ? `약 ${formatWon(Math.round(r.예측_매출_합계 / 100000) * 100000)}원` : null, // 10만원 단위, 원 단위 표기, 약 붙임
-    peerAverage: r.주변_평균 != null ? formatManWon(r.주변_평균, 10000) : null, // 만원 단위
-    combinationCount: r.선택_조합_수 ?? 0,
+    predictedSales: formatEok(r.예측_매출_합계),
+    predictedNote: r.예측_매출_설명 ?? null,
+    actualSales: formatEok(r.기준_분기_실제_매출 ?? null),
+    actualNote: r.기준_분기_실제_매출_설명 ?? null,
+    seoulRank: r.서울_상위?.설명 ?? null,
+    substituteNote: r.대체_상권?.설명 ?? null,
+    substitutePhrase: r.대체_상권 ? `${r.대체_상권.범위} 상권(${r.대체_상권.계산_상권_이름 ?? r.대체_상권.계산_상권_코드})` : null,
+    noData: r.상태 === "데이터 없음",
+    seoulAverage: r.서울_평균_매출 ? { sales: formatEok(r.서울_평균_매출.금액 ?? null), note: r.서울_평균_매출.설명 ?? null } : null,
     totalScore,
     headline: totalScore != null ? `종합 점수 ${totalScore}점` : "종합 점수를 표시할 수 없습니다",
     description: forecastLabel ?? "이 상권의 예측 기준 분기 정보가 없습니다.",
