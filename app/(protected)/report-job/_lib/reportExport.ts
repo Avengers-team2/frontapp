@@ -1,4 +1,4 @@
-import { countNeedCheck, normalizeComparison, type AreaComparison } from "./marketCompare";
+import { countNeedCheck, normalizeComparison, type AreaComparison, type FitLevel } from "./marketCompare";
 import { getExt, getReportResultData } from "./reportJob";
 
 export type { AreaComparison, CompareRow, CompareVerdict, CompareGroup } from "./marketCompare";
@@ -15,6 +15,9 @@ export type FinanceCheck = {
     formula: string | null;
     result: FinanceResult;
     rawResult: string;
+    fit: FitLevel;             // 내용 기준 적합성 (화면 배지). 백엔드가 안 주면 result 로 대신 계산
+    fitReason: string | null;  // 적합성 판단 이유 한 줄
+    fix: string | null;        // 수정 방법 문장
 };
 
 // 기획서에서 값을 읽지 못한 경우 (null / 빈 값 / "[판독불가]") → 화면에 "읽지 못했어요"로 표시
@@ -107,6 +110,8 @@ function toLinkedAnalysis(o: Raw | null | undefined): LinkedAnalysis | null {
 }
 
 const FINANCE_RESULT: Record<string, FinanceResult> = { "일치": "MATCH", "불일치": "MISMATCH", "근거 누락": "MISSING" };
+const FIT_LEVELS = new Set<string>(["FIT", "REVIEW", "UNKNOWN"]);
+const FIT_FROM_RESULT: Record<FinanceResult, FitLevel> = { MATCH: "FIT", MISMATCH: "REVIEW", MISSING: "UNKNOWN", UNKNOWN: "UNKNOWN" };
 
 // finance_checks / financeChecks 둘 다 대응
 function toFinanceChecks(d: Raw): FinanceCheck[] {
@@ -115,12 +120,17 @@ function toFinanceChecks(d: Raw): FinanceCheck[] {
     return (list as Raw[]).map((c) => {
         const rawResult = String(c.result ?? "").trim();
         const text = (v: unknown) => (v === null || v === undefined || String(v).trim() === "" ? null : String(v));
+        const result = FINANCE_RESULT[rawResult] ?? "UNKNOWN";
+        const fit = FIT_LEVELS.has(c.fit) ? (c.fit as FitLevel) : FIT_FROM_RESULT[result];
         return {
             label: String(c.label ?? ""),
             original: text(c.original),
             formula: text(c.formula),
-            result: FINANCE_RESULT[rawResult] ?? "UNKNOWN",
+            result,
             rawResult,
+            fit,
+            fitReason: text(c.fitReason ?? c.fit_reason),
+            fix: text(c.fix),
         };
     });
 }
