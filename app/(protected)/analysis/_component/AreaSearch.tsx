@@ -14,13 +14,21 @@ const loadAreaList = () => {
     });
     return areaListCache;
 };
+const rank = (a: AreaSearchItem, k: string) => {
+    if (a.name.startsWith(k)) return 0;
+    if (a.name.includes(k)) return 1;
+    if (a.dong.includes(k)) return 2;
+    return 3;
+};
 const searchSalesAreas = async (keyword: string) => {
     const k = keyword.trim();
     if (!k) return [];
     const all = await loadAreaList();
-    return all.filter((a) => `${a.name} ${a.gu} ${a.dong}`.includes(k)).slice(0, 100);
+    return all
+        .filter((a) => `${a.name} ${a.gu} ${a.dong}`.includes(k))
+        .sort((a, b) => rank(a, k) - rank(b, k) || a.name.localeCompare(b.name, "ko"))
+        .slice(0, 100);
 };
-
 type AreaSearchProps = {
     areaName: string;
     selected: boolean;
@@ -45,7 +53,7 @@ export default function AreaSearch({ areaName, selected, invalid, openRequest, o
                 onKeywordChange={() => selected && onClear()}
                 renderItem={(a, keyword) => (
                     <div className="flex items-center justify-between text-[17px]">
-                        <span className="flex items-center gap-2 text-ink-600">
+                        <span className="text-ink-600">
                             <HighlightText text={a.name} keyword={keyword} />
                         </span>
                         <span className="text-[15px] text-ink-300">
