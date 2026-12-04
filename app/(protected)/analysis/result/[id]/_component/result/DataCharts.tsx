@@ -242,7 +242,8 @@ export default function DataCharts({ c, areaProfile }: { c: DetailCharts; areaPr
       </Card>
 
       <Card title="위험 요인">
-        <SentenceList items={c.risks} row="bg-danger-bg/50" marker="bg-danger-strong" />
+        {/* 위험 요인이 없으면 같은 모양의 한 줄로 안내한다 */}
+        <SentenceList items={c.risks.length > 0 ? c.risks : ["특수한 위험 요인이 없습니다."]} row="bg-danger-bg/50" marker="bg-danger-strong" />
       </Card>
 
       <Card title="개선 방향">

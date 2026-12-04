@@ -26,7 +26,7 @@ export default function AnalysisSummaryRow({ index, open, lines, done, total, ca
                 >
                     <span
                         aria-hidden
-                        className={`flex size-5 items-center justify-center transition-transform duration-500 ease-in-out ${open ? "rotate-90 text-sub" : "text-ink-400"}`}
+                        className={`flex size-5 items-center justify-center transition-transform duration-200 ease-in-out ${open ? "rotate-90 text-sub" : "text-ink-400"}`}
                     >
                         <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor">
                             <path d="M1 1.5v11a1 1 0 0 0 1.5.86l9-5.5a1 1 0 0 0 0-1.72l-9-5.5A1 1 0 0 0 1 1.5Z" />
@@ -55,7 +55,7 @@ export default function AnalysisSummaryRow({ index, open, lines, done, total, ca
 
             {/* 요약은 처음부터 자리를 차지한 채로 두고, 펼칠 때만 세로로 접혀 들어간다 (데이터가 뒤늦게 생겨 크기가 튀지 않게) */}
             <div
-                className={`grid motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-[800ms] motion-safe:ease-in-out ${
+                className={`grid motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-[400ms] motion-safe:ease-in-out ${
                     showBody ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
                 }`}
                 aria-hidden={!showBody}

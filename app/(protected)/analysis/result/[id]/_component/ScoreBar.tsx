@@ -191,8 +191,8 @@ export default function ScoreBar({
           delayClass={replay === 0 ? BAR_DELAY[Math.min(index, BAR_DELAY.length - 1)] : "delay-0"}
         />
       </div>
-      {detail && <p className="text-xs leading-relaxed text-ink-500">{detail}</p>}
-      {hint && <p className="text-xs leading-relaxed text-ink-400">{hint}</p>}
+      {/* 근거 문장과 설명 문장은 한 문단으로 이어 붙인다 */}
+      {(detail || hint) && <p className="text-xs leading-relaxed text-ink-500">{[detail, hint].filter(Boolean).join(" ")}</p>}
     </div>
   );
 }

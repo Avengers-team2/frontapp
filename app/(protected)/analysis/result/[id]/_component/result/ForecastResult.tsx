@@ -97,7 +97,7 @@ export default function ForecastResult({ result, inputId, stores, placeholder = 
             <MoneyBox label="실제 매출 (최근 3개월)" value={noSales ? "?" : result.actualSales} note={noSales ? NO_CALC : result.actualNote} tone="sub" />
           </div>
           {result.seoulRank && (
-            <div className="flex items-center gap-3 rounded-2xl border border-sub-200 bg-sub-50 px-4 py-3.5">
+            <div className="flex items-center gap-3 rounded-2xl bg-sub-50 px-4 py-3.5">
               <span className="shrink-0 rounded-lg bg-main-dark px-2.5 py-1 text-xs font-bold text-white">서울 순위</span>
               <p className="text-sm font-semibold leading-relaxed text-main-dark">{result.seoulRank}</p>
             </div>

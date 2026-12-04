@@ -8,7 +8,7 @@ import { loadKakaoSdk, type PlacePoint } from "@/lib/kakaoMap";
 // 상권 폴리곤 스타일. 색·투명도를 바꾸려면 여기만 고치면 된다.
 const POLYGON_STYLE = {
   fillColor: "#7FD8CC",
-  fillOpacity: 0.32,
+  fillOpacity: 0.45,
   strokeColor: "#0B7468",
   strokeStyle: "dash",
   strokeWeight: 3,

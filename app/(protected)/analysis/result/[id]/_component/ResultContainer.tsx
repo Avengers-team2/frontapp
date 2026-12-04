@@ -98,7 +98,7 @@ export default function ResultContainer({ id }: { id: string }) {
             return (
               <div
                 key={item.id}
-                className={`relative flex h-12 min-w-0 flex-1 flex-col justify-center rounded-t-xl px-3 ${active ? "bg-white shadow-[0_-4px_12px_rgba(19,40,74,0.08)]" : "bg-[#e9edf3]"}`}
+                className={`relative flex h-12 min-w-0 flex-1 flex-col justify-center rounded-t-xl px-3 ${active ? "z-10 bg-white" : "bg-[#e9edf3]"}`}
               >
                 <button type="button" aria-current={active} onClick={() => !active && openTab(item)} className="min-w-0 pr-4 text-left">
                   <span className="block truncate text-[11px] font-bold text-main-dark">{item.areaName} · {item.industryName}</span>
@@ -116,7 +116,7 @@ export default function ResultContainer({ id }: { id: string }) {
 
       <div
         data-print-area
-        className={`absolute bottom-4 right-4 ${batch.items.length > 1 ? "top-[144px]" : "top-25"} flex w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl bg-white shadow-xl lg:w-[480px] print:static print:mx-auto print:block print:w-[480px] print:overflow-visible print:rounded-none print:shadow-none print:[print-color-adjust:exact] ${
+        className={`absolute bottom-4 right-4 ${batch.items.length > 1 ? "top-[143px] rounded-t-none" : "top-25 rounded-3xl"} flex w-[calc(100vw-2rem)] flex-col overflow-hidden bg-white shadow-xl lg:w-[480px] print:static print:mx-auto print:block print:w-[480px] print:overflow-visible print:rounded-none print:shadow-none print:[print-color-adjust:exact] ${
           isPending ? "pointer-events-none blur-sm" : ""
         }`}
       >

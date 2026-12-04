@@ -13,15 +13,24 @@ const inflight = new Map<string, Promise<AnalysisRunResult>>();
 // 이미 받은 결과 (지도·탭·결과 화면이 같은 값을 다시 요청하지 않게 한다)
 const finished = new Map<string, AnalysisRunResult>();
 
+// 이미 받아 둔 결과가 있으면 바로 돌려준다 (화면을 그리기 전에 동기로 꺼낼 수 있다)
+export function peekRun(id: string): AnalysisRunResult | null {
+  return finished.get(id) ?? null;
+}
+
+// 실행 결과 + 그래프용 상세 값까지 한 번에 받아 둔다. 탭을 옮겨도 로딩 없이 바로 보이도록 여기서 미리 채운다.
 export function runOnce(id: string) {
   const done = finished.get(id);
   if (done) return Promise.resolve(done);
   let p = inflight.get(id);
   if (!p) {
     p = runAnalysis(id)
-      .then((r) => {
-        finished.set(id, r);
-        return r;
+      .then(async (r) => {
+        const full: AnalysisRunResult = r.analysis_result_detail
+          ? r
+          : { ...r, analysis_result_detail: (await getAnalysisResultDetail(id).catch(() => null))?.analysis_result_detail };
+        finished.set(id, full);
+        return full;
       })
       .finally(() => inflight.delete(id));
     inflight.set(id, p);
@@ -48,9 +57,11 @@ export function useAnalysisResult(id: string) {
   const industry = searchParams.get("industry");
   const industryCode = searchParams.get("industryCode");
 
-  const [raw, setRaw] = useState<AnalysisRunResult | null>(null);
+  // 이미 받아 둔 결과(다른 탭에서 미리 돌린 것 포함)는 로딩 없이 바로 보여 준다
+  const cached = peekRun(id);
+  const [raw, setRaw] = useState<AnalysisRunResult | null>(cached);
   const [error, setError] = useState<string | null>(null);
-  const [isPending, setIsPending] = useState(true);
+  const [isPending, setIsPending] = useState(!cached);
 
   useEffect(() => {
     let alive = true;
@@ -59,16 +70,6 @@ export function useAnalysisResult(id: string) {
         if (!alive) return;
         setRaw(data);
         setIsPending(false);
-        // /run 응답에 그래프 상세 값이 없으면 결과 엔드포인트에서 따로 받아 붙인다 (실패해도 화면은 그대로)
-        if (!data.analysis_result_detail) {
-          getAnalysisResultDetail(id)
-            .then((r) => {
-              if (alive && r.analysis_result_detail) {
-                setRaw((prev) => (prev ? { ...prev, analysis_result_detail: r.analysis_result_detail } : prev));
-              }
-            })
-            .catch(() => {});
-        }
       })
       .catch((err) => {
         if (!alive) return;
