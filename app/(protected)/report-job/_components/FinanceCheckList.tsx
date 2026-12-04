@@ -1,7 +1,8 @@
 "use client"
 
-import type { FinanceCheck, FinanceResult } from "../_lib/reportExport";
+import type { FinanceCheck } from "../_lib/reportExport";
 import { isUnreadable } from "../_lib/reportExport";
+import { FIT_LABEL, type FitLevel } from "../_lib/marketCompare";
 import Reveal from "./Reveal";
 
 type Props = {
@@ -10,17 +11,21 @@ type Props = {
     onOpenOriginal: () => void; // 원본 기획서 탭으로 이동
 };
 
-const BADGE: Record<FinanceResult, { text: string; color: string; bg: string }> = {
-    MATCH: { text: "일치", color: "#1d8a7d", bg: "#e6f6f3" },
-    MISMATCH: { text: "불일치", color: "#c2410c", bg: "#fff3e6" },
-    MISSING: { text: "근거 누락", color: "#6b6b6b", bg: "#f1f3f5" },
-    UNKNOWN: { text: "", color: "#6b6b6b", bg: "#f1f3f5" },
+// 상권 비교 탭과 같은 색
+const BADGE: Record<FitLevel, { color: string; bg: string }> = {
+    FIT: { color: "#1d8a7d", bg: "#e6f6f3" },
+    REVIEW: { color: "#c2410c", bg: "#fff3e6" },
+    UNKNOWN: { color: "#6b6b6b", bg: "#f1f3f5" },
 };
 
-const HINT: Partial<Record<FinanceResult, string>> = {
-    MISMATCH: "기획서의 합계와 항목 숫자가 맞는지 확인해 주세요.",
-    MISSING: "이 숫자의 근거(산출 방법)를 기획서에 적어 주세요.",
+// 백엔드가 fix 를 주지 않았을 때만 쓰는 기본 문장
+const FALLBACK_FIX: Partial<Record<FitLevel, string>> = {
+    REVIEW: "기획서의 합계와 항목 숫자가 맞는지 확인해 주세요.",
+    UNKNOWN: "이 숫자의 근거(산출 방법)를 기획서에 적어 주세요.",
 };
+
+// 검토 필요 → 확인 불가 → 적합 (같은 적합성끼리는 받은 순서 그대로)
+const FIT_RANK: Record<FitLevel, number> = { REVIEW: 0, UNKNOWN: 1, FIT: 2 };
 
 const IMAGE_TYPES = ["png", "jpg", "jpeg"];
 
@@ -28,9 +33,8 @@ export default function FinanceCheckList({ checks, fileType, onOpenOriginal }: P
     // 백엔드가 준 점검 결과가 없으면 영역 전체를 숨긴다
     if (checks.length === 0) return null;
 
-    const matchCount = checks.filter((c) => c.result === "MATCH").length;
-    const mismatchCount = checks.filter((c) => c.result === "MISMATCH").length;
-    const missingCount = checks.filter((c) => c.result === "MISSING").length;
+    const needCount = checks.filter((c) => c.fit !== "FIT").length;
+    const sorted = [...checks].sort((a, b) => FIT_RANK[a.fit] - FIT_RANK[b.fit]);
     const isImage = IMAGE_TYPES.includes(fileType);
 
     return (
@@ -67,22 +71,12 @@ export default function FinanceCheckList({ checks, fileType, onOpenOriginal }: P
             )}
 
             {/* 요약 */}
-            <div className="mt-[20px] flex flex-wrap items-center gap-[10px]">
-                <p className="text-[17px] font-semibold text-[#111]">
-                    재무 수치 {checks.length}개 중 {matchCount}개가 맞아요
-                </p>
-                {mismatchCount > 0 && (
-                    <span className="h-[28px] px-[12px] flex items-center rounded-full bg-[#fff3e6] text-[14px] font-bold text-[#c2410c]">
-                        불일치 {mismatchCount}개
-                    </span>
-                )}
-                {missingCount > 0 && (
-                    <span className="h-[28px] px-[12px] flex items-center rounded-full bg-[#f1f3f5] text-[14px] font-bold text-[#6b6b6b]">
-                        근거 누락 {missingCount}개
-                    </span>
-                )}
-            </div>
-            {mismatchCount > 0 && (
+            <p className="mt-[20px] text-[17px] font-semibold text-[#111]">
+                {needCount > 0
+                    ? `재무 항목 ${checks.length}개 중 ${needCount}개를 먼저 확인해 주세요`
+                    : `재무 항목 ${checks.length}개의 계산과 근거가 확인됩니다`}
+            </p>
+            {needCount > 0 && (
                 <button
                     type="button"
                     onClick={onOpenOriginal}
@@ -94,9 +88,9 @@ export default function FinanceCheckList({ checks, fileType, onOpenOriginal }: P
 
             {/* 항목 카드 */}
             <ul className="mt-[20px] flex flex-col gap-[12px]">
-                {checks.map((c, i) => {
-                    const badge = BADGE[c.result];
-                    const hint = HINT[c.result];
+                {sorted.map((c, i) => {
+                    const badge = BADGE[c.fit];
+                    const fix = c.fit === "FIT" ? null : (c.fix ?? FALLBACK_FIX[c.fit]);
                     return (
                         <li key={`${c.label}-${i}`} className="rounded-[14px] border border-[#e8edf4] bg-white px-[20px] py-[16px]">
                             <div className="flex items-start justify-between gap-[12px]">
@@ -105,14 +99,20 @@ export default function FinanceCheckList({ checks, fileType, onOpenOriginal }: P
                                     className="shrink-0 h-[28px] px-[12px] flex items-center rounded-full text-[14px] font-bold"
                                     style={{ color: badge.color, backgroundColor: badge.bg }}
                                 >
-                                    {c.result === "UNKNOWN" ? c.rawResult : badge.text}
+                                    {FIT_LABEL[c.fit]}
                                 </span>
                             </div>
+                            {c.fitReason && <p className="mt-[4px] text-[13px] leading-[1.5] text-[#6b6b6b]">{c.fitReason}</p>}
                             <p className={`mt-[6px] text-[16px] ${isUnreadable(c.original) ? "text-[#6b6b6b]" : "font-semibold text-[#2b2b2b]"}`}>
                                 {isUnreadable(c.original) ? "읽지 못했어요" : c.original}
                             </p>
                             {c.formula && <p className="mt-[4px] text-[13px] leading-[1.5] text-[#6b6b6b]">{c.formula}</p>}
-                            {hint && <p className="mt-[10px] text-[14px] leading-[1.5] text-[#6b6b6b]">{hint}</p>}
+                            {fix && (
+                                <p className="mt-[10px] rounded-r-[8px] border-l-[3px] border-[#1a3b71] bg-[#f3f6fb] px-[14px] py-[10px] text-[15px] leading-[1.55] text-[#111]">
+                                    <span className="mr-[6px] font-bold text-[#1a3b71]">수정 방법</span>
+                                    {fix}
+                                </p>
+                            )}
                         </li>
                     );
                 })}
