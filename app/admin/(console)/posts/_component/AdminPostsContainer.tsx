@@ -34,7 +34,7 @@ export default function AdminPostsContainer() {
     const [tab, setTab] = useState<Tab>("ALL");
     const [page, setPage] = useState(1);
     const [keyword, setKeyword] = useState("");
-    const [selected, setSelected] = useState<{ postId: number; title: string; author: string } | null>(null);
+    const [selected, setSelected] = useState<{ postId: number; title: string; author: string; authorId: number | null } | null>(null);
 
     // 게시글 목록 (공지 탭이 아닐 때)
     const postsQuery = useQuery({
@@ -119,7 +119,7 @@ export default function AdminPostsContainer() {
                                     <td className={tdClass}>
                                         <button
                                             type="button"
-                                            onClick={() => setSelected({ postId: post.post_id, title: post.post_title, author })}
+                                            onClick={() => setSelected({ postId: post.post_id, title: post.post_title, author, authorId: post.user?.user_id ?? null })}
                                             className="font-bold text-[#3B82F6]"
                                         >
                                             보기
@@ -143,6 +143,7 @@ export default function AdminPostsContainer() {
                     postId={selected.postId}
                     title={selected.title}
                     author={selected.author}
+                    authorId={selected.authorId}
                     onClose={() => setSelected(null)}
                 />
             )}

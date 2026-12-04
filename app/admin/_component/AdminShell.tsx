@@ -8,6 +8,7 @@ import { ReactNode, useEffect } from "react";
 
 const MENUS = [
     { href: "/admin/posts", label: "글 관리" },
+    { href: "/admin/sanctions", label: "제재 회원" },
     { href: "/admin/inquiries", label: "문의 관리" },
     { href: "/admin/payments", label: "결제 관리" },
     { href: "/admin/notices", label: "공지 관리" },

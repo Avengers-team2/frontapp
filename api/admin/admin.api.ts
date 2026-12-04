@@ -14,6 +14,11 @@ import {
     PageResponse,
     PaymentStatus,
     PostReportStatus,
+    SanctionState,
+    SanctionStatusFilter,
+    SanctionUserDetail,
+    SanctionUserListItem,
+    WarningResult,
 } from "@/types/admin/admin.type";
 
 const BASE_URL = `${process.env.NEXT_PUBLIC_BACKEND_URL}/admin`;
@@ -79,6 +84,35 @@ export const processAdminReportApi = (reportId: number, status: Exclude<PostRepo
 
 export const deleteAdminPostApi = (postId: number) =>
     request<number>(`/posts/${postId}`, { method: "DELETE" });
+
+// 글 작성자에게 경고 (같은 글로는 1번만)
+export const warnAdminPostAuthorApi = (postId: number, reason: string) =>
+    request<WarningResult>(`/posts/${postId}/warnings`, {
+        method: "POST",
+        body: JSON.stringify({ warning_reason: reason }),
+    });
+
+// ----- 제재 회원 (경고·정지) -----
+export const getAdminSanctionsApi = (params: {
+    page: number;
+    size: number;
+    status?: SanctionStatusFilter;
+    keyword?: string;
+}) => request<PageResponse<SanctionUserListItem>>(`/sanctions?${toQuery(params)}`);
+
+export const getAdminSanctionApi = (userId: number) => request<SanctionUserDetail>(`/sanctions/${userId}`);
+
+export const releaseAdminSanctionApi = (userId: number, reason: string) =>
+    request<SanctionState>(`/sanctions/${userId}/release`, {
+        method: "POST",
+        body: JSON.stringify({ release_reason: reason }),
+    });
+
+export const cancelAdminWarningApi = (userId: number, warningId: number, reason: string) =>
+    request<SanctionState>(`/sanctions/${userId}/warnings/${warningId}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({ cancel_reason: reason }),
+    });
 
 // ----- 문의 -----
 export const getAdminInquiriesApi = (params: {
