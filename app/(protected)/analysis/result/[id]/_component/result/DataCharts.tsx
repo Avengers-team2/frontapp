@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { getAnalysisInsights } from "@/api/analysis/analysis.api";
 import { useInView } from "@/app/(protected)/report-job/_components/Reveal";
-import type { ChartItem, DetailCharts, ResultStat, TrendPoint } from "@/types/analysis-result";
+import type { ChartItem, DetailCharts, ResultStat, SalesTrendPoint, TrendPoint } from "@/types/analysis-result";
+import { shortQuarter } from "../analysisResult.mapper";
 import { BarList, ColumnChart, OpenCloseChart, SplitBar } from "./charts";
 import Card from "./Card";
 import { AgeSummary, FootHourSummary, OpenCloseSummary, SalesHourSummary, WeekdaySummary } from "./Summaries";
@@ -175,7 +177,82 @@ const EMPTY_COMPETITION: ResultStat[] = [
 
 // 예측 카드: 예측 매출과 같은 연령의 현재 매출을 나란히 보여 준다. 변화율은 이 카드 안에서만 보여 준다.
 
-export default function DataCharts({ c, areaProfile }: { c: DetailCharts; areaProfile?: React.ReactNode }) {
+// 분기별 실제 매출 선그래프 (실제 분기 매출만 그린다)
+const CHART = { w: 320, h: 150, left: 10, right: 10, top: 22, bottom: 26 };
+
+function SalesTrendChart({ trend }: { trend: SalesTrendPoint[] }) {
+  const { ref, inView } = useInView<HTMLDivElement>(0.25);
+
+  const values = trend.map((p) => p.sales);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const innerW = CHART.w - CHART.left - CHART.right;
+  const innerH = CHART.h - CHART.top - CHART.bottom;
+  const x = (i: number) => CHART.left + (innerW * i) / (trend.length - 1);
+  const y = (v: number) => CHART.top + innerH - ((v - min) / span) * innerH;
+  const pts = trend.map((p, i) => ({ ...p, cx: x(i), cy: y(p.sales) }));
+  const d = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.cx.toFixed(1)} ${p.cy.toFixed(1)}`).join(" ");
+
+  return (
+    <div ref={ref} className="space-y-2">
+      {/* 데이터가 없으면 같은 높이의 빈 자리만 둔다. 관찰 대상(ref)은 항상 이 div 하나라서 데이터가 들어와도 애니메이션이 살아 있다 */}
+      {trend.length < 2 ? <div className="h-[150px]" /> : (
+      <svg viewBox={`0 0 ${CHART.w} ${CHART.h}`} className="w-full" role="img" aria-label="분기별 실제 매출 추이">
+        <path
+          d={d}
+          pathLength={1}
+          fill="none"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeDasharray={1}
+          strokeDashoffset={inView ? 0 : 1}
+          className="stroke-point-blue transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none"
+        />
+        {pts.map((p, i) => (
+          <g key={`${p.quarter}-${i}`}>
+            <circle
+              cx={p.cx}
+              cy={p.cy}
+              r={3}
+              strokeWidth="1.5"
+              className={`fill-point-blue stroke-white transition-opacity duration-500 motion-reduce:transition-none ${inView ? "opacity-100" : "opacity-0"}`}
+            />
+            {((i % 2 === 0 && i !== pts.length - 2) || i === pts.length - 1) && (
+              <text
+                x={p.cx}
+                y={CHART.h - 8}
+                textAnchor={i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"}
+                className="fill-ink-400 text-[9px]"
+              >
+                {shortQuarter(p.quarter)}
+              </text>
+            )}
+          </g>
+        ))}
+      </svg>
+      )}
+    </div>
+  );
+}
+
+export default function DataCharts({ c, areaProfile, inputId }: { c: DetailCharts; areaProfile?: React.ReactNode; inputId?: string }) {
+  // 분기별 매출 추이는 추가 정보(/insights)에서 따로 받는다
+  const [salesTrend, setSalesTrend] = useState<SalesTrendPoint[]>([]);
+  useEffect(() => {
+    if (!inputId) return;
+    let alive = true;
+    getAnalysisInsights(inputId)
+      .then((r) => {
+        if (alive) setSalesTrend((r.sales_trend ?? []).filter((p) => p.kind !== "predicted"));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [inputId]);
+
   const footTraffic: NonNullable<DetailCharts["footTraffic"]> = c.footTraffic ?? {};
   const weekday = has(c.salesByWeekday) ? c.salesByWeekday! : zeroed(WEEKDAY_LABELS);
   const hour = has(c.salesByHour) ? c.salesByHour! : zeroed(OPERATING_TIMES);
@@ -234,6 +311,10 @@ export default function DataCharts({ c, areaProfile }: { c: DetailCharts; areaPr
           <BarList items={footWeekday} tone="foot" />
           {has(footTraffic.byWeekday) && <WeekdaySummary items={footTraffic.byWeekday!} subject="유동인구" />}
         </div>
+      </Card>
+
+      <Card title="매출 추이">
+        <SalesTrendChart trend={salesTrend} />
       </Card>
 
       <Card title="개업 · 폐업 추이 (최근 4분기)">

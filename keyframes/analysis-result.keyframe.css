@@ -11,3 +11,13 @@
     opacity: 0.2;
   }
 }
+
+/* 단계가 끝나면 체크 표시가 펜으로 그려지듯 나타난다 */
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}

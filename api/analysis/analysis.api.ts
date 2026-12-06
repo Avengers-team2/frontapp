@@ -202,6 +202,11 @@ export async function getAnalysisResultDetail(inputId: string | number) {
     );
 }
 
+// 추가 정보 (GET /analyses/{input_id}/insights): 분기별 실제 매출 추이 등. 로그인 필요
+export async function getAnalysisInsights(inputId: string | number): Promise<{ sales_trend?: { quarter: string; sales: number; kind?: string }[] | null }> {
+    return request(`/analyses/${encodeURIComponent(String(inputId))}/insights`, { credentials: "include" });
+}
+
 export async function runAnalysis(inputId: string | number): Promise<AnalysisRunResult> {
     return request<AnalysisRunResult>(`/analyses/${encodeURIComponent(String(inputId))}/run`, {
         method: "POST",

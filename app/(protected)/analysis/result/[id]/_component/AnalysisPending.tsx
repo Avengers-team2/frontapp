@@ -1,6 +1,5 @@
 "use client";
 
-import { Check } from "lucide-react";
 import type { AnalysisStep } from "@/types/analysis-result";
 
 interface AnalysisPendingProps {
@@ -28,7 +27,7 @@ export default function AnalysisPending({ steps, onCancel }: AnalysisPendingProp
           </div>
           <div>
             <h2 id="analysis-pending-title" className="text-xl font-bold text-ink-900">
-              분석 중입니다 (상권분석)
+              분석 중입니다
             </h2>
             <p className="text-sm text-ink-500">완료되면 결과 화면으로 넘어갑니다.</p>
             <p className="mt-1 text-xs text-ink-400">약 10초 정도 소요됩니다.</p>
@@ -82,7 +81,9 @@ function StepIcon({ index, status }: { index: number; status: AnalysisStep["stat
   if (status === "done") {
     return (
       <span className="flex size-8 items-center justify-center rounded-full bg-ink-900 text-white">
-        <Check className="size-4" />
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} strokeDasharray={1} strokeDashoffset={0} className="animate-[check-draw_0.5s_ease-out_both]" />
+        </svg>
       </span>
     );
   }
