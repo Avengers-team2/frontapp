@@ -123,6 +123,7 @@ export default function ForecastResult({ result, inputId, stores, placeholder = 
       {/* 예전 그래프·표: 분석 결과 아래로 이어서 보여준다 */}
       <DataCharts
         c={result.charts}
+        inputId={inputId}
         areaProfile={result.infoPanel?.areaProfile ? <AreaProfileSection profile={result.infoPanel.areaProfile} /> : undefined}
       />
 

@@ -54,6 +54,13 @@ export interface ChartItem {
   value: number;
 }
 
+// 분기별 실제 매출 (분기 합계, 원). 추가 정보(/insights)의 sales_trend
+export interface SalesTrendPoint {
+  quarter: string;
+  sales: number;
+  kind?: string;
+}
+
 // 분기별 개업·폐업 점포 수
 export interface TrendPoint {
   quarter: string;
