@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { SECTIONS } from "./analysis.data";
+import "@/keyframes/form-motion.keyframe.css";
+import "@/keyframes/analysis-result.keyframe.css";
 
 type SectionNavProps = {
     index: number;
@@ -36,7 +38,7 @@ export default function SectionNav({ index, done, total, missingSections }: Sect
 
     return (
         <nav className="flex w-[300px] shrink-0 flex-col gap-[22px]">
-            <div className="mb-2 flex items-center gap-3 border-b border-line pb-6">
+            <div className="mb-4 flex items-center gap-3">
                 <span className="text-[22px] font-bold text-ink-900">분석 {index + 1}</span>
                 <span
                     className={`rounded-full px-3 py-1 text-[14px] font-medium ${
@@ -60,12 +62,24 @@ export default function SectionNav({ index, done, total, missingSections }: Sect
                         }`}
                     >
                         <span
+                            key={filled ? "filled" : "empty"}
                             aria-hidden
-                            className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${
-                                filled ? "bg-sub text-white" : "border-2 border-line-strong"
+                            className={`flex size-5 shrink-0 items-center justify-center rounded-full ${
+                                filled
+                                    ? "bg-sub text-white animate-[check-pop_0.4s_ease-out] motion-reduce:animate-none"
+                                    : "border-2 border-line-strong"
                             }`}
                         >
-                            {filled && "✓"}
+                            {filled && (
+                                <svg viewBox="0 0 12 12" className="size-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path
+                                        d="M2.5 6.2 5 8.5 9.5 3.5"
+                                        pathLength={1}
+                                        strokeDasharray={1}
+                                        className="animate-[check-draw_0.3s_0.15s_ease-out_both] motion-reduce:animate-none"
+                                    />
+                                </svg>
+                            )}
                         </span>
                         {label}
                         <span className="sr-only">{filled ? "입력됨" : "미입력"}</span>
