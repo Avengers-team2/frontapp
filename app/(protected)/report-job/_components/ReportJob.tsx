@@ -138,6 +138,7 @@ export default function ReportJob({ resumeJobId }: Props) {
     const [analyses, setAnalyses] = useState<SavedAnalysis[]>([]);
     const [analysesLoading, setAnalysesLoading] = useState(true);
     const [linkedId, setLinkedId] = useState<number | null>(null);
+    const [requestedMissing, setRequestedMissing] = useState(false); // ?analysis=id가 저장 목록에 없는 경우
 
     useEffect(() => {
         if (!isLoggedIn) return;
@@ -147,7 +148,9 @@ export default function ReportJob({ resumeJobId }: Props) {
                 // 상권 분석 결과 화면의 "기획서 AI 분석에 연결하기"로 들어온 경우 그 분석을 먼저 고른다
                 const requested = Number(new URLSearchParams(window.location.search).get("analysis"));
                 const match = list.find((x) => x.id === requested);
-                setLinkedId((prev) => match?.id ?? prev ?? list[0]?.id ?? null);
+                // 저장하지 않은 분석이면 자동 선택하지 않고 안내만 보여 준다
+                if (requested && !match) setRequestedMissing(true);
+                else setLinkedId((prev) => match?.id ?? prev ?? list[0]?.id ?? null);
                 if (list.length === 0) setLinkEnabled(false);
             })
             .catch(() => setLinkEnabled(false))
@@ -478,7 +481,11 @@ export default function ReportJob({ resumeJobId }: Props) {
                             analyses={analyses}
                             loading={analysesLoading}
                             selectedId={linkedId}
-                            onSelect={setLinkedId}
+                            onSelect={(id) => {
+                                setRequestedMissing(false);
+                                setLinkedId(id);
+                            }}
+                            notSaved={requestedMissing}
                         />
                     </div>
 
