@@ -107,8 +107,7 @@ function InquiryForm() {
                         placeholder="문의 내용을 자세히 적어 주세요."
                         className={`${fieldClass} mt-3 h-60 resize-none py-4 leading-[1.6]`}
                     />
-                    <div className="mt-2.5 flex justify-between text-base text-ink-400">
-                        <span>결제 문의는 결제일을 함께 적어 주시면 더 빨리 확인할 수 있어요.</span>
+                    <div className="mt-2.5 flex justify-end text-base text-ink-400">
                         <span>{content.length.toLocaleString()} / {MAX_CONTENT.toLocaleString()}자</span>
                     </div>
                 </label>

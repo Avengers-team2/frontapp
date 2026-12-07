@@ -127,8 +127,6 @@ export default function MyAnalysisList() {
             </>
             )}
 
-            <p className="mt-7 text-lg leading-[1.6] text-ink-200">삭제하면 저장한 분석이 사라져요. 삭제 전에 대상을 다시 확인해 주세요.</p>
-
             {deleteTargetIds !== null && (
                 <DeleteConfirmModal
                     isPending={deleteMutation.isPending}

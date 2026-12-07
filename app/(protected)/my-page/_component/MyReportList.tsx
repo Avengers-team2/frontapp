@@ -211,8 +211,6 @@ export default function MyReportList() {
 
             <Pagination page={page} totalPages={pageData?.total_pages} onPageChange={handlePageChange} />
 
-            <p className="mt-7 text-lg leading-[1.6] text-ink-200">검토 보고서는 처리 상태가 완료인 기획서만 PDF로 다시 내려받을 수 있어요. 삭제하면 검토 결과와 보고서 PDF가 함께 사라지고 되돌릴 수 없어요.</p>
-
             {deleteTargetIds !== null && (
                 <DeleteConfirmModal
                     isPending={deleteMutation.isPending}
