@@ -96,12 +96,8 @@ export default function ProgramCard({ program, bookmarked, onToggleBookmark }: P
             </div>
 
             <div className="flex flex-1 flex-col px-9 pb-9 pt-7">
-                <p className="whitespace-nowrap text-[15px] text-ink-400">{formatPeriod(program.startDate, program.endDate)}</p>
-                <h3 className="mt-3 line-clamp-2 break-keep text-[25px] font-bold leading-[1.4] text-ink-900">{program.title}</h3>
-                <p className="mt-2 line-clamp-1 text-[18px] font-semibold text-sub-700">{program.organization ?? "기관 정보 없음"}</p>
-                <p className="mt-3 line-clamp-2 text-[17px] leading-[1.6] text-ink-400">{program.summary}</p>
-
-                <div className="mt-auto flex justify-end">
+                <div className="flex items-center justify-between gap-4">
+                    <p className="whitespace-nowrap text-[15px] text-ink-400">{formatPeriod(program.startDate, program.endDate)}</p>
                     <button
                         type="button"
                         aria-pressed={bookmarked}
@@ -120,6 +116,9 @@ export default function ProgramCard({ program, bookmarked, onToggleBookmark }: P
                         {bookmarked ? "★" : "☆"}
                     </button>
                 </div>
+                <h3 className="mt-4 line-clamp-2 break-keep text-[25px] font-bold leading-[1.4] text-ink-900">{program.title}</h3>
+                <p className="mt-3 line-clamp-1 text-[18px] font-semibold text-sub-700">{program.organization ?? "기관 정보 없음"}</p>
+                <p className="mt-4 line-clamp-2 text-[17px] leading-[1.6] text-ink-400">{program.summary}</p>
             </div>
         </article>
     );
