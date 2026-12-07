@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-
 type SummaryLine = { label: string; value: string };
 
 type AnalysisSummaryRowProps = {
@@ -11,31 +9,14 @@ type AnalysisSummaryRowProps = {
     canRemove: boolean;
     onOpen: () => void;
     onRemove: () => void;
+    bodyVisible?: boolean; // 요약 내용을 펼칠지 (기본: 접힌 줄이면 보임, 열린 헤더면 숨김)
 };
 
-export default function AnalysisSummaryRow({ index, open, lines, done, total, canRemove, onOpen, onRemove }: AnalysisSummaryRowProps) {
+export default function AnalysisSummaryRow({ index, open, lines, done, total, canRemove, onOpen, onRemove, bodyVisible }: AnalysisSummaryRowProps) {
     const complete = done === total;
-    const [shown, setShown] = useState(false);
-    const [arrowDown, setArrowDown] = useState(!open);
-
-    useEffect(() => {
-        setShown(false);
-        setArrowDown(!open);
-        let second = 0;
-        const first = requestAnimationFrame(() => {
-            second = requestAnimationFrame(() => {
-                setShown(!open);
-                setArrowDown(open);
-            });
-        });
-        return () => {
-            cancelAnimationFrame(first);
-            cancelAnimationFrame(second);
-        };
-    }, [open]);
-
+    const showBody = bodyVisible ?? !open;
     return (
-        <div className={`border-b-2 transition-colors ${open ? "border-sub" : "border-line hover:border-main/40"}`}>
+        <div className="rounded-2xl bg-surface px-5">
             <div className="flex items-center gap-4 py-5">
                 <button
                     type="button"
@@ -45,8 +26,7 @@ export default function AnalysisSummaryRow({ index, open, lines, done, total, ca
                 >
                     <span
                         aria-hidden
-                        className={`flex size-5 items-center justify-center ${open ? "text-sub" : "text-ink-400"}`}
-                        style={{ transform: `rotate(${arrowDown ? 90 : 0}deg)`, transition: "transform 300ms ease" }}
+                        className={`flex size-5 items-center justify-center transition-transform duration-200 ease-in-out ${open ? "rotate-90 text-sub" : "text-ink-400"}`}
                     >
                         <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor">
                             <path d="M1 1.5v11a1 1 0 0 0 1.5.86l9-5.5a1 1 0 0 0 0-1.72l-9-5.5A1 1 0 0 0 1 1.5Z" />
@@ -60,7 +40,6 @@ export default function AnalysisSummaryRow({ index, open, lines, done, total, ca
                     >
                         {complete ? "입력 완료" : `작성 중 ${done}/${total}`}
                     </span>
-                    {open && <span className="text-[15px] text-ink-400">작성 중인 분석이에요 · 누르면 접혀요</span>}
                 </button>
                 {canRemove && (
                     <button
@@ -74,14 +53,16 @@ export default function AnalysisSummaryRow({ index, open, lines, done, total, ca
                 )}
             </div>
 
-            {!open && (
-                <div
-                    className={`grid motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-500 motion-safe:ease-out ${
-                        shown ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-                    }`}
-                >
-                    <div className="overflow-hidden">
-                        <button type="button" onClick={onOpen} className="block w-full pb-6 pl-8 text-left">
+            {/* 요약은 처음부터 자리를 차지한 채로 두고, 펼칠 때만 세로로 접혀 들어간다 (데이터가 뒤늦게 생겨 크기가 튀지 않게) */}
+            <div
+                className={`grid motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-[400ms] motion-safe:ease-in-out ${
+                    showBody ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                }`}
+                aria-hidden={!showBody}
+            >
+                <div className="overflow-hidden">
+                    <div>
+                        <button type="button" tabIndex={showBody ? 0 : -1} onClick={onOpen} className="block w-full pb-6 pl-8 text-left">
                             <dl className="grid grid-cols-[160px_1fr] gap-x-6 gap-y-3">
                                 {lines.map((line) => (
                                     <div key={line.label} className="contents">
@@ -96,7 +77,7 @@ export default function AnalysisSummaryRow({ index, open, lines, done, total, ca
                         </button>
                     </div>
                 </div>
-            )}
+            </div>
         </div>
     );
 }

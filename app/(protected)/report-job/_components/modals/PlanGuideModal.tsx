@@ -23,62 +23,62 @@ const FILES = [
 export default function PlanGuideModal({ onClose }: Props) {
     return (
         <ModalShell onClose={onClose}>
-            <div className="w-[912px] p-[48px] rounded-[24px] bg-white shadow-[0_30px_80px_rgba(7,16,31,0.3)]">
+            <div className="w-[684px] p-[36px] rounded-[18px] bg-white shadow-[0_30px_80px_rgba(7,16,31,0.3)]">
                 {/* 상단 */}
-                <div className="flex items-center gap-[29px]">
-                    <div className="shrink-0 flex items-center justify-center w-[77px] h-[77px] rounded-[20px] bg-[#eaf8f6]">
-                        <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#0b7468" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <div className="flex items-center gap-[22px]">
+                    <div className="shrink-0 flex items-center justify-center w-[58px] h-[58px] rounded-[16px] bg-[#eaf8f6]">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0b7468" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                             <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
                             <path d="M14 3v5h5M9 13h6M9 17h4" />
                         </svg>
                     </div>
                     <div>
-                        <p className="text-[34px] font-bold leading-[1.5] text-[#111]">이렇게 쓰면 정확하게 검토돼요</p>
-                        <p className="text-[20px] leading-[1.5] text-[#6b6b6b]">AI는 아래 6개 항목과 재무 숫자를 기준으로 검토해요.</p>
+                        <p className="text-[26px] font-bold leading-[1.5] text-[#111]">이렇게 쓰면 정확하게 검토돼요</p>
+                        <p className="text-[16px] leading-[1.5] text-[#6b6b6b]">AI는 아래 6개 항목과 재무 숫자를 기준으로 검토해요.</p>
                     </div>
                 </div>
 
-                <div className="mt-[34px] h-[1.2px] bg-[#e6ebf1]" />
+                <div className="mt-[26px] h-[1.2px] bg-[#e6ebf1]" />
 
                 {/* 체크리스트 */}
-                <ul className="mt-[20px] grid grid-cols-2 gap-x-[24px]">
+                <ul className="mt-[16px] grid grid-cols-2 gap-x-[18px]">
                     {CHECKLIST.map((item, i) => (
-                        <li key={item.title} className="flex gap-[16px] py-[16px] border-b-[1.2px] border-[#eef1f4]">
-                            <span className="shrink-0 flex items-center justify-center w-[32px] h-[32px] rounded-full bg-[#eaf8f6] text-[15px] font-bold text-[#0b7468]">
+                        <li key={item.title} className="flex gap-[12px] py-[12px] border-b-[1.2px] border-[#eef1f4]">
+                            <span className="shrink-0 flex items-center justify-center w-[24px] h-[24px] rounded-full bg-[#eaf8f6] text-[13px] font-bold text-[#0b7468]">
                                 {i + 1}
                             </span>
                             <div>
-                                <p className="text-[19px] font-semibold leading-[1.5] text-[#111]">{item.title}</p>
-                                <p className="mt-[2px] text-[16px] leading-[1.5] text-[#6b6b6b]">{item.desc}</p>
+                                <p className="text-[14px] font-semibold leading-[1.5] text-[#111]">{item.title}</p>
+                                <p className="mt-[2px] text-[13px] leading-[1.5] text-[#6b6b6b]">{item.desc}</p>
                             </div>
                         </li>
                     ))}
                 </ul>
 
                 {/* 꼭 지켜야 하는 조건 */}
-                <p className="mt-[24px] text-[16px] leading-[1.6] text-[#6b6b6b]">
+                <p className="mt-[18px] text-[13px] leading-[1.6] text-[#6b6b6b]">
                     10MB 이하의 PDF·DOCX·PNG·JPG 사업계획서만 검토할 수 있어요. 글자를 읽을 수 없는 흐린 이미지는 제외돼요.
                     <br />
                     검토 보고서나 이력서처럼 사업계획서가 아닌 문서는 검토되지 않아요.
                 </p>
 
                 {/* 양식 · 예시 내려받기 */}
-                <div className="mt-[28px] grid grid-cols-2 gap-[16px]">
+                <div className="mt-[22px] grid grid-cols-2 gap-[12px]">
                     {FILES.map((file) => (
                         <a
                             key={file.href}
                             href={file.href}
                             download={file.name}
-                            className="group flex items-center justify-between h-[88px] px-[24px] rounded-[14px] border border-[#e3e8ef] bg-white shadow-[0_4px_14px_rgba(11,27,51,0.05)] transition-colors hover:bg-[#f7f9fb]"
+                            className="group flex items-center justify-between h-[66px] px-[18px] rounded-[10px] border border-[#e3e8ef] bg-white shadow-[0_4px_14px_rgba(11,27,51,0.05)] transition-colors hover:bg-[#f7f9fb]"
                         >
                             <div>
-                                <p className="text-[19px] font-semibold leading-[1.5] text-[#111]">{file.label}</p>
-                                <p className="text-[15px] leading-[1.5] text-[#8a94a6]">{file.sub}</p>
+                                <p className="text-[14px] font-semibold leading-[1.5] text-[#111]">{file.label}</p>
+                                <p className="text-[13px] leading-[1.5] text-[#8a94a6]">{file.sub}</p>
                             </div>
-                            <span className="flex items-center justify-center w-[44px] h-[44px] rounded-full bg-[#eaf8f6] text-[#0b7468] transition-colors group-hover:bg-[#0b7468] group-hover:text-white">
+                            <span className="flex items-center justify-center w-[34px] h-[34px] rounded-full bg-[#eaf8f6] text-[#0b7468] transition-colors group-hover:bg-[#0b7468] group-hover:text-white">
                                 <svg
-                                    width="20"
-                                    height="20"
+                                    width="16"
+                                    height="16"
                                     viewBox="0 0 24 24"
                                     fill="none"
                                     stroke="currentColor"
@@ -99,11 +99,11 @@ export default function PlanGuideModal({ onClose }: Props) {
                 </div>
 
                 {/* 닫기 */}
-                <div className="mt-[32px] flex justify-end">
+                <div className="mt-[24px] flex justify-end">
                     <button
                         type="button"
                         onClick={onClose}
-                        className="px-[32px] h-[67px] rounded-full bg-[#13284a] text-[19px] font-bold text-white cursor-pointer transition-colors hover:bg-[#1d3a66]"
+                        className="px-[24px] h-[50px] rounded-full bg-[#13284a] text-[14px] font-bold text-white cursor-pointer transition-colors hover:bg-[#1d3a66]"
                     >
                         확인했어요
                     </button>

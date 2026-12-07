@@ -14,7 +14,7 @@ type Props = {
 
 export default function AnalysisLinkWidget({ enabled, onToggle, analyses, loading, selectedId, onSelect }: Props) {
     const selected = analyses.find((a) => a.id === selectedId) ?? null;
-    const shortName = selected?.region.split("·").pop()?.trim();
+    const shortName = selected ? selected.regionDetail || selected.title.split("·")[0].trim() : undefined;
 
     return (
         <section className="rounded-[20px] border border-[#e3e8ef] bg-white px-[28px] pt-[28px] pb-[24px] shadow-[0_4px_14px_rgba(11,27,51,0.04)]">
@@ -101,9 +101,9 @@ export default function AnalysisLinkWidget({ enabled, onToggle, analyses, loadin
                                       {isSelected && <span className="h-[8px] w-[8px] rounded-full bg-white" />}
                                   </span>
                                   <span className="min-w-0 flex-1">
-                                      <span className="block truncate text-[16px] leading-[24px] font-bold text-[#111]">{a.region}</span>
+                                      <span className="block truncate text-[16px] leading-[24px] font-bold text-[#111]">{a.title}</span>
                                       <span className="block text-[13px] leading-[20px] text-[#8a94a6]">
-                                          {a.industry} · {formatSavedDate(a.savedAt)} 저장
+                                          {a.industryName} · {formatSavedDate(a.savedAt)} 저장
                                       </span>
                                   </span>
                                   <ScoreRing score={a.score} />
@@ -147,7 +147,7 @@ export default function AnalysisLinkWidget({ enabled, onToggle, analyses, loadin
                             </svg>
                         </span>
                         <span className="text-[#0b7468]">
-                            {shortName} 분석 결과({selected.score}점)를 기준으로 기획서를 검토해요.
+                            {shortName} 분석 결과{selected.score !== null ? `(${selected.score}점)` : ""}를 기준으로 기획서를 검토해요.
                         </span>
                     </>
                 ) : (
@@ -159,27 +159,30 @@ export default function AnalysisLinkWidget({ enabled, onToggle, analyses, loadin
 }
 
 // 점수 링: 75점 이상 청록, 미만 주황
-function ScoreRing({ score }: { score: number }) {
-    const good = score >= 75;
+function ScoreRing({ score }: { score: number | null }) {
+    const hasScore = score !== null;
+    const good = hasScore && score >= 75;
     const r = 22;
     const c = 2 * Math.PI * r;
     return (
         <span className="relative flex h-[52px] w-[52px] shrink-0 items-center justify-center">
             <svg width="52" height="52" viewBox="0 0 52 52" className="-rotate-90" aria-hidden>
                 <circle cx="26" cy="26" r={r} fill="none" stroke={good ? "#dff6f2" : "#fdeccc"} strokeWidth="5" />
-                <circle
-                    cx="26"
-                    cy="26"
-                    r={r}
-                    fill="none"
-                    stroke={good ? "#2bb5a0" : "#f5a524"}
-                    strokeWidth="5"
-                    strokeLinecap="round"
-                    strokeDasharray={c}
-                    strokeDashoffset={c * (1 - Math.min(score, 100) / 100)}
-                />
+                {hasScore && (
+                    <circle
+                        cx="26"
+                        cy="26"
+                        r={r}
+                        fill="none"
+                        stroke={good ? "#2bb5a0" : "#f5a524"}
+                        strokeWidth="5"
+                        strokeLinecap="round"
+                        strokeDasharray={c}
+                        strokeDashoffset={c * (1 - Math.min(score, 100) / 100)}
+                    />
+                )}
             </svg>
-            <span className={`absolute text-[16px] font-bold ${good ? "text-[#13284a]" : "text-[#b7791f]"}`}>{score}</span>
+            <span className={`absolute text-[16px] font-bold ${good ? "text-[#13284a]" : "text-[#b7791f]"}`}>{hasScore ? score : "-"}</span>
         </span>
     )
 }

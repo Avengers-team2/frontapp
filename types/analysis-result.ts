@@ -20,6 +20,7 @@ export interface ScoreItem {
   tone: ScoreTone;
   excluded?: boolean;
   detail?: string; // 점수 근거 한 줄, 점수가 없으면 사유
+  hint?: string; // 점수 방향 설명 (예: 경쟁 환경은 점수가 낮을수록 점포가 많다)
   // 폐업 위험도: 점수 대신 위험도(%)로 보여 준다 (지금 응답에는 없어서 쓰지 않는다)
   risk?: { percent: number; level: string | null };
 }
@@ -28,9 +29,15 @@ export interface ForecastResultView {
   industryCode: string | null;
   title: string; // "상권 · 업종"
   forecastLabel: string | null; // "2026년 1분기 최신 예측 (기준 데이터: 2025년 4분기)"
-  predictedSales: string | null; // "2,540,467,200" (원 단위 콤마)
-  peerAverage: string | null; // "8,597,382" 주변 상권 평균. null 이면 주변 상권 데이터가 없다
-  combinationCount: number;
+  predictedSales: string | null; // "약 81.9억 원"
+  predictedNote: string | null; // 예측 매출 설명
+  actualSales: string | null; // 기준 분기 실제 매출 "약 81.9억 원"
+  actualNote: string | null;
+  seoulRank: string | null; // 서울 순위 설명 문장
+  substituteNote: string | null; // 대체 상권 설명 (결과 상단에 보여 준다)
+  substitutePhrase: string | null; // 설명 안에서 대체 상권을 가리키는 글자 (예: "같은 구 상권(영림시장)")
+  noData: boolean; // 상태가 "데이터 없음": 점수·예측 영역을 숨기고 서울 평균을 보여 준다
+  seoulAverage: { sales: string | null; note: string | null } | null;
   totalScore: number | null; // 총점. null 이면 준비 중
   headline: string;
   description: string;
@@ -45,6 +52,13 @@ export interface ForecastResultView {
 export interface ChartItem {
   label: string;
   value: number;
+}
+
+// 분기별 실제 매출 (분기 합계, 원). 추가 정보(/insights)의 sales_trend
+export interface SalesTrendPoint {
+  quarter: string;
+  sales: number;
+  kind?: string;
 }
 
 // 분기별 개업·폐업 점포 수

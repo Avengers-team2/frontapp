@@ -1,14 +1,15 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react";
-import { loadAreaNotices } from "../_lib/reportJob";
+import { ApiError, loadAreaNotices } from "../_lib/reportJob";
 import { countDiff, getReportResult, isWeak, type ReportResult } from "../_lib/reportExport";
 import Reveal from "../_components/Reveal";
 import ScoreGauge from "../_components/ScoreGauge";
 import ScoreCards from "../_components/ScoreCards";
 import ReportViewer from "../_components/ReportViewer";
 import FixList from "../_components/FixList";
-import ReportError from "../_components/ReportError";
+import FinanceCheckList from "../_components/FinanceCheckList";
+import ReportError, { type ErrorKind } from "../_components/ReportError";
 import AreaFitCard from "../_components/AreaFitCard";
 import PlanScoreCard from "../_components/PlanScoreCard";
 import InsightBand from "../_components/InsightBand";
@@ -22,9 +23,23 @@ type Props = {
 
 type Tab = "original" | "report" | "compare";
 
+// 결과 조회 실패를 원인별로 나눈다 (검토 자체가 실패한 경우는 failed 로 따로 들어온다)
+function resultErrorKind(e: unknown): ErrorKind {
+    if (e instanceof ApiError) {
+        if (e.status === 401) return "auth";
+        if (e.status === 403 || e.status === 404) return "notfound";
+        if (e.status === 409) return "notready";
+        if (e.status === 0) return "network";
+        return "server";
+    }
+    return "server";
+}
+
 export default function ReportExport({ jobId, failed = false }: Props) {
     const [state, setState] = useState<"loading" | "done" | "error">("loading");
     const [data, setData] = useState<ReportResult | null>(null);
+    const [errorKind, setErrorKind] = useState<ErrorKind>("failed");
+    const [reloadKey, setReloadKey] = useState(0); // 다시 불러오기
     const [tab, setTab] = useState<Tab>("report");
     const [areaNotices, setAreaNotices] = useState<string[]>([]);
     const tabsRef = useRef<HTMLDivElement>(null);
@@ -34,22 +49,33 @@ export default function ReportExport({ jobId, failed = false }: Props) {
     }, [jobId]);
 
     useEffect(() => {
-    if (failed) {
-        setState("error");
-        return;
-    }
-    let alive = true;
-    getReportResult(jobId)
-        .then((res) => {
-            if (!alive) return;
-            setData(res);
-            setState("done");
-        })
-        .catch(() => alive && setState("error"));
-    return () => {
-        alive = false;
-    };
-}, [jobId, failed]);
+        if (failed) {
+            setErrorKind("failed");
+            setState("error");
+            return;
+        }
+        if (jobId === null || Number.isNaN(jobId)) {
+            setErrorKind("notfound");
+            setState("error");
+            return;
+        }
+        let alive = true;
+        setState("loading");
+        getReportResult(jobId)
+            .then((res) => {
+                if (!alive) return;
+                setData(res);
+                setState("done");
+            })
+            .catch((e) => {
+                if (!alive) return;
+                setErrorKind(resultErrorKind(e));
+                setState("error");
+            });
+        return () => {
+            alive = false;
+        };
+    }, [jobId, failed, reloadKey]);
 
     const weakItems = data ? data.items.filter((item) => isWeak(item.score)) : [];
     const linked = data?.linkedAnalysis ?? null;
@@ -65,7 +91,7 @@ export default function ReportExport({ jobId, failed = false }: Props) {
         // pt: 헤더 높이 (업로드 화면과 동일)
         <div className="pt-[96px] overflow-x-hidden">
             <section>
-                {state === "error" && <ReportError jobId={jobId} />}
+                {state === "error" && <ReportError jobId={jobId} kind={errorKind} onReload={() => setReloadKey((k) => k + 1)} />}
 
                 {state === "loading" && (
                     <div className="flex flex-col items-center justify-center h-[800px]">
@@ -212,7 +238,16 @@ export default function ReportExport({ jobId, failed = false }: Props) {
                             ) : (
                                 <div className="mt-[42px] flex gap-[66px]">
                                     <ReportViewer data={data} tab={tab} />
-                                    <FixList fixes={data.fixes} />
+                                    <div className="flex-1 min-w-[420px]">
+                                        <FixList fixes={data.fixes} />
+                                        {tab === "report" && (
+                                            <FinanceCheckList
+                                                checks={data.financeChecks}
+                                                fileType={data.fileType}
+                                                onOpenOriginal={() => setTab("original")}
+                                            />
+                                        )}
+                                    </div>
                                 </div>
                             )}
                         </Reveal>

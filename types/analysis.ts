@@ -9,6 +9,17 @@ export interface AnalysisItemScore {
   사유: string | null;
 }
 
+export interface SubstituteArea {
+  선택_상권_코드: string;
+  계산_상권_코드: string;
+  계산_상권_이름: string | null;
+  계산_상권_중심: { lat: number; lng: number } | null; // 지도를 옮길 위치
+  폴리곤_API: string; // 계산 상권 폴리곤 (/analyses/areas/{코드}/polygon)
+  범위: string;
+  거리_km: number;
+  설명: string | null;
+}
+
 export interface AnalysisRunResult {
   상태: "정상" | "데이터 없음";
   상권_코드: number;
@@ -16,7 +27,13 @@ export interface AnalysisRunResult {
   예측_분기: string | null; // "2026년 1분기"
   기준_데이터: string | null; // "2025년 4분기"
   예측_매출_합계: number | null; // 원
-  주변_평균: number | null; // 원. null 이면 주변 상권 데이터가 없다
+  주변_평균: number | null; // 원. 지금은 화면에 쓰지 않는다
+  예측_매출_설명?: string | null;
+  기준_분기_실제_매출?: number | null; // 원. 같은 업종 실제 매출 (기준 분기 = 최근 3개월)
+  기준_분기_실제_매출_설명?: string | null;
+  대체_상권?: SubstituteArea | null; // 선택한 상권에 데이터가 없을 때 대신 계산한 상권
+  서울_평균_매출?: { 금액: number | null; 설명: string | null } | null; // 상태가 "데이터 없음"일 때 예측 자리에 보여 준다
+  서울_상위?: { 순위: number; 전체: number; 상위_퍼센트: number; 설명: string } | null;
   선택_조합_수: number;
   점수: number | null; // 총점. 아직 기준이 없어 null
   항목별_점수?: AnalysisItemScore[];

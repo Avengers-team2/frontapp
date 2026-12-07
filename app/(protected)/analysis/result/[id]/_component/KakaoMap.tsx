@@ -2,20 +2,20 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useRef, useState } from "react";
-import type { AreaLocateItem, StoreItem } from "@/api/analysis/analysis.api";
+import { locateAreas, type AreaLocateItem, type KakaoPoint, type StoreItem } from "@/api/analysis/analysis.api";
 import { loadKakaoSdk, type PlacePoint } from "@/lib/kakaoMap";
 
 // 상권 폴리곤 스타일. 색·투명도를 바꾸려면 여기만 고치면 된다.
 const POLYGON_STYLE = {
-  fillColor: "#0B7468",
-  fillOpacity: 0.25,
+  fillColor: "#7FD8CC",
+  fillOpacity: 0.45,
   strokeColor: "#0B7468",
   strokeStyle: "dash",
   strokeWeight: 3,
   strokeOpacity: 1,
 };
 // 여러 상권이 같이 보일 때 선택되지 않은 상권은 연하게
-const POLYGON_DIM_STYLE = { ...POLYGON_STYLE, fillOpacity: 0.08, strokeOpacity: 0.5, strokeWeight: 2 };
+const POLYGON_DIM_STYLE = { ...POLYGON_STYLE, fillOpacity: 0.12, strokeOpacity: 0.6, strokeWeight: 2 };
 
 // 상권이 아닌 위치를 검색했을 때 주변을 대충 둘러 보여주는 원
 const AROUND_RADIUS_M = 300;
@@ -27,6 +27,41 @@ const AROUND_STYLE = {
   fillColor: "#64748B",
   fillOpacity: 0.1,
 };
+
+// 대체 상권 (선택한 상권에 데이터가 없어 대신 계산한 상권): 주황색
+const ALT_POLYGON_STYLE = {
+  fillColor: "#FFC08A",
+  fillOpacity: 0.35,
+  strokeColor: "#F59A5A",
+  strokeStyle: "dash",
+  strokeWeight: 3,
+  strokeOpacity: 1,
+};
+const NO_AREAS: AreaLocateItem[] = [];
+
+// 폴리곤 위에 올렸을 때 상권 이름 툴팁 (주변 상권 호버 글자표와 같은 모양, 상권 중심에 띄운다)
+function setTip(ref: { current: any }, kakao: any, map: any, text: string, lat: number, lng: number) {
+  ref.current?.setMap(null);
+  const el = document.createElement("div");
+  el.className = "pointer-events-none whitespace-nowrap rounded-md bg-white/95 px-2 py-1 text-xs font-bold text-ink-800 shadow ring-1 ring-line";
+  el.textContent = text; // textContent 로 넣어 HTML 로 해석되지 않게 한다
+  ref.current = new kakao.maps.CustomOverlay({ map, position: new kakao.maps.LatLng(lat, lng), content: el, yAnchor: 0.5, zIndex: 6 });
+}
+function clearTip(ref: { current: any }) {
+  ref.current?.setMap(null);
+  ref.current = null;
+}
+
+// 마우스를 올린 자리의 상권 범위를 회색으로 잠깐 보여 준다 (확인용. 분석 대상으로 고르지 않는다)
+const HOVER_STYLE = {
+  fillColor: "#9CA3AF",
+  fillOpacity: 0.28,
+  strokeColor: "#6B7280",
+  strokeStyle: "solid",
+  strokeWeight: 2,
+  strokeOpacity: 0.85,
+};
+const HOVER_DELAY_MS = 50; // 멈춘 뒤 이만큼 있다가 조회 (너무 짧으면 지나가는 것마다 요청이 간다)
 
 // ── 점포 마커 ──
 // 일반 점포는 검은 점(흰 테두리 + 바깥 링), 프랜차이즈는 주황 헤일로 + 주황 마름모로 구분한다. 크기는 줌과 상관없이 px 고정.
@@ -98,6 +133,19 @@ function buildStoreCard(store: StoreItem, onClose: () => void): HTMLElement {
 
 type StoreGroups = { same: StoreItem[]; franchise: StoreItem[] };
 
+// 점(lat, lng)이 고리 안에 있는지 (ray casting)
+function pointInRing(ring: KakaoPoint[], lat: number, lng: number): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i];
+    const b = ring[j];
+    if (a.lat > lat !== b.lat > lat && lng < ((b.lng - a.lng) * (lat - a.lat)) / (b.lat - a.lat) + a.lng) inside = !inside;
+  }
+  return inside;
+}
+const inArea = (area: AreaLocateItem, lat: number, lng: number) =>
+  area.kakao_polygons.some((rings) => !!rings[0] && pointInRing(rings[0], lat, lng));
+
 type Props = {
   point: PlacePoint | null; // 검색한 위치 (마커)
   showAround?: boolean; // 검색한 위치 주변을 원으로 표시 (상권 밖일 때)
@@ -105,11 +153,13 @@ type Props = {
   selectedCode: string | null; // 강조할 상권
   onSelect?: (code: string) => void; // 폴리곤 클릭
   stores?: StoreGroups | null; // 선택 업종의 점포 (일반 · 프랜차이즈)
+  altAreas?: AreaLocateItem[]; // 대체 상권 (주황색으로 그린다)
+  focus?: { lat: number; lng: number } | null; // 있으면 이 위치로 지도 중심을 옮긴다
 };
 
 type Drawn = { code: string; polygons: any[] };
 
-export default function KakaoMap({ point, showAround = false, areas, selectedCode, onSelect, stores }: Props) {
+export default function KakaoMap({ point, showAround = false, areas, selectedCode, onSelect, stores, altAreas = NO_AREAS, focus = null }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const markerRef = useRef<any>(null);
@@ -120,6 +170,14 @@ export default function KakaoMap({ point, showAround = false, areas, selectedCod
   const storeCardRef = useRef<any>(null);
   const onSelectRef = useRef(onSelect);
   const [ready, setReady] = useState(false);
+  const areasRef = useRef<AreaLocateItem[]>(areas);
+  const selectedRef = useRef<string | null>(selectedCode);
+  const hoverPolyRef = useRef<any[]>([]);
+  const hoverShownRef = useRef<AreaLocateItem | null>(null);
+  const hoverLabelRef = useRef<any>(null);
+  const hoverCacheRef = useRef<Map<string, AreaLocateItem>>(new Map());
+  const altDrawnRef = useRef<any[]>([]);
+  const tipRef = useRef<any>(null);
 
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -153,6 +211,7 @@ export default function KakaoMap({ point, showAround = false, areas, selectedCod
     circleRef.current = null;
     drawnRef.current.forEach((d) => d.polygons.forEach((p) => p.setMap(null)));
     drawnRef.current = [];
+    clearTip(tipRef);
 
     const bounds = new kakao.maps.LatLngBounds();
 
@@ -180,17 +239,149 @@ export default function KakaoMap({ point, showAround = false, areas, selectedCod
           ...POLYGON_DIM_STYLE,
         });
         kakao.maps.event.addListener(polygon, "click", () => onSelectRef.current?.(area.code));
+        kakao.maps.event.addListener(polygon, "mouseover", () => setTip(tipRef, kakao, map, area.name, area.center_lat, area.center_lng));
+        kakao.maps.event.addListener(polygon, "mouseout", () => clearTip(tipRef));
         return polygon;
       });
       drawnRef.current.push({ code: area.code, polygons });
     });
 
-    if (areas.length > 0 || (point && showAround)) map.setBounds(bounds);
+    // 대체 상권(주황)과 선택 상권(파랑)이 함께 보이도록 두 영역과 계산 상권 중심을 모두 담는다
+    altAreas.forEach((area) =>
+      area.kakao_polygons.forEach((rings) => rings[0]?.forEach((p) => bounds.extend(new kakao.maps.LatLng(p.lat, p.lng)))),
+    );
+    if (focus) bounds.extend(new kakao.maps.LatLng(focus.lat, focus.lng));
+    // 오른쪽 결과 패널(lg 이상, 약 500px)에 가려지지 않도록 오른쪽 여백을 둔다
+    const padRight = (containerRef.current?.clientWidth ?? 0) >= 1024 ? 520 : 40;
+    if (areas.length > 0 || altAreas.length > 0 || focus || (point && showAround)) map.setBounds(bounds, 60, padRight, 60, 60);
     else if (point) {
       map.setCenter(new kakao.maps.LatLng(point.lat, point.lng));
       map.setLevel(4);
     }
-  }, [ready, point, showAround, areas]);
+  }, [ready, point, showAround, areas, focus, altAreas]);
+
+  // 대체 상권 폴리곤 (주황색)
+  useEffect(() => {
+    if (!ready) return;
+    const kakao = window.kakao;
+    const map = mapRef.current;
+    altDrawnRef.current.forEach((p) => p.setMap(null));
+    altDrawnRef.current = altAreas.flatMap((area) =>
+      area.kakao_polygons.map((rings) => {
+        const polygon = new kakao.maps.Polygon({
+          map,
+          path: rings.map((ring) => ring.map((p) => new kakao.maps.LatLng(p.lat, p.lng))),
+          ...ALT_POLYGON_STYLE,
+        });
+        kakao.maps.event.addListener(polygon, "mouseover", () => setTip(tipRef, kakao, map, area.name, area.center_lat, area.center_lng));
+        kakao.maps.event.addListener(polygon, "mouseout", () => clearTip(tipRef));
+        return polygon;
+      }),
+    );
+    return () => {
+      altDrawnRef.current.forEach((p) => p.setMap(null));
+      altDrawnRef.current = [];
+      clearTip(tipRef);
+    };
+  }, [ready, altAreas]);
+
+  useEffect(() => {
+    areasRef.current = areas;
+    selectedRef.current = selectedCode;
+  }, [areas, selectedCode]);
+
+  // 마우스 호버: 멈춘 자리의 상권 범위를 회색으로 보여 준다. 데이터가 없는 상권도 포함한다.
+  useEffect(() => {
+    if (!ready) return;
+    const kakao = window.kakao;
+    const map = mapRef.current;
+    const container = containerRef.current;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const clearHover = () => {
+      hoverPolyRef.current.forEach((p) => p.setMap(null));
+      hoverPolyRef.current = [];
+      hoverLabelRef.current?.setMap(null);
+      hoverLabelRef.current = null;
+      hoverShownRef.current = null;
+    };
+    const showOrClear = (area: AreaLocateItem) => {
+      const drawn = areasRef.current.some((a) => a.code === area.code);
+      if (drawn || area.code === selectedRef.current) return clearHover();
+      if (hoverShownRef.current?.code === area.code) return;
+      clearHover();
+      hoverShownRef.current = area;
+      hoverPolyRef.current = area.kakao_polygons.map((rings) =>
+        new kakao.maps.Polygon({
+          map,
+          path: rings.map((ring) => ring.map((p) => new kakao.maps.LatLng(p.lat, p.lng))),
+          clickable: false,
+          ...HOVER_STYLE,
+        }),
+      );
+      // 상권 이름: 상권 중심에 작은 글자표 (textContent 로 넣어 HTML 로 해석되지 않게 한다)
+      const tag = document.createElement("div");
+      tag.className = "pointer-events-none whitespace-nowrap rounded-md bg-white/95 px-2 py-1 text-xs font-bold text-ink-800 shadow ring-1 ring-line";
+      tag.textContent = area.name;
+      hoverLabelRef.current = new kakao.maps.CustomOverlay({
+        map,
+        position: new kakao.maps.LatLng(area.center_lat, area.center_lng),
+        content: tag,
+        yAnchor: 0.5,
+        zIndex: 5,
+      });
+    };
+
+    // 움직이는 동안에도 일정 간격마다 조회한다 (멈출 때까지 기다리지 않는다). 응답은 커서가 아직 그 상권 안에 있을 때만 보여 준다.
+    let latest: { lat: number; lng: number } | null = null;
+
+    const request = async (lat: number, lng: number) => {
+      try {
+        const res = await locateAreas(lat, lng);
+        const hit = res.matched === "inside" ? res.items[0] : undefined;
+        if (!hit) {
+          const shown = hoverShownRef.current;
+          if (latest && (!shown || !inArea(shown, latest.lat, latest.lng))) clearHover();
+          return;
+        }
+        hoverCacheRef.current.set(hit.code, hit);
+        if (latest && inArea(hit, latest.lat, latest.lng)) showOrClear(hit);
+      } catch {
+        // 조회 실패는 무시 (다음 움직임에서 다시 조회한다)
+      }
+    };
+
+    const onMove = (e: any) => {
+      const lat = e.latLng.getLat();
+      const lng = e.latLng.getLng();
+      latest = { lat, lng };
+      const shown = hoverShownRef.current;
+      if (shown && inArea(shown, lat, lng)) return;
+      const cached = [...hoverCacheRef.current.values()].find((a) => inArea(a, lat, lng));
+      if (cached) return showOrClear(cached);
+      if (!timer) {
+        timer = setTimeout(() => {
+          timer = undefined;
+          if (latest) request(latest.lat, latest.lng);
+        }, HOVER_DELAY_MS);
+      }
+    };
+    const onLeave = () => {
+      latest = null;
+      clearTimeout(timer);
+      timer = undefined;
+      clearHover();
+    };
+
+    kakao.maps.event.addListener(map, "mousemove", onMove);
+    container?.addEventListener("mouseleave", onLeave);
+    return () => {
+      kakao.maps.event.removeListener(map, "mousemove", onMove);
+      container?.removeEventListener("mouseleave", onLeave);
+      clearTimeout(timer);
+      clearHover();
+    };
+  }, [ready]);
 
   // 선택된 상권만 진하게
   useEffect(() => {

@@ -5,6 +5,9 @@ import { useEffect, useState } from "react";
 type Props = {
     fileName: string;
     status: ReportJobStatus;
+    isImage?: boolean;            // 이미지 파일이면 예상 시간 안내가 달라진다
+    notice?: string | null;       // 상태 확인이 멈췄을 때 안내
+    onRetryPoll?: () => void;     // 다시 확인하기
     onCancel: () => void;
 };
 
@@ -18,12 +21,21 @@ const CURRENT: Record<ReportJobStatus, number> = {
     FAILED: 0,
 };
 
-// 예상 소요 시간 안내 (모델 모드 실측: 업로드 → 결과 약 15초, Gemini 재무 추출이 느릴 때를 감안)
-const ESTIMATE_TEXT = "보통 30초 안팎 걸려요";
-const SLOW_SECONDS = 90; // 이 시간을 넘으면 '조금 더 걸리고 있어요' 안내
+// 예상 소요 시간 안내. 이미지는 글자 인식(OCR) 때문에 PDF·DOCX보다 오래 걸린다
+const ESTIMATE_TEXT = "보통 30초~1분 걸려요";
+const ESTIMATE_IMAGE_TEXT = "이미지는 글자를 읽는 시간 때문에 보통 2~5분 걸려요";
+
+// 오래 걸릴 때 경과 시간별 안내
+function slowText(seconds: number): string | null {
+    if (seconds >= 600) return "10분이 넘었어요. 문제가 생겼을 수 있어요. 화면을 닫고 마이페이지에서 상태를 확인하거나, 다시 업로드해 주세요.";
+    if (seconds >= 300) return "5분 넘게 걸리고 있어요. 화면을 닫아도 분석은 계속되고, 마이페이지에서 결과를 볼 수 있어요.";
+    if (seconds >= 180) return "3분이 넘었어요. 파일이 크거나 AI 서버가 붐비면 더 걸릴 수 있어요.";
+    if (seconds >= 90) return "요청이 많아 조금 더 걸리고 있어요.";
+    return null;
+}
 
 // 경과 시간 (컴포넌트 밖에 두어야 상태 조회 때마다 0초로 초기화되지 않는다)
-function ElapsedTime({ running }: { running: boolean }) {
+function ElapsedTime({ running, isImage }: { running: boolean; isImage: boolean }) {
     const [seconds, setSeconds] = useState(0);
 
     useEffect(() => {
@@ -34,19 +46,16 @@ function ElapsedTime({ running }: { running: boolean }) {
 
     const m = Math.floor(seconds / 60);
     const s = String(seconds % 60).padStart(2, "0");
-    const slow = seconds >= SLOW_SECONDS;
 
     return (
-        <p className="mt-[6px] text-[14px] leading-[1.5] text-[#8a94a6]">
-            {slow
-                ? "요청이 많아 조금 더 걸리고 있어요. 창을 닫아도 마이페이지에서 결과를 볼 수 있어요."
-                : ESTIMATE_TEXT}
-            <span className="ml-[8px] font-semibold text-[#0b7468] tabular-nums">경과 시간 {m}:{s}</span>
+        <p className="mt-[4px] text-[13px] leading-[1.5] text-[#8a94a6]">
+            {slowText(seconds) ?? (isImage ? ESTIMATE_IMAGE_TEXT : ESTIMATE_TEXT)}
+            <span className="ml-[6px] font-semibold text-[#0b7468] tabular-nums">경과 시간 {m}:{s}</span>
         </p>
     );
 }
 
-export default function ReviewProgressModal({ fileName, status, onCancel }: Props) {
+export default function ReviewProgressModal({ fileName, status, isImage = false, notice = null, onRetryPoll, onCancel }: Props) {
     const current = CURRENT[status];
 
     const steps = [
@@ -82,42 +91,42 @@ export default function ReviewProgressModal({ fileName, status, onCancel }: Prop
                     30% { opacity: 1; }
                 }
             `}</style>
-            <div className="w-[912px] p-[48px] pb-[64px] rounded-[24px] bg-white shadow-[0_30px_80px_rgba(7,16,31,0.3)]">
+            <div className="w-[684px] p-[36px] pb-[48px] rounded-[18px] bg-white shadow-[0_30px_80px_rgba(7,16,31,0.3)]">
                 {/* 상단 */}
-                <div className="flex items-center gap-[29px]">
-                    <div className="shrink-0 flex items-center justify-center w-[77px] h-[77px] rounded-[20px] bg-[#eaf8f6]">
-                        <svg className="w-[36px] h-[36px] animate-spin" viewBox="0 0 36 36" fill="none">
+                <div className="flex items-center gap-[22px]">
+                    <div className="shrink-0 flex items-center justify-center w-[58px] h-[58px] rounded-[16px] bg-[#eaf8f6]">
+                        <svg className="w-[28px] h-[28px] animate-spin" viewBox="0 0 36 36" fill="none">
                             <circle cx="18" cy="18" r="14" stroke="#0b7468" strokeOpacity="0.15" strokeWidth="3.5" />
                             <path d="M32 18a14 14 0 0 0-14-14" stroke="#0b7468" strokeWidth="3.5" strokeLinecap="round" />
                         </svg>
                     </div>
                     <div>
-                        <p className="text-[34px] font-bold leading-[1.5] text-[#111]">AI 검토 중이에요</p>
-                        <p className="text-[20px] leading-[1.5] text-[#6b6b6b]">완료되면 검토 결과 화면으로 넘어가요.</p>
+                        <p className="text-[26px] font-bold leading-[1.5] text-[#111]">AI 검토 중이에요</p>
+                        <p className="text-[16px] leading-[1.5] text-[#6b6b6b]">완료되면 검토 결과 화면으로 넘어가요.</p>
                         {/* 예상 소요 시간 · 경과 시간 */}
-                        <ElapsedTime running={status !== "COMPLETED" && status !== "FAILED"} />
+                        <ElapsedTime running={status !== "COMPLETED" && status !== "FAILED"} isImage={isImage} />
                     </div>
                 </div>
 
-                <div className="mt-[34px] h-[1.2px] bg-[#e6ebf1]" />
+                <div className="mt-[26px] h-[1.2px] bg-[#e6ebf1]" />
 
-                <p className="mt-[28px] text-[18px] font-semibold leading-[1.5] text-[#6b6b6b]">검토 진행 단계</p>
+                <p className="mt-[22px] text-[14px] font-semibold leading-[1.5] text-[#6b6b6b]">검토 진행 단계</p>
 
                 {/* 단계 목록 */}
-                <ul className="mt-[14px]">
+                <ul className="mt-[10px]">
                     {steps.map((step, i) => {
                         const state = i < current ? "done" : i === current ? "active" : "wait";
 
                         return (
                             <li
                                 key={step.title}
-                                className={`flex items-center h-[110px] px-[24px] rounded-[14px] transition-colors duration-500 ${
+                                className={`flex items-center h-[82px] px-[18px] rounded-[10px] transition-colors duration-500 ${
                                     state === "active" ? "bg-[#eaf8f6]" : "border-t-[1.2px] border-[#e3e3e3]"
                                 }`}
                             >
                                 {/* 동그라미 */}
                                 <span
-                                    className={`shrink-0 flex items-center justify-center w-[44px] h-[44px] rounded-full text-[19px] font-bold transition-colors duration-500 ${
+                                    className={`shrink-0 flex items-center justify-center w-[34px] h-[34px] rounded-full text-[14px] font-bold transition-colors duration-500 ${
                                         state === "done"
                                             ? "bg-[#111] text-white"
                                             : state === "active"
@@ -128,10 +137,10 @@ export default function ReviewProgressModal({ fileName, status, onCancel }: Prop
                                    {state === "done" ? (
                                          "✓"
                                 ) : state === "active" ? (
-                                    <span className="flex items-center gap-[3px]">
-                                        <span className="w-[6px] h-[6px] rounded-full bg-current animate-[report-dot-blink_1.2s_linear_infinite]" style={{ animationDelay: "0s" }} />
-                                        <span className="w-[6px] h-[6px] rounded-full bg-current animate-[report-dot-blink_1.2s_linear_infinite]" style={{ animationDelay: "-0.8s" }} />
-                                        <span className="w-[6px] h-[6px] rounded-full bg-current animate-[report-dot-blink_1.2s_linear_infinite]" style={{ animationDelay: "-0.4s" }} />
+                                    <span className="flex items-center gap-[2px]">
+                                        <span className="w-[4px] h-[4px] rounded-full bg-current animate-[report-dot-blink_1.2s_linear_infinite]" style={{ animationDelay: "0s" }} />
+                                        <span className="w-[4px] h-[4px] rounded-full bg-current animate-[report-dot-blink_1.2s_linear_infinite]" style={{ animationDelay: "-0.8s" }} />
+                                        <span className="w-[4px] h-[4px] rounded-full bg-current animate-[report-dot-blink_1.2s_linear_infinite]" style={{ animationDelay: "-0.4s" }} />
                                     </span>
                                 ) : (
                                     i + 1
@@ -139,14 +148,14 @@ export default function ReviewProgressModal({ fileName, status, onCancel }: Prop
                                 </span>
 
                                 {/* 내용 */}
-                                <div className="ml-[24px]">
-                                    <p className="text-[22px] font-semibold leading-[1.5] text-[#111]">{step.title}</p>
-                                    <p className="mt-[3px] text-[18px] leading-[1.5] text-[#6b6b6b]">{step[state] || step.active}</p>
+                                <div className="ml-[18px]">
+                                    <p className="text-[16px] font-semibold leading-[1.5] text-[#111]">{step.title}</p>
+                                    <p className="mt-[2px] text-[14px] leading-[1.5] text-[#6b6b6b]">{step[state] || step.active}</p>
                                 </div>
 
                                 {/* 상태 */}
                                 <span
-                                    className={`ml-auto text-[18px] font-semibold ${
+                                    className={`ml-auto text-[14px] font-semibold ${
                                         state === "active" ? "text-[#0b7468]" : "text-[#6b6b6b]"
                                     }`}
                                 >
@@ -157,13 +166,29 @@ export default function ReviewProgressModal({ fileName, status, onCancel }: Prop
                     })}
                 </ul>
 
-                {/* 나중에 확인 */}
+                {/* 상태 확인이 멈췄을 때 */}
+                {notice && (
+                    <div className="mt-[18px] rounded-[10px] bg-[#fff4df] px-[18px] py-[14px] text-[14px] leading-[1.5] text-[#8a5a0b]">
+                        <p>{notice}</p>
+                        {onRetryPoll && (
+                            <button
+                                type="button"
+                                onClick={onRetryPoll}
+                                className="mt-[8px] h-[32px] px-[14px] rounded-full bg-[#13284a] text-[13px] font-semibold text-white cursor-pointer hover:bg-[#1d3a66]"
+                            >
+                                다시 확인하기
+                            </button>
+                        )}
+                    </div>
+                )}
+
+                {/* 화면 닫기 (분석은 서버에서 계속된다) */}
                 <button
                     type="button"
                     onClick={onCancel}
-                    className="block mx-auto mt-[24px] h-[40px] px-[18px] rounded-full border border-[#d5dae2] bg-transparent text-[14px] font-medium text-[#5b6b85] cursor-pointer transition-colors hover:border-[#13284a] hover:text-[#13284a] hover:bg-[#f4f6f9]"
+                    className="block mx-auto mt-[18px] h-[30px] px-[14px] rounded-full border border-[#d5dae2] bg-transparent text-[13px] font-medium text-[#5b6b85] cursor-pointer transition-colors hover:border-[#13284a] hover:text-[#13284a] hover:bg-[#f4f6f9]"
                 >
-                    ← 분석 취소
+                    ← 화면 닫기 (분석은 계속돼요)
                 </button>
             </div>
         </ModalShell>

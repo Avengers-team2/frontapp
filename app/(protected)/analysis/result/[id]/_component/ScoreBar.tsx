@@ -36,6 +36,7 @@ interface ScoreBarProps {
   tone?: ScoreTone;
   excluded?: boolean; // 입력하지 않아 계산에서 빠진 항목
   detail?: string; // 점수 근거 한 줄 (서버가 준 문장)
+  hint?: string; // 점수 방향 설명
   risk?: { percent: number; level: string | null }; // 폐업 위험도 (있으면 점수 대신 위험도로 그린다)
   inView?: boolean; // 화면에 들어왔는지 (들어오면 막대가 차오른다)
   index?: number; // 목록에서의 순서 (차오르는 지연에 쓴다)
@@ -51,7 +52,7 @@ const FILL_MS = 900;
 const GRADE = {
   strong: { name: "강점", badge: "bg-point-blue-50 text-point-blue", bar: "bg-linear-to-r from-point-blue to-point-blue-light" },
   normal: { name: "보통", badge: "bg-sub-50 text-sub-700", bar: "bg-point-mint" },
-  weak: { name: "보완 필요", badge: "bg-warning/20 text-warning-text", bar: "bg-warning" },
+  weak: { name: "보완 필요", badge: "bg-danger-bg text-danger-strong", bar: "bg-danger-strong" },
 } as const;
 
 // 폐업 위험도 등급별 배지·막대 색 (높음 빨강 · 보통 노랑 · 낮음 초록)
@@ -95,6 +96,7 @@ export default function ScoreBar({
   tone = "default",
   excluded = false,
   detail,
+  hint,
   risk,
   inView = true,
   index = 0,
@@ -189,7 +191,8 @@ export default function ScoreBar({
           delayClass={replay === 0 ? BAR_DELAY[Math.min(index, BAR_DELAY.length - 1)] : "delay-0"}
         />
       </div>
-      {detail && <p className="text-xs leading-relaxed text-ink-500">{detail}</p>}
+      {/* 근거 문장과 설명 문장은 한 문단으로 이어 붙인다 */}
+      {(detail || hint) && <p className="text-xs leading-relaxed text-ink-500">{[detail, hint].filter(Boolean).join(" ")}</p>}
     </div>
   );
 }

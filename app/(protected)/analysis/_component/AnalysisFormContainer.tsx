@@ -7,14 +7,9 @@ import { toLoginHref } from "@/lib/loginRedirect";
 import { useForm, useWatch } from "react-hook-form";
 import { ApiError, createAnalysisInput, type AnalysisInputCreateRequest } from "@/api/analysis/analysis.api";
 import {
-    AnalysisFormValues, DEFAULT_VALUES, FORM_DRAFT_KEY, FORM_RESTORE_KEY, FRANCHISE_OPTIONS, MAX_ANALYSES,
-    OPERATING_DAYS, OPERATING_TIMES, SECTIONS, STORE_SIZES, TARGET_AGE_OPTIONS, TARGET_GENDERS,
+    AnalysisFormValues, AnalysisBatchItem, DEFAULT_VALUES, FORM_BATCH_KEY, FORM_DRAFT_KEY, FORM_RESTORE_KEY, MAX_ANALYSES,
+    OPERATING_DAYS, OPERATING_TIMES, SECTIONS, STORE_SIZES, TARGET_AGE_OPTIONS, TARGET_AGES, TARGET_GENDERS,
 } from "./analysis.data";
-
-// 성별 버튼 글자. 값(서버에 보내는 글자)은 그대로 "상관없음" 등이다.
-const TARGET_GENDER_LABELS: Record<string, string> = {
-    상관없음: "전체",
-};
 
 // 연령대 버튼 안에 나이 범위를 함께 보여 준다. 값(서버에 보내는 글자)은 그대로 "청년" 등이다.
 const TARGET_AGE_LABELS: Record<string, string> = {
@@ -40,15 +35,14 @@ const REQUIRED_TOTAL = SECTIONS.filter((s) => s.required).length;
 // 채워야 하는 칸들 (화면 순서대로). missing 이면 버튼을 눌렀을 때 흔들리고 그 칸으로 이동한다
 function getFields(v: AnalysisFormValues) {
     return [
-        // 필수는 상권, 업종, 성별 셋뿐이다. 나머지는 비워도 보낼 수 있어서 빠짐 표시를 하지 않는다.
+        // 전부 필수다. 빠진 칸은 버튼을 눌렀을 때 흔들리고 그 칸으로 이동한다.
         { name: "area", section: "area", message: "상권을 검색해서 선택해 주세요.", missing: v.areaCode === "" },
         { name: "industry", section: "industry", message: "업종 소분류를 선택해 주세요.", missing: v.industryCode === "" },
-        { name: "franchise", section: "franchise", message: "", missing: false },
         { name: "deposit", section: "budget", message: "예산 최대를 1만원 이상으로 입력해 주세요.", missing: !(v.depositMax >= 1) },
-        { name: "size", section: "size", message: "", missing: false },
-        { name: "time", section: "time", message: "", missing: false },
-        { name: "days", section: "time", message: "", missing: false },
-        { name: "ages", section: "target", message: "", missing: false },
+        { name: "size", section: "size", message: "매장 규모를 선택해 주세요.", missing: v.storeSize === "" },
+        { name: "time", section: "time", message: "운영 시간을 선택해 주세요.", missing: v.operatingTimes.length === 0 },
+        { name: "days", section: "time", message: "운영 요일을 선택해 주세요.", missing: v.operatingDays.length === 0 },
+        { name: "ages", section: "target", message: "타깃 연령대를 선택해 주세요.", missing: v.targetAges.length === 0 },
         { name: "gender", section: "target", message: "타깃 성별을 선택해 주세요.", missing: v.targetGenders.length === 0 },
     ] as const;
 }
@@ -92,11 +86,10 @@ function summaryLines(v: AnalysisFormValues) {
     const values: Record<string, string> = {
         area: v.areaName,
         industry: v.industryName,
-        franchise: v.isFranchise,
         budget: v.depositMax > 0 ? `${money(v.depositMin)}원 ~ ${money(v.depositMax)}원` : "",
         size: size ? `${size.label} (${size.desc})` : "",
         time: [time, days].filter(Boolean).join(" / "),
-        target: [v.targetAges.join(" · "), v.targetGenders.join(" · ")].filter(Boolean).join(" / "),
+        target: [v.targetAges.includes("상관없음") ? "전체" : v.targetAges.join(" · "), v.targetGenders.includes("상관없음") ? "전체" : v.targetGenders.join(" · ")].filter(Boolean).join(" / "),
     };
     return SECTIONS.filter((s) => s.required || values[s.id]).map((s) => ({ label: s.label, value: values[s.id] ?? "" }));
 }
@@ -106,11 +99,14 @@ function toAges(ages: string[]): string[] | "상관없음" {
     return ages.length === 0 || ages.includes("상관없음") ? "상관없음" : ages;
 }
 
-// 연령대 칩: "상관없음"을 고르면 나머지는 풀리고, 다른 연령을 고르면 "상관없음"은 풀린다
-function pickWithAll(prev: string[], next: string[]): string[] {
-    const added = next.filter((a) => !prev.includes(a));
-    if (added.includes("상관없음")) return ["상관없음"];
-    return next.filter((a) => a !== "상관없음");
+// 연령대: 세 연령을 모두 고르면 "상관없음"(전체)도 함께 켠다 (다른 섹션의 전체 버튼과 같은 동작)
+function withAllAges(next: string[]): string[] {
+    return TARGET_AGES.every((a) => next.includes(a)) ? ["상관없음", ...TARGET_AGES] : next;
+}
+
+// 성별: 남성과 여성을 모두 고르면 "상관없음"(전체)도 함께 켠다 (연령대와 같은 방식)
+function withAllGenders(next: string[]): string[] {
+    return ["남성", "여성"].every((g) => next.includes(g)) ? ["상관없음", "남성", "여성"] : next;
 }
 
 // 타깃 성별: 남성과 여성을 둘 다 고르거나 "전체"를 고르면 "상관없음", 하나만 고르면 그 값을 보낸다
@@ -119,7 +115,7 @@ function toGender(genders: string[]): string {
     return genders[0] ?? "";
 }
 
-// 명세 키 이름 그대로 보낸다. 계산에 안 쓰는 값(예산·규모·목적·프랜차이즈)도 값만 보낸다.
+// 명세 키 이름 그대로 보낸다. 계산에 안 쓰는 값(예산·규모·목적)도 값만 보낸다.
 function toPayload(v: AnalysisFormValues): AnalysisInputCreateRequest {
     return {
         "상권_코드": Number(v.areaCode),
@@ -132,7 +128,6 @@ function toPayload(v: AnalysisFormValues): AnalysisInputCreateRequest {
         "예산_최대": v.depositMax,
         "매장_규모": v.storeSize,
         "분석_목적": v.businessStatus,
-        "프랜차이즈_여부": v.isFranchise,
     };
 }
 
@@ -145,7 +140,6 @@ function restoreDraft(saved: Partial<AnalysisFormValues>): AnalysisFormValues {
         operatingDays: merged.operatingDays.filter((d) => OPERATING_DAYS.includes(d)),
         targetAges: merged.targetAges.filter((a) => TARGET_AGE_OPTIONS.includes(a)),
         targetGenders: merged.targetGenders.filter((g) => TARGET_GENDERS.includes(g)),
-        isFranchise: FRANCHISE_OPTIONS.includes(merged.isFranchise) ? merged.isFranchise : "아니오",
         businessStatus: "", // 분석 목적 입력 화면을 없앴다 (서버에는 빈 값을 보낸다)
     };
 }
@@ -244,20 +238,24 @@ export default function AnalysisFormContainer() {
         const finish = () => {
             setAnalyses(snapshot);
             setCollapsed(true);
-            setMotion("hidden");
             setMarkedNames([]);
-            window.setTimeout(() => {
-                switching.current = false;
-                syncDock();
-            }, 600);
+            setMotion("hidden");
         };
         switching.current = true;
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
             finish();
+            switching.current = false;
             return;
         }
+        // 1) 입력 폼이 세로로 쓰윽 접힌다 (헤더는 그대로)  2) 접힌 뒤에 요약 줄로 바뀐다
         setMotion("closing");
-        window.setTimeout(finish, 350);
+        window.setTimeout(() => {
+            finish();
+            window.setTimeout(() => {
+                switching.current = false;
+                syncDock();
+            }, 300);
+        }, 400);
     };
     const list = collapsed ? analyses : analyses.map((a, i) => (i === openIndex ? values : a));
 
@@ -387,6 +385,19 @@ export default function AnalysisFormContainer() {
                 ids.push(input_id);
             }
             const input_id = ids[0];
+            // 한 번에 만든 분석들을 결과 화면의 탭으로 보여 주려고 남긴다
+            try {
+                const batch: AnalysisBatchItem[] = all.map((v, i) => ({
+                    id: String(ids[i]),
+                    areaCode: v.areaCode,
+                    areaName: v.areaName,
+                    industryName: v.industryName,
+                    industryCode: v.industryCode,
+                }));
+                sessionStorage.setItem(FORM_BATCH_KEY, JSON.stringify(batch));
+            } catch {
+                // 저장소를 못 써도 분석 진행에는 영향 없음
+            }
             // "조건 수정"으로 돌아올 때 되살릴 수 있게 입력값을 남긴다
             try {
                 sessionStorage.setItem(FORM_DRAFT_KEY, JSON.stringify(data));
@@ -455,7 +466,7 @@ export default function AnalysisFormContainer() {
 
             <div className="bg-white px-[5%] overflow-x-clip">
                 <div className="mx-auto flex w-full max-w-[1440px] gap-16 pb-24">
-                    <div className={`shrink-0 transition-opacity duration-300 ${collapsed ? "pointer-events-none opacity-30" : ""}`}>
+                    <div className={`sticky top-0 flex h-screen shrink-0 items-center self-start transition-opacity duration-300 ${collapsed ? "pointer-events-none opacity-30" : ""}`}>
                         <SectionNav key={openIndex} />
                     </div>
 
@@ -469,21 +480,27 @@ export default function AnalysisFormContainer() {
                         className="min-w-0 flex-1 pt-10 font-noto"
                     >
                         <div id="analysis-list" className="scroll-mt-32 space-y-4">
-                            {list.slice(0, collapsed ? list.length : openIndex).map((v, i) => (
+                            {/* 목록은 같은 자리에 같은 키로 둔다. 열린 분석 자리만 헤더(열림) ↔ 요약 줄(접힘)로 바뀐다 */}
+                            {list.slice(0, openIndex).map((v, i) => (
                                 <AnalysisSummaryRow key={i} index={i} open={false} lines={summaryLines(v)} done={doneOf(v)} total={REQUIRED_TOTAL}
                                     canRemove={list.length > 1} onOpen={() => openAnalysis(i)} onRemove={() => removeAnalysis(i)} />
                             ))}
-                            {!collapsed && (
+                            {collapsed ? (
+                                <AnalysisSummaryRow key={`row-${openIndex}`} index={openIndex} open={false} lines={summaryLines(list[openIndex])}
+                                    done={doneOf(list[openIndex])} total={REQUIRED_TOTAL} canRemove={list.length > 1}
+                                    onOpen={() => openAnalysis(openIndex)} onRemove={() => removeAnalysis(openIndex)} />
+                            ) : (
                                 <div id="analysis-open" className="scroll-mt-32">
-                                    <AnalysisSummaryRow index={openIndex} open lines={[]} done={done} total={REQUIRED_TOTAL}
-                                        canRemove={list.length > 1} onOpen={collapseAll} onRemove={() => removeAnalysis(openIndex)} />
+                                    <AnalysisSummaryRow index={openIndex} open lines={summaryLines(values)} done={done} total={REQUIRED_TOTAL}
+                                        canRemove={list.length > 1} onOpen={collapseAll} onRemove={() => removeAnalysis(openIndex)}
+                                        bodyVisible={motion === "closing"} />
                                 </div>
                             )}
                         </div>
 
                         <div
                             className={`grid transition-[grid-template-rows,opacity] ease-in-out ${
-                                motion === "closing" ? "duration-300" : "duration-500"
+                                motion === "closing" ? "duration-[400ms]" : "duration-700"
                             } ${motion === "open" || motion === "opening" ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
                         >
                             <div key={openIndex} className={`min-h-0 ${motion === "open" ? "" : "overflow-hidden"}`}>
@@ -512,13 +529,6 @@ export default function AnalysisFormContainer() {
                                     <FieldMessage message={messageOf("industry")} />
                                 </FormSection>
 
-                                <FormSection id="franchise" title="프랜차이즈 여부" hint="선택">
-                                    <div id={fieldId("franchise")}>
-                                        <ChipGroup options={FRANCHISE_OPTIONS} value={values.isFranchise}
-                                            onChange={(v) => set({ isFranchise: v })} />
-                                    </div>
-                                </FormSection>
-
                                 <FormSection id="budget" title="창업 예산" required>
                                     <BudgetForm
                                         value={{ depositMin: values.depositMin, depositMax: values.depositMax }}
@@ -529,7 +539,7 @@ export default function AnalysisFormContainer() {
                                     />
                                 </FormSection>
 
-                                <FormSection id="size" title="매장 규모" hint="선택">
+                                <FormSection id="size" title="매장 규모" required>
                                     <div id={fieldId("size")} className={shake("size")}>
                                         <StoreSizeSelect value={values.storeSize} invalid={errorOf("size")}
                                             onChange={(v) => set({ storeSize: v })} />
@@ -537,7 +547,7 @@ export default function AnalysisFormContainer() {
                                     <FieldMessage message={messageOf("size")} />
                                 </FormSection>
 
-                                <FormSection id="time" title="운영 시간" hint="선택">
+                                <FormSection id="time" title="운영 시간" required>
                                     <OperatingTimeField
                                         value={{
                                             operatingTimes: values.operatingTimes,
@@ -557,8 +567,8 @@ export default function AnalysisFormContainer() {
                                             연령대 <span className="ml-1 text-[13px] font-normal text-ink-300">복수 선택</span>
                                         </p>
                                         <div className={shake("ages")}>
-                                            <ChipGroup multiple options={TARGET_AGE_OPTIONS} labels={TARGET_AGE_LABELS} value={values.targetAges}
-                                                invalid={errorOf("ages")} onChange={(v) => set({ targetAges: pickWithAll(values.targetAges, v) })} />
+                                            <ChipGroup multiple allLabel="전체" options={TARGET_AGES} labels={TARGET_AGE_LABELS} value={values.targetAges}
+                                                invalid={errorOf("ages")} onChange={(v) => set({ targetAges: withAllAges(v) })} />
                                         </div>
                                         <FieldMessage message={messageOf("ages")} />
                                     </div>
@@ -568,8 +578,8 @@ export default function AnalysisFormContainer() {
                                         </p>
                                         <div className={shake("gender")}>
                                             {/* 성별은 하나만 고른다 (남성 · 여성 · 상관없음) */}
-                                            <ChipGroup multiple options={TARGET_GENDERS} labels={TARGET_GENDER_LABELS} value={values.targetGenders}
-                                                invalid={errorOf("gender")} onChange={(v) => set({ targetGenders: pickWithAll(values.targetGenders, v) })} />
+                                            <ChipGroup multiple allLabel="전체" options={["남성", "여성"]} value={values.targetGenders}
+                                                invalid={errorOf("gender")} onChange={(v) => set({ targetGenders: withAllGenders(v) })} />
                                         </div>
                                         <FieldMessage message={messageOf("gender")} />
                                     </div>
@@ -578,7 +588,7 @@ export default function AnalysisFormContainer() {
                             </div>
                         </div>
 
-                        {!collapsed && list.length > openIndex + 1 && (
+                        {list.length > openIndex + 1 && (
                             <div className="mt-10 space-y-4">
                                 {list.slice(openIndex + 1).map((v, k) => {
                                     const i = openIndex + 1 + k;

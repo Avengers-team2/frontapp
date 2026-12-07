@@ -4,6 +4,7 @@ export type SupportProgram = {
     title: string;
     organization: string | null;
     category: string | null;
+    categoryGroup: string | null; // 카테고리 그룹 (FUNDING·BUSINESS·EDUCATION·FACILITY·EVENT·MARKET·TECH_HR·ETC)
     summary: string | null;
     startDate: string | null;
     endDate: string | null;
@@ -18,6 +19,7 @@ type SupportProgramResponse = {
     title: string;
     organization: string | null;
     category: string | null;
+    category_group?: string | null;
     summary: string | null;
     start_date: string | null;
     end_date: string | null;
@@ -54,6 +56,7 @@ const toProgram = (p: SupportProgramResponse): SupportProgram => ({
     title: p.title,
     organization: p.organization,
     category: p.category,
+    categoryGroup: p.category_group ?? null,
     summary: p.summary,
     startDate: p.start_date,
     endDate: p.end_date,

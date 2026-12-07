@@ -41,7 +41,6 @@ export type AnalysisInputCreateRequest = {
     "예산_최대": number; // 만원. 계산에는 쓰지 않는다
     "매장_규모": string; // "소" | "중" | "대" | "" (고르지 않음). 계산에는 쓰지 않는다
     "분석_목적": string; // 계산에는 쓰지 않는다
-    "프랜차이즈_여부": string; // "예" | "아니오" | "" (고르지 않음). 계산에는 쓰지 않는다
 };
 
 type BrandResponse = {
@@ -195,6 +194,19 @@ export async function getAreaPolygon(code: string): Promise<AreaLocateItem> {
 
 // 분석 실행 (로그인 필요). 같은 조건이면 서버가 저장된 값을 돌려주므로 다시 불러도 된다.
 // 404 본인 조건 아님 / 422 업종 코드 오류 (detail 문구) / 503 예측 데이터 파일 문제 → 잠시 후 다시 시도
+// 그래프·표용 상세 값 (GET /analyses/{input_id}/result). /run 응답에 없을 때 따로 받는다.
+export async function getAnalysisResultDetail(inputId: string | number) {
+    return request<{ analysis_result_detail?: AnalysisRunResult["analysis_result_detail"] }>(
+        `/analyses/${encodeURIComponent(String(inputId))}/result`,
+        { credentials: "include" },
+    );
+}
+
+// 추가 정보 (GET /analyses/{input_id}/insights): 분기별 실제 매출 추이 등. 로그인 필요
+export async function getAnalysisInsights(inputId: string | number): Promise<{ sales_trend?: { quarter: string; sales: number; kind?: string }[] | null }> {
+    return request(`/analyses/${encodeURIComponent(String(inputId))}/insights`, { credentials: "include" });
+}
+
 export async function runAnalysis(inputId: string | number): Promise<AnalysisRunResult> {
     return request<AnalysisRunResult>(`/analyses/${encodeURIComponent(String(inputId))}/run`, {
         method: "POST",

@@ -27,7 +27,7 @@ export default function SectionNav() {
     };
 
     return (
-        <nav className="sticky top-[150px] mt-[150px] flex w-[300px] shrink-0 flex-col gap-[22px] self-start">
+        <nav className="flex w-[300px] shrink-0 flex-col gap-[22px]">
             {SECTIONS.map(({ id, label }) => (
                 <button
                     key={id}
