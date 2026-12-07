@@ -264,6 +264,9 @@ export const isBasisOnly = (r: CompareRow) =>
     r.basisMissing.length > 0 &&
     (r.diffRate === null || fitVerdict(r.key, 1 + r.diffRate / 100) === "MATCH");
 
+// 적합(MATCH)이지만 근거가 빠져 보완하면 좋은 행 (개수·탭 배지에는 넣지 않는다)
+export const isPolishOnly = (r: CompareRow) => r.verdict === "MATCH" && r.basisMissing.length > 0;
+
 // "좌석 수·회전율 외 1개" (2개까지는 모두, 그 이상은 앞의 2개 + 나머지 개수)
 export function basisSummary(items: string[]): string {
     const head = items.slice(0, 2).join("·");
@@ -281,6 +284,7 @@ function checkRank(r: CompareRow): number | null {
     if (r.verdict === "DIFF") return isBasisOnly(r) ? 2 : 1;
     if (r.verdict === "MISSING_IN_PLAN") return 3;
     if (r.verdict === "NO_DATA" && r.basisMissing.length > 0) return 4;
+    if (isPolishOnly(r)) return 5;
     return null;
 }
 const CHECK_MAX = 5;
@@ -351,6 +355,7 @@ const FIX: Record<string, { up?: string; down?: string; diff: string; missing: s
 
 function fixFor(row: CompareRow): string {
     if (row.fix) return row.fix;
+    if (isPolishOnly(row)) return "빠진 근거를 기획서에 적어 두면 더 좋아요.";
     if (isBasisOnly(row) || row.verdict === "NO_DATA") return "빠진 근거를 기획서에 적어 주세요.";
     const f = FIX[row.key];
     if (!f) return row.verdict === "MISSING_IN_PLAN" ? "기획서에 이 내용을 적어 주세요." : "상권 데이터와 맞는지 확인해 주세요.";
@@ -375,8 +380,9 @@ export function buildCheckItems(rows: CompareRow[]): CheckItem[] {
         .slice(0, CHECK_MAX)
         .map(({ r }) => {
             const times = formatTimes(r.diffRate);
-            const tag =
-                r.verdict === "MISSING_IN_PLAN"
+            const tag = isPolishOnly(r)
+                ? "적합 · 보완하면 좋은 점"
+                : r.verdict === "MISSING_IN_PLAN"
                     ? "확인 불가 · 기획서에 없음"
                     : r.verdict === "NO_DATA"
                       ? "확인 불가 · 근거 보완"

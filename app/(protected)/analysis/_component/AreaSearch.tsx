@@ -14,13 +14,21 @@ const loadAreaList = () => {
     });
     return areaListCache;
 };
+const rank = (a: AreaSearchItem, k: string) => {
+    if (a.name.startsWith(k)) return 0;
+    if (a.name.includes(k)) return 1;
+    if (a.dong.includes(k)) return 2;
+    return 3;
+};
 const searchSalesAreas = async (keyword: string) => {
     const k = keyword.trim();
     if (!k) return [];
     const all = await loadAreaList();
-    return all.filter((a) => `${a.name} ${a.gu} ${a.dong}`.includes(k)).slice(0, 100);
+    return all
+        .filter((a) => `${a.name} ${a.gu} ${a.dong}`.includes(k))
+        .sort((a, b) => rank(a, k) - rank(b, k) || a.name.localeCompare(b.name, "ko"))
+        .slice(0, 100);
 };
-
 type AreaSearchProps = {
     areaName: string;
     selected: boolean;
@@ -28,6 +36,13 @@ type AreaSearchProps = {
     openRequest?: { text: string } | null;
     onSelect: (area: AreaSearchItem) => void;
     onClear: () => void;
+};
+
+const withRo = (word: string) => {
+    const code = word.charCodeAt(word.length - 1) - 0xac00;
+    if (code < 0 || code > 11171) return "(으)로";
+    const final = code % 28;
+    return final === 0 || final === 8 ? "로" : "으로";
 };
 
 export default function AreaSearch({ areaName, selected, invalid, openRequest, onSelect, onClear }: AreaSearchProps) {
@@ -45,7 +60,7 @@ export default function AreaSearch({ areaName, selected, invalid, openRequest, o
                 onKeywordChange={() => selected && onClear()}
                 renderItem={(a, keyword) => (
                     <div className="flex items-center justify-between text-[17px]">
-                        <span className="flex items-center gap-2 text-ink-600">
+                        <span className="text-ink-600">
                             <HighlightText text={a.name} keyword={keyword} />
                         </span>
                         <span className="text-[15px] text-ink-300">
@@ -71,9 +86,9 @@ export default function AreaSearch({ areaName, selected, invalid, openRequest, o
                 <div className="min-h-0 overflow-hidden">
                     <p
                         key={areaName}
-                        className="mt-3 flex items-center gap-2 text-[15px] text-sub-700 animate-[form-slide-in_0.45s_cubic-bezier(0.3,1.3,0.5,1)_backwards] motion-reduce:animate-none"
+                        className="mt-3 flex items-center gap-2 text-[18px] font-semibold text-sub-700 animate-[form-slide-in_0.45s_cubic-bezier(0.3,1.3,0.5,1)_backwards] motion-reduce:animate-none"
                     >
-                        ✓ 선택한 상권으로 분석합니다
+                        ✓ {areaName}{withRo(areaName)} 분석합니다
                     </p>
                 </div>
             </div>

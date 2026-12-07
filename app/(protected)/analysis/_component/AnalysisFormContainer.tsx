@@ -7,7 +7,7 @@ import { toLoginHref } from "@/lib/loginRedirect";
 import { useForm, useWatch } from "react-hook-form";
 import { ApiError, createAnalysisInput, type AnalysisInputCreateRequest } from "@/api/analysis/analysis.api";
 import {
-    AnalysisFormValues, AnalysisBatchItem, DEFAULT_VALUES, FORM_BATCH_KEY, FORM_DRAFT_KEY, FORM_RESTORE_KEY, MAX_ANALYSES,
+    AnalysisFormValues, AnalysisBatchItem, DEFAULT_VALUES, FORM_BATCH_KEY, FORM_DRAFT_KEY, FORM_RECENT_KEY, FORM_RESTORE_KEY, MAX_ANALYSES,
     OPERATING_DAYS, OPERATING_TIMES, SECTIONS, STORE_SIZES, TARGET_AGE_OPTIONS, TARGET_AGES, TARGET_GENDERS,
 } from "./analysis.data";
 
@@ -38,7 +38,7 @@ function getFields(v: AnalysisFormValues) {
         // 전부 필수다. 빠진 칸은 버튼을 눌렀을 때 흔들리고 그 칸으로 이동한다.
         { name: "area", section: "area", message: "상권을 검색해서 선택해 주세요.", missing: v.areaCode === "" },
         { name: "industry", section: "industry", message: "업종 소분류를 선택해 주세요.", missing: v.industryCode === "" },
-        { name: "deposit", section: "budget", message: "예산 최대를 1만원 이상으로 입력해 주세요.", missing: !(v.depositMax >= 1) },
+        { name: "deposit", section: "budget", message: v.budgetTouched ? "예산 최대를 1만원 이상으로 입력해 주세요." : "창업 예산 범위를 정해 주세요.", missing: !v.budgetTouched || !(v.depositMax >= 1) },
         { name: "size", section: "size", message: "매장 규모를 선택해 주세요.", missing: v.storeSize === "" },
         { name: "time", section: "time", message: "운영 시간을 선택해 주세요.", missing: v.operatingTimes.length === 0 },
         { name: "days", section: "time", message: "운영 요일을 선택해 주세요.", missing: v.operatingDays.length === 0 },
@@ -86,7 +86,7 @@ function summaryLines(v: AnalysisFormValues) {
     const values: Record<string, string> = {
         area: v.areaName,
         industry: v.industryName,
-        budget: v.depositMax > 0 ? `${money(v.depositMin)}원 ~ ${money(v.depositMax)}원` : "",
+        budget: v.budgetTouched && v.depositMax > 0 ? `${money(v.depositMin)}원 ~ ${money(v.depositMax)}원` : "",
         size: size ? `${size.label} (${size.desc})` : "",
         time: [time, days].filter(Boolean).join(" / "),
         target: [v.targetAges.includes("상관없음") ? "전체" : v.targetAges.join(" · "), v.targetGenders.includes("상관없음") ? "전체" : v.targetGenders.join(" · ")].filter(Boolean).join(" / "),
@@ -136,6 +136,7 @@ function restoreDraft(saved: Partial<AnalysisFormValues>): AnalysisFormValues {
     const merged = { ...freshValues(), ...saved };
     return {
         ...merged,
+        budgetTouched: true,
         operatingTimes: merged.operatingTimes.filter((t) => OPERATING_TIMES.includes(t)),
         operatingDays: merged.operatingDays.filter((d) => OPERATING_DAYS.includes(d)),
         targetAges: merged.targetAges.filter((a) => TARGET_AGE_OPTIONS.includes(a)),
@@ -149,18 +150,15 @@ export default function AnalysisFormContainer() {
 
     const values = useWatch({ control }) as AnalysisFormValues;
 
-    // 결과 화면에서 "조건 수정"으로 들어왔으면 직전에 제출한 입력값을 채워 둔다.
-    // useWatch 가 구독을 시작한 뒤에 reset 해야 values 가 따라 바뀐다 (그래서 이 위치).
+    const [recent, setRecent] = useState<AnalysisFormValues | null>(null);
     useEffect(() => {
         try {
-            if (!sessionStorage.getItem(FORM_RESTORE_KEY)) return;
-            sessionStorage.removeItem(FORM_RESTORE_KEY);
-            const saved = sessionStorage.getItem(FORM_DRAFT_KEY);
-            if (saved) reset(restoreDraft(JSON.parse(saved) as Partial<AnalysisFormValues>));
+            const saved = localStorage.getItem(FORM_RECENT_KEY);
+            if (saved) setRecent(restoreDraft(JSON.parse(saved) as Partial<AnalysisFormValues>));
         } catch {
-            // 저장된 값이 없거나 깨졌으면 빈 입력창으로 둔다
+            setRecent(null);
         }
-    }, [reset]);
+    }, []);
 
     const set = (patch: Partial<AnalysisFormValues>) => {
         (Object.keys(patch) as (keyof AnalysisFormValues)[]).forEach((key) =>
@@ -199,6 +197,31 @@ export default function AnalysisFormContainer() {
     const [analyses, setAnalyses] = useState<AnalysisFormValues[]>(() => [freshValues()]);
     const [openIndex, setOpenIndex] = useState(0);
     const [collapsed, setCollapsed] = useState(false);
+
+    // 결과 화면에서 "조건 수정"으로 들어왔으면 직전에 제출한 입력값을 채워 둔다.
+    // useWatch 가 구독을 시작한 뒤에 reset 해야 values 가 따라 바뀐다 (그래서 이 위치).
+    useEffect(() => {
+        try {
+            const target = sessionStorage.getItem(FORM_RESTORE_KEY);
+            if (!target) return;
+            sessionStorage.removeItem(FORM_RESTORE_KEY);
+            const saved = sessionStorage.getItem(FORM_DRAFT_KEY);
+            if (!saved) return;
+            const parsed = JSON.parse(saved);
+            if (!Array.isArray(parsed.items)) {
+                reset(restoreDraft(parsed as Partial<AnalysisFormValues>));
+                return;
+            }
+            const items = (parsed.items as Partial<AnalysisFormValues>[]).map(restoreDraft);
+            const index = Math.max(0, (parsed.ids as string[]).indexOf(target));
+            setAnalyses(items);
+            setOpenIndex(index);
+            reset(items[index]);
+        } catch {
+            // 저장된 값이 없거나 깨졌으면 빈 입력창으로 둔다
+        }
+    }, [reset]);
+
     const [focusRequest, setFocusRequest] = useState<{ id: string; n: number; delay: number } | null>(null);
     const [motion, setMotion] = useState<"open" | "closing" | "hidden" | "opening">("open");
     const switching = useRef(false);
@@ -402,7 +425,8 @@ export default function AnalysisFormContainer() {
             }
             // "조건 수정"으로 돌아올 때 되살릴 수 있게 입력값을 남긴다
             try {
-                sessionStorage.setItem(FORM_DRAFT_KEY, JSON.stringify(data));
+                sessionStorage.setItem(FORM_DRAFT_KEY, JSON.stringify({ items: all, ids: ids.map(String) }));
+                localStorage.setItem(FORM_RECENT_KEY, JSON.stringify(data));
             } catch {
                 // 저장소를 못 써도 분석 진행에는 영향 없음
             }
@@ -467,9 +491,10 @@ export default function AnalysisFormContainer() {
             </section>
 
             <div className="bg-white px-[5%] overflow-x-clip">
-                <div className="mx-auto flex w-full max-w-[1440px] gap-16 pb-24">
+                <div className="mx-auto flex w-full max-w-[1440px] gap-16 pb-48">
                     <div className={`sticky top-0 flex h-screen shrink-0 items-center self-start transition-opacity duration-300 ${collapsed ? "pointer-events-none opacity-30" : ""}`}>
-                        <SectionNav key={openIndex} />
+                        <SectionNav key={openIndex} index={openIndex} done={done} total={REQUIRED_TOTAL}
+                            missingSections={missing.map((f) => f.section)} />
                     </div>
 
                     <form
@@ -481,6 +506,21 @@ export default function AnalysisFormContainer() {
                         noValidate
                         className="min-w-0 flex-1 pt-10 font-noto"
                     >
+                        {recent && !collapsed && (
+                            <div className="mb-6 flex justify-end">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        reset(recent);
+                                        setMarkedNames([]);
+                                    }}
+                                    disabled={busy}
+                                    className="rounded-xl border border-line bg-white px-5 py-3 text-[16px] font-semibold text-ink-700 transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    최근 같은 설정으로 작성하기
+                                </button>
+                            </div>
+                        )}
                         <div id="analysis-list" className="scroll-mt-32 space-y-4">
                             {/* 목록은 같은 자리에 같은 키로 둔다. 열린 분석 자리만 헤더(열림) ↔ 요약 줄(접힘)로 바뀐다 */}
                             {list.slice(0, openIndex).map((v, i) => (
@@ -534,7 +574,7 @@ export default function AnalysisFormContainer() {
                                 <FormSection id="budget" title="창업 예산" required>
                                     <BudgetForm
                                         value={{ depositMin: values.depositMin, depositMax: values.depositMax }}
-                                        onChange={(v) => set(v)}
+                                        onChange={(v) => set({ ...v, budgetTouched: true })}
                                         fieldId={fieldId}
                                         shake={shake}
                                         messageOf={messageOf}
@@ -565,7 +605,7 @@ export default function AnalysisFormContainer() {
 
                                 <FormSection id="target" title="주요 타깃 고객층" required>
                                     <div id={fieldId("ages")}>
-                                        <p className="mb-3 text-[15px] font-semibold text-ink-800">
+                                        <p className="mb-3 text-[17px] font-semibold text-ink-800">
                                             연령대 <span className="ml-1 text-[13px] font-normal text-ink-300">복수 선택</span>
                                         </p>
                                         <div className={shake("ages")}>
@@ -575,7 +615,7 @@ export default function AnalysisFormContainer() {
                                         <FieldMessage message={messageOf("ages")} />
                                     </div>
                                     <div id={fieldId("gender")} className="mt-8">
-                                        <p className="mb-3 text-[15px] font-semibold text-ink-800">
+                                        <p className="mb-3 text-[17px] font-semibold text-ink-800">
                                             성별 <span className="ml-1 text-[13px] font-normal text-ink-300">복수 선택</span>
                                         </p>
                                         <div className={shake("gender")}>
