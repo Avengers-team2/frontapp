@@ -15,6 +15,20 @@ export default function ReportViewer({ data, tab }: Props) {
     const [toast, setToast] = useState<string | null>(null);
     const [imgFailed, setImgFailed] = useState(false); // 원본 이미지 불러오기 실패 여부
     const isImage = ["png", "jpg", "jpeg"].includes(data.fileType);
+    const isOriginal = tab === "original";
+    // PDF 일 때만 브라우저 뷰어 옵션(도구 막대 숨김, 가로 맞춤)을 붙인다
+    const pdfSrc =
+        data.originalUrl && data.fileType === "pdf" && !data.originalUrl.includes("#")
+            ? `${data.originalUrl}#toolbar=0&navpanes=0&view=FitH`
+            : data.originalUrl;
+    const gradeBadge =
+        data.totalGrade === "우수"
+            ? "bg-[#e6f7f4] text-[#0b7468]"
+            : data.totalGrade === "보통"
+              ? "bg-[#fff3e0] text-[#a2610f]"
+              : data.totalGrade === "미흡" || data.totalGrade === "매우 미흡"
+                ? "bg-[#fdecea] text-[#c2412a]"
+                : "bg-[#eef1f5] text-[#3a4456]";
 
     const showToast = (message: string) => {
         setToast(message);
@@ -42,7 +56,7 @@ export default function ReportViewer({ data, tab }: Props) {
     };
 
     return (
-        <div className="w-[885px] min-w-0">
+        <div className={`w-[885px] min-w-0 ${tab === "report" ? "self-start sticky top-[96px]" : ""}`}>
             {/* 다운로드 완료 토스트 */}
             {toast && (
                 <div className="fixed top-[120px] left-1/2 -translate-x-1/2 z-[100] px-[28px] py-[16px] rounded-full bg-[#13284a] text-[16px] font-semibold text-white shadow-lg animate-in fade-in duration-300">
@@ -82,7 +96,7 @@ export default function ReportViewer({ data, tab }: Props) {
             </div>
 
             {/* 종이 영역 */}
-            <div className="min-h-[1022px] pt-[66px] pb-[76px] border-[1.2px] border-t-0 border-[#cfcfcf] bg-[#f5f5f5]">
+            <div className={`min-h-[1022px] ${isOriginal ? "pt-[24px] pb-[24px]" : "pt-[66px] pb-[76px]"} border-[1.2px] border-t-0 border-[#cfcfcf] bg-[#f5f5f5]`}>
                 {tab === "report" ? (
                     <article key="report" className="w-full max-w-[768px] mx-auto p-[48px] bg-white animate-in fade-in duration-500">
                         <p className="text-[17px] leading-[1.5] text-[#6b6b6b]">StartFit 기획서 AI 검토 보고서</p>
@@ -90,6 +104,18 @@ export default function ReportViewer({ data, tab }: Props) {
                         <p className="mt-[10px] text-[17px] leading-[1.5] text-[#6b6b6b]">
                             검토일 {data.reviewedAt} · {data.items.length}개 항목 · 항목별 100점 기준
                         </p>
+                        <div className="mt-[18px] flex items-baseline gap-[10px]">
+                            <span className="text-[17px] text-[#6b6b6b]">종합</span>
+                            <span className="text-[34px] font-bold text-[#13284a] tabular-nums">
+                                {data.total}
+                                <span className="ml-[6px] text-[17px] font-normal text-[#6b6b6b]">/ 100</span>
+                            </span>
+                            {data.totalGrade && (
+                                <span className={`flex h-[28px] items-center self-center rounded-full px-[12px] text-[14px] font-bold ${gradeBadge}`}>
+                                    {data.totalGrade}
+                                </span>
+                            )}
+                        </div>
 
                         <h3 className="mt-[26px] text-[20px] font-bold leading-[1.5] text-[#111]">1. 종합 의견</h3>
                         <p className="mt-[7px] text-[19px] leading-[1.7] text-[#2b2b2b]">{data.summary}</p>
@@ -112,8 +138,9 @@ export default function ReportViewer({ data, tab }: Props) {
                         <h3 className="mt-[32px] text-[20px] font-bold leading-[1.5] text-[#111]">3. 보완할 점</h3>
                         <ul className="mt-[7px]">
                             {data.fixes.map((fix) => (
-                                <li key={fix.item} className="text-[19px] leading-[1.7] text-[#2b2b2b]">
-                                    — {fix.item}: {fix.text}
+                                <li key={fix.item} className="mt-[10px] first:mt-0">
+                                    <p className="text-[19px] font-bold leading-[1.7] text-[#2b2b2b]">{fix.item}</p>
+                                    <p className="text-[17px] leading-[1.7] text-[#4b5563]">{fix.text}</p>
                                 </li>
                             ))}
                         </ul>
@@ -141,9 +168,9 @@ export default function ReportViewer({ data, tab }: Props) {
                 ) : data.originalUrl ? (
                     <iframe
                         key="original"
-                        src={data.originalUrl}
+                        src={pdfSrc ?? undefined}
                         title="원본 기획서"
-                        className="block w-full max-w-[768px] h-[880px] mx-auto bg-white"
+                        className="block w-full max-w-[768px] h-[960px] mx-auto bg-white"
                     />
                 ) : (
                     <div

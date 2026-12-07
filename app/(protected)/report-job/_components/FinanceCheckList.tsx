@@ -24,8 +24,8 @@ const FALLBACK_FIX: Partial<Record<FitLevel, string>> = {
     UNKNOWN: "이 숫자의 근거(산출 방법)를 기획서에 적어 주세요.",
 };
 
-// 검토 필요 → 확인 불가 → 적합 (같은 적합성끼리는 받은 순서 그대로)
-const FIT_RANK: Record<FitLevel, number> = { REVIEW: 0, UNKNOWN: 1, FIT: 2 };
+// 검토 필요 → 확인 불가 → 적합(보완 있음) → 적합(보완 없음) (같은 순위끼리는 받은 순서 그대로)
+const rankOf = (c: FinanceCheck) => (c.fit === "REVIEW" ? 0 : c.fit === "UNKNOWN" ? 1 : c.fix ? 2 : 3);
 
 const IMAGE_TYPES = ["png", "jpg", "jpeg"];
 
@@ -34,7 +34,7 @@ export default function FinanceCheckList({ checks, fileType, onOpenOriginal }: P
     if (checks.length === 0) return null;
 
     const needCount = checks.filter((c) => c.fit !== "FIT").length;
-    const sorted = [...checks].sort((a, b) => FIT_RANK[a.fit] - FIT_RANK[b.fit]);
+    const sorted = [...checks].sort((a, b) => rankOf(a) - rankOf(b));
     const isImage = IMAGE_TYPES.includes(fileType);
 
     return (
@@ -90,7 +90,9 @@ export default function FinanceCheckList({ checks, fileType, onOpenOriginal }: P
             <ul className="mt-[20px] flex flex-col gap-[12px]">
                 {sorted.map((c, i) => {
                     const badge = BADGE[c.fit];
-                    const fix = c.fit === "FIT" ? null : (c.fix ?? FALLBACK_FIX[c.fit]);
+                    const isFit = c.fit === "FIT";
+                    const fix = isFit ? null : (c.fix ?? FALLBACK_FIX[c.fit]);
+                    const tip = isFit ? c.fix : null; // 적합이지만 보완하면 좋은 점
                     return (
                         <li key={`${c.label}-${i}`} className="rounded-[14px] border border-[#e8edf4] bg-white px-[20px] py-[16px]">
                             <div className="flex items-start justify-between gap-[12px]">
@@ -112,6 +114,14 @@ export default function FinanceCheckList({ checks, fileType, onOpenOriginal }: P
                                     <span className="mr-[6px] font-bold text-[#1a3b71]">수정 방법</span>
                                     {fix}
                                 </p>
+                            )}
+                            {tip && (
+                                <div className="mt-[8px]">
+                                    <p className="text-[13px] font-bold text-[#0b7468]">보완하면 좋은 점</p>
+                                    <p className="mt-[8px] rounded-[10px] border-l-[3px] border-[#2bb3a3] bg-[#f1fbf8] px-[12px] py-[10px] text-[14px] leading-[1.6] text-[#3a4456]">
+                                        {tip}
+                                    </p>
+                                </div>
                             )}
                         </li>
                     );
