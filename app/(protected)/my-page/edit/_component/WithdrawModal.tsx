@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { getMySavedAnalysesApi, MY_SAVED_ANALYSES_QUERY_KEY } from "../../_lib/myAnalysis.api";
 import { getMySupportBookmarksApi, MY_SUPPORT_BOOKMARKS_QUERY_KEY } from "../../_lib/myBookmark.api";
-import { sendWithdrawCodeApi, withdrawApi, withdrawWithCodeApi } from "../_lib/profile.api";
+import { sendWithdrawCodeApi, withdrawWithCheckApi } from "../_lib/profile.api";
 
 interface WithdrawModalProps {
     onClose: () => void;
@@ -51,10 +51,9 @@ export default function WithdrawModal({onClose}: WithdrawModalProps) {
     });
     const bookmarkCount = myBookmarks?.data?.length ?? 0;
 
-    // 탈퇴 (DELETE /users/{user_id}) → 로그아웃 처리 후 메인으로
-    // TODO: 백엔드가 비밀번호를 확인하지 않음 → 확인 기능이 생기면 password도 같이 보내기
+    // 탈퇴 (POST /users/me/withdraw, 백엔드가 비밀번호·인증번호 확인) → 로그아웃 처리 후 메인으로
     const withdrawMutation = useMutation({
-        mutationFn: () => (isSocialUser ? withdrawWithCodeApi(code) : withdrawApi(user!.user_id)),
+        mutationFn: () => withdrawWithCheckApi(isSocialUser ? { code } : { password }),
         onSuccess: async () => {
             try {
                 await logoutApi(); // 쿠키(토큰) 정리, 실패해도 탈퇴는 끝난 상태라 무시

@@ -43,27 +43,15 @@ export const updateProfileImageApi = async (userId: number, file: File): Promise
     return datas;
 };
 
-// 회원 탈퇴 (DELETE /users/{user_id}) — 로그인한 본인만 가능
-export const withdrawApi = async (userId: number): Promise<ApiResponseDTO> => {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/users/${userId}`, {
-        method: "DELETE",
-        credentials: "include",
-    });
-
-    if (!response.ok) throw new Error("회원 탈퇴에 실패했습니다. 잠시 후 다시 시도해 주세요.");
-    const datas: ApiResponseDTO = await response.json();
-    return datas;
-};
-
 // 실패하면 백엔드가 보낸 안내 문구(detail)로 에러 만들기
 const throwWithDetail = async (response: Response, fallback: string): Promise<never> => {
     const body = await response.json().catch(() => null);
     throw new Error(typeof body?.detail === "string" ? body.detail : fallback);
 };
 
-// 탈퇴 인증번호 메일 보내기 (POST /withdraw/code) — 소셜 로그인 회원용, 5분 유효
+// 탈퇴 인증번호 메일 보내기 (POST /users/me/withdraw/code) — 소셜 로그인 회원용, 5분 유효
 export const sendWithdrawCodeApi = async (): Promise<ApiResponseDTO> => {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/withdraw/code`, {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/users/me/withdraw/code`, {
         method: "POST",
         credentials: "include",
     });
@@ -73,13 +61,13 @@ export const sendWithdrawCodeApi = async (): Promise<ApiResponseDTO> => {
     return datas;
 };
 
-// 이메일 인증번호 확인 후 탈퇴 (POST /withdraw)
-export const withdrawWithCodeApi = async (code: string): Promise<ApiResponseDTO> => {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/withdraw`, {
+// 본인 확인 후 탈퇴 (POST /users/me/withdraw) — 일반 회원은 password, 소셜 회원은 메일로 받은 code
+export const withdrawWithCheckApi = async (body: { password?: string; code?: string }): Promise<ApiResponseDTO> => {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/users/me/withdraw`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
+        body: JSON.stringify(body),
     });
 
     if (!response.ok) await throwWithDetail(response, "회원 탈퇴에 실패했습니다. 잠시 후 다시 시도해 주세요.");
