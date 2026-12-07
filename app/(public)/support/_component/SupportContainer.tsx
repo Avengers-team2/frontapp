@@ -86,7 +86,7 @@ export default function SupportContainer() {
             queryClient.invalidateQueries({ queryKey: SUPPORT_BOOKMARKS_QUERY_KEY });
         } catch (e) {
             flipBookmark(key);
-            alert(e instanceof LoginRequiredError ? "로그인하면 관심 지원사업으로 저장할 수 있어요." : "관심 지원사업을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+            alert(e instanceof LoginRequiredError ? "로그인하면 관심 지원사업으로 저장할 수 있습니다." : "관심 지원사업을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
         }
     };
 
@@ -115,7 +115,7 @@ export default function SupportContainer() {
 
                 <section aria-live="polite" className="mt-30">
                     {loading ? (
-                        <p className="py-20 text-center text-[19px] text-ink-400">지원사업을 불러오는 중이에요…</p>
+                        <p className="py-20 text-center text-[19px] text-ink-400">지원사업을 불러오는 중입니다…</p>
                     ) : error ? (
                         <p className="py-20 text-center text-[19px] text-danger">{error}</p>
                     ) : programs.length === 0 ? (
@@ -123,7 +123,7 @@ export default function SupportContainer() {
                             {selected ? (
                                 <>
                                     <p className="text-[22px] font-bold text-ink-900">
-                                        <span className="text-sub-700">{selected.label}</span> 업종과 관련된 지원사업이 아직 없어요
+                                        <span className="text-sub-700">{selected.label}</span> 업종과 관련된 지원사업이 없습니다
                                     </p>
                                     <button
                                         type="button"
@@ -135,8 +135,8 @@ export default function SupportContainer() {
                                 </>
                             ) : (
                                 <>
-                                    <p className="text-[22px] font-bold text-ink-900">조건에 맞는 지원사업이 없어요</p>
-                                    <p className="mt-3 text-[19px] text-ink-400">검색어를 바꿔서 다시 찾아보세요.</p>
+                                    <p className="text-[22px] font-bold text-ink-900">조건에 맞는 지원사업이 없습니다</p>
+                                    <p className="mt-3 text-[19px] text-ink-400">검색어를 바꿔서 다시 검색해 주세요.</p>
                                 </>
                             )}
                         </div>
@@ -145,7 +145,7 @@ export default function SupportContainer() {
                             {selected && (
                                 <p className="mb-14 text-center text-[19px] text-ink-500">
                                     <b className="font-bold text-sub-700">{selected.label}</b> 기준으로 관련 지원사업{" "}
-                                    <b className="font-bold text-sub-700">{programs.length}건</b>을 찾았어요
+                                    <b className="font-bold text-sub-700">{programs.length}건</b>이 조회되었습니다
                                 </p>
                             )}
                             <div className="grid grid-cols-3 gap-x-20">
@@ -167,7 +167,7 @@ export default function SupportContainer() {
                             </div>
                             {hasMore && (
                                 <div ref={sentinelRef} className="py-16 text-center text-[17px] text-ink-400">
-                                    지원사업을 더 불러오는 중이에요…
+                                    지원사업을 더 불러오는 중입니다…
                                 </div>
                             )}
                         </>

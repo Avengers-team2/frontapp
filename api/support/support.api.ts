@@ -70,7 +70,7 @@ export async function searchPrograms({ keyword, scope, analysis }: ProgramSearch
     if (analysis) query.set("input_id", String(analysis.inputId));
     const res = await fetch(`${BASE_URL}/support?${query.toString()}`, { credentials: "include" });
     if (res.status === 401) throw new Error("내 분석결과로 보려면 로그인이 필요해요.");
-    if (!res.ok) throw new Error("지원사업 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+    if (!res.ok) throw new Error("지원사업 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
     const list: SupportProgramResponse[] = (await res.json()).data;
     return list.map(toProgram);
 }
@@ -106,7 +106,7 @@ export async function toggleSupportBookmark(source: string, sourceId: string): P
         body: JSON.stringify({ source, source_id: sourceId }),
     });
     if (res.status === 401) throw new LoginRequiredError();
-    if (!res.ok) throw new Error("관심 지원사업을 저장하지 못했어요.");
+    if (!res.ok) throw new Error("관심 지원사업을 저장하지 못했습니다.");
     const data: BookmarkStatusResponse = (await res.json()).data;
     return data.is_bookmarked;
 }
