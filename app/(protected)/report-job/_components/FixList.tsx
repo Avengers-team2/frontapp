@@ -5,14 +5,30 @@ import { useInView } from "./Reveal";
 
 type Props = {
     fixes: FixItem[];
+    financeCount?: number; // 재무 수치 중 확인이 필요한 개수
+    compareCount?: number; // 상권 비교 탭 배지 숫자
+    onOpenCompare?: () => void;
 };
 
-export default function FixList({ fixes }: Props) {
+export default function FixList({ fixes, financeCount = 0, compareCount = 0, onOpenCompare }: Props) {
     const { ref, inView } = useInView<HTMLOListElement>(0.2);
 
     return (
         <aside className="flex-1 min-w-[420px]">
             <h3 className="text-[24px] font-bold text-[#111]">보완할 점</h3>
+
+            {(financeCount > 0 || compareCount > 0) && (
+                <p className="mt-[12px] text-[15px] leading-[22px] text-[#6b7684]">
+                    {financeCount > 0 && `재무 수치 ${financeCount}개`}
+                    {financeCount > 0 && compareCount > 0 && " · "}
+                    {compareCount > 0 && (
+                        <button type="button" onClick={onOpenCompare} className="cursor-pointer text-[#0b7468] underline">
+                            상권 비교 {compareCount}개
+                        </button>
+                    )}{" "}
+                    항목도 함께 확인해 주세요.
+                </p>
+            )}
 
             <ol ref={ref} className="mt-[35px]">
                 {fixes.map((fix, i) => (
