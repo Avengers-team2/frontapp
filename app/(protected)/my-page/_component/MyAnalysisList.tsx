@@ -13,7 +13,7 @@ import MyPageToast from "./MyPageToast";
 import SelectAllBar from "./SelectAllBar";
 import useToast from "./useToast";
 
-// 내 분석 (저장한 분석 목록) — 체크한 2곳 비교하기, 체크해서 여러 건 삭제
+// 내 분석 (저장한 분석 목록) — 결과 보기, 체크해서 여러 건 삭제
 export default function MyAnalysisList() {
     const [keyword, setKeyword] = useState("");
     const [checkedIds, setCheckedIds] = useState<number[]>([]);
@@ -29,7 +29,7 @@ export default function MyAnalysisList() {
     });
     const analyses = (data?.data ?? []).filter((a) => a.label.includes(keyword) || a.summary.includes(keyword));
 
-    // 체크 / 체크 해제 (삭제는 여러 곳, 비교는 정확히 2곳일 때만 버튼이 켜짐)
+    // 체크 / 체크 해제 (선택 삭제용)
     const toggleCheck = (id: number) => {
         setCheckedIds((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]));
     }
@@ -50,11 +50,6 @@ export default function MyAnalysisList() {
         },
         onError: (err) => window.alert(err.message),
     });
-
-    // TODO: 비교 페이지가 생기면 이동 (분석 결과 쪽 담당)
-    const handleCompareClick = () => {
-        window.alert("비교 페이지는 준비 중이에요.");
-    }
 
     return (
         <section>
@@ -124,17 +119,7 @@ export default function MyAnalysisList() {
             </>
             )}
 
-            <div className="mt-7 flex items-center justify-between">
-                <p className="text-lg leading-[1.6] text-ink-200">삭제하면 저장한 분석이 사라져요. 삭제 전에 대상을 다시 확인해 주세요.</p>
-                <button
-                    type="button"
-                    onClick={handleCompareClick}
-                    disabled={checkedIds.length !== 2}
-                    className="flex h-14 items-center whitespace-pre rounded-full bg-linear-to-r from-main-dark via-[#1D5466] via-55% to-sub px-7.5 text-[19px] font-bold text-white disabled:opacity-40"
-                >
-                    {`선택한 ${checkedIds.length}곳 비교하기  →`}
-                </button>
-            </div>
+            <p className="mt-7 text-lg leading-[1.6] text-ink-200">삭제하면 저장한 분석이 사라져요. 삭제 전에 대상을 다시 확인해 주세요.</p>
 
             {deleteTargetIds !== null && (
                 <DeleteConfirmModal
