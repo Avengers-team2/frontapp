@@ -3,7 +3,7 @@
 import useAuthStore from "@/stores/useAuthStore";
 import { useMutation } from "@tanstack/react-query";
 import { SubmitEvent, useState } from "react";
-import { updateProfileApi } from "../_lib/profile.api";
+import { changePasswordApi } from "../_lib/profile.api";
 import { errorClass, helperClass, inputClass, labelClass, secondaryButtonClass, sectionTitleClass } from "./fieldStyle";
 
 interface PasswordChangeFormProps {
@@ -23,10 +23,9 @@ export default function PasswordChangeForm({onChanged}: PasswordChangeFormProps)
     const isMismatch = confirm.length > 0 && next !== confirm;
     const user = useAuthStore((state) => state.user);
 
-    // 새 비밀번호 저장 (PUT /users/{user_id}, user_password만 보냄)
-    // TODO: 백엔드가 현재 비밀번호를 확인하지 않음 → 확인 기능이 생기면 current도 같이 보내기
+    // 새 비밀번호 저장 (PUT /users/me/password, 백엔드가 현재 비밀번호 확인 → 틀리면 안내 문구 알림)
     const passwordMutation = useMutation({
-        mutationFn: () => updateProfileApi(user!.user_id, { user_password: next }),
+        mutationFn: () => changePasswordApi(current, next),
         onSuccess: () => {
             setCurrent("");
             setNext("");

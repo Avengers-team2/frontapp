@@ -8,7 +8,6 @@ export interface ProfileUpdateRequest {
     user_business_status?: string;
     user_interest_region?: string | null;
     user_interest_industry?: string | null;
-    user_password?: string;
     user_profile?: string; // 프로필 사진 주소 (기본 이미지로 되돌릴 때 "/users/default.jpg")
 }
 
@@ -71,6 +70,20 @@ export const withdrawWithCheckApi = async (body: { password?: string; code?: str
     });
 
     if (!response.ok) await throwWithDetail(response, "회원 탈퇴에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+    const datas: ApiResponseDTO = await response.json();
+    return datas;
+};
+
+// 비밀번호 변경 (PUT /users/me/password) — 백엔드가 현재 비밀번호를 확인
+export const changePasswordApi = async (currentPassword: string, newPassword: string): Promise<ApiResponseDTO> => {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/users/me/password`, {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    });
+
+    if (!response.ok) await throwWithDetail(response, "비밀번호를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.");
     const datas: ApiResponseDTO = await response.json();
     return datas;
 };
