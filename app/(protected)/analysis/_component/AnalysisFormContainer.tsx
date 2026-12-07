@@ -38,7 +38,7 @@ function getFields(v: AnalysisFormValues) {
         // 전부 필수다. 빠진 칸은 버튼을 눌렀을 때 흔들리고 그 칸으로 이동한다.
         { name: "area", section: "area", message: "상권을 검색해서 선택해 주세요.", missing: v.areaCode === "" },
         { name: "industry", section: "industry", message: "업종 소분류를 선택해 주세요.", missing: v.industryCode === "" },
-        { name: "deposit", section: "budget", message: "예산 최대를 1만원 이상으로 입력해 주세요.", missing: !(v.depositMax >= 1) },
+        { name: "deposit", section: "budget", message: v.budgetTouched ? "예산 최대를 1만원 이상으로 입력해 주세요." : "창업 예산 범위를 정해 주세요.", missing: !v.budgetTouched || !(v.depositMax >= 1) },
         { name: "size", section: "size", message: "매장 규모를 선택해 주세요.", missing: v.storeSize === "" },
         { name: "time", section: "time", message: "운영 시간을 선택해 주세요.", missing: v.operatingTimes.length === 0 },
         { name: "days", section: "time", message: "운영 요일을 선택해 주세요.", missing: v.operatingDays.length === 0 },
@@ -86,7 +86,7 @@ function summaryLines(v: AnalysisFormValues) {
     const values: Record<string, string> = {
         area: v.areaName,
         industry: v.industryName,
-        budget: v.depositMax > 0 ? `${money(v.depositMin)}원 ~ ${money(v.depositMax)}원` : "",
+        budget: v.budgetTouched && v.depositMax > 0 ? `${money(v.depositMin)}원 ~ ${money(v.depositMax)}원` : "",
         size: size ? `${size.label} (${size.desc})` : "",
         time: [time, days].filter(Boolean).join(" / "),
         target: [v.targetAges.includes("상관없음") ? "전체" : v.targetAges.join(" · "), v.targetGenders.includes("상관없음") ? "전체" : v.targetGenders.join(" · ")].filter(Boolean).join(" / "),
@@ -136,6 +136,7 @@ function restoreDraft(saved: Partial<AnalysisFormValues>): AnalysisFormValues {
     const merged = { ...freshValues(), ...saved };
     return {
         ...merged,
+        budgetTouched: true,
         operatingTimes: merged.operatingTimes.filter((t) => OPERATING_TIMES.includes(t)),
         operatingDays: merged.operatingDays.filter((d) => OPERATING_DAYS.includes(d)),
         targetAges: merged.targetAges.filter((a) => TARGET_AGE_OPTIONS.includes(a)),
@@ -478,7 +479,8 @@ export default function AnalysisFormContainer() {
             <div className="bg-white px-[5%] overflow-x-clip">
                 <div className="mx-auto flex w-full max-w-[1440px] gap-16 pb-48">
                     <div className={`sticky top-0 flex h-screen shrink-0 items-center self-start transition-opacity duration-300 ${collapsed ? "pointer-events-none opacity-30" : ""}`}>
-                        <SectionNav key={openIndex} />
+                        <SectionNav key={openIndex} index={openIndex} done={done} total={REQUIRED_TOTAL}
+                            missingSections={missing.map((f) => f.section)} />
                     </div>
 
                     <form
@@ -558,7 +560,7 @@ export default function AnalysisFormContainer() {
                                 <FormSection id="budget" title="창업 예산" required>
                                     <BudgetForm
                                         value={{ depositMin: values.depositMin, depositMax: values.depositMax }}
-                                        onChange={(v) => set(v)}
+                                        onChange={(v) => set({ ...v, budgetTouched: true })}
                                         fieldId={fieldId}
                                         shake={shake}
                                         messageOf={messageOf}
