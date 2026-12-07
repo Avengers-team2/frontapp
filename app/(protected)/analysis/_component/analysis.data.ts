@@ -66,17 +66,13 @@ export const STORE_SIZES = [
 
 // 영업 시간대 (서버 값). 구간 설명은 화면 안내 문구로 따로 보여 준다
 export const OPERATING_TIMES = ["새벽", "오전", "오후", "저녁"];
-export const OPERATING_TIME_RANGES = "새벽 00~06시 · 오전 06~11시 · 오후 11~17시 · 저녁 17~24시";
 export const OPERATING_DAYS = ["월", "화", "수", "목", "금", "토", "일"];
 
 // 타깃 연령대 (서버 값). "상관없음"은 다른 연령과 함께 고를 수 없다
 export const TARGET_AGES = ["청년", "중년", "장년"];
 export const TARGET_AGE_OPTIONS = ["상관없음", ...TARGET_AGES]; // 맨 앞은 전체(상관없음)
-export const TARGET_AGE_RANGES = "청년 10~30대 · 중년 40~50대 · 장년 60대 이상";
 export const TARGET_GENDERS = ["상관없음", "남성", "여성"]; // 맨 앞은 전체(상관없음)
 export const FRANCHISE_OPTIONS = ["예", "아니오"];
-// 분석 목적 선택지 (버튼 두 개). 고르지 않으면 "" 로 보낸다
-export const BUSINESS_STATUSES = ["창업 예정", "운영 중"];
 
 // 업종 3단 트리 (대분류 › 중분류 › 소분류). 소분류 이름에 맞는 ML 업종 소분류 코드(63개 중 하나)를 보낸다.
 // 이름으로 짝지은 값이라 확인이 필요하다. 맞는 코드가 없는 소분류는 목록에서 뺐다.

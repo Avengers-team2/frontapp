@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { useState } from "react";
 import type { SearchScope } from "@/api/support/support.api";
 
@@ -37,7 +37,7 @@ export default function SearchBar({ onSearch }: SearchBarProps) {
                         <option key={s.value} value={s.value}>{s.label}</option>
                     ))}
                 </select>
-                <span className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 text-xs text-ink-700">▾</span>
+                <ChevronDown aria-hidden className="pointer-events-none absolute right-5 top-1/2 size-5 -translate-y-1/2 text-ink-700" />
             </div>
 
             <div className="flex h-15 flex-1 items-center rounded-full border-[1.5px] border-[#CFE9E4] bg-white pl-7 pr-2 shadow-[0px_4px_14px_0px_rgba(43,179,163,0.08)] focus-within:border-sub">

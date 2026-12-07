@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import type { MyAnalysisOption } from "@/api/support/support.api";
 
 const extraInfo = (o: MyAnalysisOption) =>
@@ -42,9 +43,9 @@ export default function AnalysisFilter({ options, selected, onChange }: Analysis
                 } disabled:cursor-not-allowed disabled:text-ink-300`}
             >
                 <span className={`truncate ${selected ? "font-semibold text-ink-900" : "text-ink-700"}`}>
-                    {disabled ? "분석 결과가 있으면 맞춤 공고를 볼 수 있어요" : selected ? [selected.label, extraInfo(selected)].filter(Boolean).join(" · ") : "내 분석결과에 맞는 지원사업 보기"}
+                    {disabled ? "분석 결과가 있으면 맞춤 공고를 볼 수 있습니다" : selected ? [selected.label, extraInfo(selected)].filter(Boolean).join(" · ") : "내 분석결과에 맞는 지원사업 보기"}
                 </span>
-                <span className={`ml-3 text-xs text-ink-700 transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
+                <ChevronDown aria-hidden className={`ml-3 size-5 shrink-0 text-ink-700 transition-transform ${open ? "rotate-180" : ""}`} />
             </button>
 
             {open && (

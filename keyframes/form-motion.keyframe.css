@@ -67,3 +67,16 @@
     transform: translateX(-16px);
   }
 }
+
+/* 왼쪽 네비게이션 섹션을 다 채우면 동그라미가 톡 튀며 체크가 그려진다 */
+@keyframes check-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}

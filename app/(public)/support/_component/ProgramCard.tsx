@@ -95,27 +95,25 @@ export default function ProgramCard({ program, bookmarked, onToggleBookmark }: P
                 </ul>
             </div>
 
-            <div className="flex flex-1 flex-col px-9 pb-9 pt-7">
-                <div className="flex items-center justify-between gap-4">
-                    <p className="whitespace-nowrap text-[15px] text-ink-400">{formatPeriod(program.startDate, program.endDate)}</p>
-                    <button
-                        type="button"
-                        aria-pressed={bookmarked}
-                        aria-label={bookmarked ? "관심 해제" : "관심 등록"}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onToggleBookmark();
-                        }}
-                        onKeyDown={(e) => e.stopPropagation()}
-                        className={`flex h-13 w-15 shrink-0 items-center justify-center rounded-xl text-[22px] font-bold ${
-                            bookmarked
-                                ? "bg-main-dark text-white shadow-[0px_6px_16px_0px_rgba(19,40,74,0.25)]"
-                                : "border border-line bg-white text-ink-300 shadow-[0px_4px_14px_0px_rgba(11,27,51,0.05)]"
-                        }`}
-                    >
-                        {bookmarked ? "★" : "☆"}
-                    </button>
-                </div>
+            <div className="relative flex flex-1 flex-col px-9 pb-9 pt-7">
+                <button
+                    type="button"
+                    aria-pressed={bookmarked}
+                    aria-label={bookmarked ? "관심 해제" : "관심 등록"}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleBookmark();
+                    }}
+                    onKeyDown={(e) => e.stopPropagation()}
+                    className={`absolute right-3 top-3 flex size-13 items-center justify-center rounded-xl text-[22px] font-bold ${
+                        bookmarked
+                            ? "bg-main-dark text-white shadow-[0px_6px_16px_0px_rgba(19,40,74,0.25)]"
+                            : "border border-line bg-white text-ink-300 shadow-[0px_4px_14px_0px_rgba(11,27,51,0.05)]"
+                    }`}
+                >
+                    {bookmarked ? "★" : "☆"}
+                </button>
+                <p className="whitespace-nowrap text-[15px] text-ink-400">{formatPeriod(program.startDate, program.endDate)}</p>
                 <h3 className="mt-4 line-clamp-2 break-keep text-[25px] font-bold leading-[1.4] text-ink-900">{program.title}</h3>
                 <p className="mt-3 line-clamp-1 text-[18px] font-semibold text-sub-700">{program.organization ?? "기관 정보 없음"}</p>
                 <p className="mt-4 line-clamp-2 text-[17px] leading-[1.6] text-ink-400">{program.summary}</p>

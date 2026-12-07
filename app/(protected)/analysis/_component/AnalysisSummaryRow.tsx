@@ -33,13 +33,15 @@ export default function AnalysisSummaryRow({ index, open, lines, done, total, ca
                         </svg>
                     </span>
                     <span className="text-[22px] font-bold text-ink-900">분석 {index + 1}</span>
-                    <span
-                        className={`shrink-0 rounded-full px-3 py-1 text-[14px] font-medium ${
-                            complete ? "bg-main text-white" : "bg-line-light text-ink-600"
-                        }`}
-                    >
-                        {complete ? "입력 완료" : `작성 중 ${done}/${total}`}
-                    </span>
+                    {!open && (
+                        <span
+                            className={`shrink-0 rounded-full px-3 py-1 text-[14px] font-medium ${
+                                complete ? "bg-main text-white" : "bg-line-light text-ink-600"
+                            }`}
+                        >
+                            {complete ? "입력 완료" : `작성 중 ${done}/${total}`}
+                        </span>
+                    )}
                 </button>
                 {canRemove && (
                     <button
