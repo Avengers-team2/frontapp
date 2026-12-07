@@ -264,10 +264,12 @@ export default function AnalysisFormContainer() {
         const timer = window.setTimeout(() => {
             if (!focusRequest.id.startsWith("analysis-")) {
                 goToField(focusRequest.id);
-                return;
+            } else {
+                const el = document.getElementById(focusRequest.id);
+                if (el) scrollToY(el.getBoundingClientRect().top + window.scrollY - 128);
             }
-            const el = document.getElementById(focusRequest.id);
-            if (el) scrollToY(el.getBoundingClientRect().top + window.scrollY - 128);
+            // 처리한 이동 요청은 비워서, 다시 들어왔을 때 예전 칸으로 스크롤하지 않게
+            setFocusRequest(null);
         }, focusRequest.delay);
         return () => window.clearTimeout(timer);
     }, [focusRequest]);
