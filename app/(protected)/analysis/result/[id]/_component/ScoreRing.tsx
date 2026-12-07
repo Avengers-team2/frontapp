@@ -5,6 +5,8 @@ interface ScoreRingProps {
   score: number | null; // 0 ~ 100. null 이면 점수를 낼 수 없는 경우라 가운데에 "?"를 보여준다
   label?: string;
   tone?: "default" | "warn";
+  numberClassName?: string; // 가운데 숫자 크기 (기본 text-4xl)
+  sizeClassName?: string; // 동그라미 지름 (기본 size-28)
 }
 
 const RADIUS = 44;
@@ -33,7 +35,7 @@ function useCountUp(target: number, go: boolean) {
 }
 
 // 화면에 들어오면 호가 차오르고 가운데 숫자가 0부터 세어 올라간다.
-export default function ScoreRing({ score, label, tone = "default" }: ScoreRingProps) {
+export default function ScoreRing({ score, label, tone = "default", numberClassName = "text-4xl", sizeClassName = "size-28" }: ScoreRingProps) {
   const { ref, inView } = useInView<HTMLDivElement>(0.4);
   const hasScore = score != null;
   const clamped = Math.min(100, Math.max(0, score ?? 0));
@@ -42,7 +44,7 @@ export default function ScoreRing({ score, label, tone = "default" }: ScoreRingP
   const shown = useCountUp(clamped, inView && hasScore);
 
   return (
-    <div ref={ref} className="relative size-28 shrink-0">
+    <div ref={ref} className={`relative ${sizeClassName} shrink-0`}>
       <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden>
         <circle cx="50" cy="50" r={RADIUS} fill="none" strokeWidth="8" className="stroke-line-light" />
         <circle
@@ -62,11 +64,11 @@ export default function ScoreRing({ score, label, tone = "default" }: ScoreRingP
         <span className="sr-only">{hasScore ? Math.round(clamped) : "점수 없음"}</span>
         <span
           aria-hidden="true"
-          className={`text-4xl font-bold tabular-nums ${hasScore ? "text-main-dark" : "text-ink-300"}`}
+          className={`${numberClassName} font-bold tabular-nums ${hasScore ? "text-main-dark" : "text-ink-300"}`}
         >
           {hasScore ? Math.round(shown) : "?"}
         </span>
-        {label && <span className="text-[10px] text-ink-500">{label}</span>}
+        {label && <span className="text-[14px] text-ink-500">{label}</span>}
       </div>
     </div>
   );

@@ -14,7 +14,7 @@ type Tile = { label: string; value: string };
 // 옅은 색 타일 3열
 function TileGrid({ tiles }: { tiles: Tile[] }) {
   return (
-    <div className="grid auto-rows-fr grid-cols-3 gap-2.5 text-xs text-ink-500">
+    <div className="grid auto-rows-fr grid-cols-3 gap-2.5 text-[14px] text-ink-500">
       {tiles.map((t) => (
         <div key={t.label} className="h-full space-y-1 rounded-2xl bg-point-blue-50 p-3.5">
           <p>{t.label}</p>
@@ -54,9 +54,9 @@ export function OtherIndustriesSection({ data }: { data: NonNullable<InfoPanelDa
       <ol className="divide-y divide-line rounded-2xl border border-line-light text-sm">
         {data.items.map((item, i) => (
           <li key={item.industryCode} className="flex items-center gap-3 px-4 py-2.5">
-            <span className="w-5 shrink-0 text-xs font-bold text-ink-300">{i + 1}</span>
+            <span className="w-5 shrink-0 text-[14px] font-bold text-ink-300">{i + 1}</span>
             <span className="min-w-0 flex-1 break-keep font-medium text-ink-900">{item.industryName ?? item.industryCode}</span>
-            <span className="shrink-0 text-xs text-ink-500">
+            <span className="shrink-0 text-[14px] text-ink-500">
               점포 {item.storeCount ?? "-"}개 · 폐업률 {rate(item.closeRate)}
             </span>
           </li>
@@ -82,18 +82,18 @@ function SimilarAreasSection({ data }: { data: SimilarAreas }) {
     <Card title="선택한 상권과 유사한 상권 요약 분석" sub={`${s.count}곳 기준`}>
       {tiles.length > 0 && <TileGrid tiles={tiles} />}
       {data.top5.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-xs font-medium text-ink-500">가장 비슷한 상권 {data.top5.length}곳</p>
+        <div className="mt-4 space-y-2">
+          <p className="text-[14px] font-medium text-ink-500">가장 비슷한 상권 {data.top5.length}곳</p>
           <ul className="space-y-2">
             {data.top5.map((area) => (
               <li key={area.areaCode} className="rounded-2xl border border-line-light p-3 text-sm">
                 <p className="font-bold text-ink-900">{area.areaName ?? area.areaCode}</p>
-                <p className="mt-1 text-xs text-ink-500">
+                <p className="mt-1 text-[14px] text-ink-500">
                   점포 {area.storeCount ?? "-"}개 · 폐업률 {rate(area.closeRate)}
                   {area.floatingPopulation != null && ` · 유동인구 ${area.floatingPopulation.toLocaleString()}명`}
                 </p>
                 {area.sales != null && (
-                  <p className="mt-0.5 text-xs text-ink-500">분기 매출 합계 약 {formatKRW(area.sales)}</p>
+                  <p className="mt-0.5 text-[14px] text-ink-500">분기 매출 합계 약 {formatKRW(area.sales)}</p>
                 )}
               </li>
             ))}
@@ -126,7 +126,7 @@ export default function InfoPanel({ infoPanel, referenceSales, dataQuarterLabel,
   return (
     <div className="space-y-4">
       {infoPanel?.similarAreas && <SimilarAreasSection data={infoPanel.similarAreas} />}
-      <p className="text-[11px] leading-relaxed text-ink-400">
+      <p className="text-[14px] leading-relaxed text-ink-400">
         이 정보판의 값은 모델 예측이 아니라 최근 분기({dataQuarterLabel})의 실제 데이터 또는 비슷한 상권 요약입니다.
       </p>
     </div>

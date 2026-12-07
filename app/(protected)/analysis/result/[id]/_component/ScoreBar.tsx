@@ -118,13 +118,13 @@ export default function ScoreBar({
   if (excluded) {
     return (
       // 점수가 없는 항목: 점수 자리에 "?"를 두고, 아래에 사유를 보여준다
-      <div className="space-y-2 px-2 py-3">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-sm font-bold text-ink-300">{label}</span>
+      <div className="space-y-2 px-2 py-7">
+        <div className="flex items-center justify-between gap-3 leading-relaxed">
+          <span className="text-[18px] font-bold text-ink-300">{label}</span>
           <span className="text-2xl font-bold text-ink-300">?</span>
         </div>
         <div className="h-2.5 rounded-full bg-line-light" />
-        <p className="text-xs leading-relaxed text-ink-300">{detail || "입력하지 않아 제외"}</p>
+        <p className="text-[14px] leading-relaxed text-ink-300">{detail || "입력하지 않아 제외"}</p>
       </div>
     );
   }
@@ -140,16 +140,16 @@ export default function ScoreBar({
         onPointerLeave={onDeactivate}
         onFocus={handleActivate}
         onBlur={onDeactivate}
-        className={`space-y-2 rounded-xl px-2 py-3 outline-none transition-[opacity,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-sub-700 ${
+        className={`space-y-2 rounded-xl px-2 py-7 outline-none transition-[opacity,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-sub-700 ${
           active ? "bg-point-blue-50 opacity-100" : dimmed ? "opacity-40" : "opacity-100"
         }`}
       >
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-bold text-main-dark">{label}</span>
-          {risk.level && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${tint.badge}`}>{risk.level}</span>}
+        <div className="flex items-center gap-2 leading-relaxed">
+          <span className="text-[18px] font-bold text-main-dark">{label}</span>
+          {risk.level && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[14px] font-bold ${tint.badge}`}>{risk.level}</span>}
           <span className="ml-auto shrink-0 text-2xl font-bold tabular-nums leading-none text-main-dark">
             {percent.toFixed(1)}
-            <i className="ml-0.5 text-xs font-medium not-italic text-ink-300">%</i>
+            <i className="ml-0.5 text-[14px] font-medium not-italic text-ink-300">%</i>
           </span>
         </div>
         <div className="h-2.5 overflow-hidden rounded-full bg-line-light">
@@ -170,16 +170,16 @@ export default function ScoreBar({
       onPointerLeave={onDeactivate}
       onFocus={handleActivate}
       onBlur={onDeactivate}
-      className={`space-y-2 rounded-xl px-2 py-3 outline-none transition-[opacity,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-sub-700 ${
+      className={`space-y-2 rounded-xl px-2 py-7 outline-none transition-[opacity,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-sub-700 ${
         active ? "bg-point-blue-50 opacity-100" : dimmed ? "opacity-40" : "opacity-100"
       }`}
     >
-      <div className="flex items-center gap-2">
-        <span className="text-sm font-bold text-main-dark">{label}</span>
-        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${grade.badge}`}>{grade.name}</span>
+      <div className="flex items-center gap-2 leading-relaxed">
+        <span className="text-[18px] font-bold text-main-dark">{label}</span>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[14px] font-bold ${grade.badge}`}>{grade.name}</span>
         <span className="ml-auto shrink-0 text-2xl font-bold tabular-nums leading-none text-main-dark">
           {rounded}
-          <i className="ml-0.5 text-xs font-medium not-italic text-ink-300">점</i>
+          <i className="ml-0.5 text-[14px] font-medium not-italic text-ink-300">점</i>
         </span>
       </div>
       <div className="h-2.5 overflow-hidden rounded-full bg-line-light">
@@ -192,7 +192,7 @@ export default function ScoreBar({
         />
       </div>
       {/* 근거 문장과 설명 문장은 한 문단으로 이어 붙인다 */}
-      {(detail || hint) && <p className="text-xs leading-relaxed text-ink-500">{[detail, hint].filter(Boolean).join(" ")}</p>}
+      {(detail || hint) && <p className="text-[14px] leading-relaxed text-ink-500">{[detail, hint].filter(Boolean).join(" ")}</p>}
     </div>
   );
 }

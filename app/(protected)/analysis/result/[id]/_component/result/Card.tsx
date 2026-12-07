@@ -5,8 +5,8 @@ export default function Card({ title, sub, children }: { title: string; sub?: st
   return (
     <section className={`space-y-4 ${DIVIDED}`}>
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-lg font-bold tracking-tight text-main-dark">{title}</h3>
-        {sub && <span className="text-xs text-ink-300">{sub}</span>}
+        <h3 className="text-[20px] font-bold tracking-tight text-main-dark">{title}</h3>
+        {sub && <span className="text-[14px] text-ink-300">{sub}</span>}
       </div>
       {children}
     </section>

@@ -16,7 +16,7 @@ export default function StoreCompetitionCard({ stores }: { stores: StoresState }
           <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-line border-t-sub" />
           점포 정보를 불러오는 중입니다
         </p>
-        <p className="text-xs text-ink-400">처음 보는 상권은 몇 초 걸릴 수 있습니다.</p>
+        <p className="text-[14px] text-ink-400">처음 보는 상권은 몇 초 걸릴 수 있습니다.</p>
         <div className="space-y-2">
           <div className="h-4 w-3/4 rounded bg-surface" />
           <div className="h-4 w-1/2 rounded bg-surface" />
@@ -65,7 +65,7 @@ export default function StoreCompetitionCard({ stores }: { stores: StoresState }
         </ul>
       )}
 
-      <div className="space-y-0.5 border-t border-line pt-3 text-[11px] leading-relaxed text-ink-400">
+      <div className="space-y-0.5 border-t border-line pt-3 text-[14px] leading-relaxed text-ink-400">
         <p>{formatDataMonth(data.data_month)} 기준</p>
         {data.notice && <p>{data.notice}</p>}
       </div>

@@ -30,7 +30,7 @@ export default function AnalysisPending({ steps, onCancel }: AnalysisPendingProp
               분석 중입니다
             </h2>
             <p className="text-sm text-ink-500">완료되면 결과 화면으로 넘어갑니다.</p>
-            <p className="mt-1 text-xs text-ink-400">약 10초 정도 소요됩니다.</p>
+            <p className="mt-1 text-[14px] text-ink-400">약 10초 정도 소요됩니다.</p>
           </div>
         </div>
 
