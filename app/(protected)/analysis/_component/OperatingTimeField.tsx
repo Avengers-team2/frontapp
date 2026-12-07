@@ -28,7 +28,7 @@ export default function OperatingTimeField({ value, onChange, fieldId, shake, er
     return (
         <div>
             <div id={fieldId("time")}>
-                <p className="mb-3 text-[15px] font-semibold text-ink-800">
+                <p className="mb-3 text-[17px] font-semibold text-ink-800">
                     영업 시간대 <span className="ml-1 text-[13px] font-normal text-ink-300">복수 선택</span>
                 </p>
                 <div className={shake("time")}>
@@ -46,7 +46,7 @@ export default function OperatingTimeField({ value, onChange, fieldId, shake, er
             </div>
 
             <div id={fieldId("days")} className="mt-8">
-                <p className="mb-3 text-[15px] font-semibold text-ink-800">
+                <p className="mb-3 text-[17px] font-semibold text-ink-800">
                     영업 요일 <span className="ml-1 text-[13px] font-normal text-ink-300">복수 선택</span>
                 </p>
                 <div className={shake("days")}>
