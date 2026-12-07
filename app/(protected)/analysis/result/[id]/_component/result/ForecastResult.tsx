@@ -1,9 +1,16 @@
-import type { ForecastResultView } from "@/types/analysis-result";
+import type { ForecastResultView, ScoreItem } from "@/types/analysis-result";
 import ScoreSummary from "../ScoreSummary";
 import Card from "./Card";
 import StoreCompetitionCard from "./StoreCompetitionCard";
 import InfoPanel from "./InfoPanel";
-import DataCharts from "./DataCharts";
+import DataCharts, {
+  CompetitionBlock,
+  CustomerBlock,
+  FootTimeBlock,
+  OpenCloseBlock,
+  SalesBlock,
+  SalesTrendBlock,
+} from "./DataCharts";
 import { AreaProfileSection, OtherIndustriesSection } from "./InfoPanel";
 import type { StoresState } from "../useAreaStores";
 import { SkeletonLines } from "../ResultSkeleton";
@@ -42,9 +49,9 @@ const NO_CALC = "계산할 수 없습니다";
 function MoneyBox({ label, value, note, tone = "blue" }: { label: string; value: string | null; note?: string | null; tone?: "blue" | "sub" }) {
   return (
     <div className={`space-y-1 rounded-2xl p-3.5 ${tone === "sub" ? "bg-sub-50" : "bg-point-blue-50"}`}>
-      <p className="text-xs text-ink-500">{label}</p>
+      <p className="text-[14px] text-ink-500">{label}</p>
       <p className="text-lg font-bold text-main-dark">{value ?? "-"}</p>
-      {note && <p className="text-xs leading-relaxed text-ink-500">{note}</p>}
+      {note && <p className="text-[14px] leading-relaxed text-ink-500">{note}</p>}
     </div>
   );
 }
@@ -57,53 +64,70 @@ interface ForecastResultProps {
 }
 
 export default function ForecastResult({ result, inputId, stores, placeholder = false }: ForecastResultProps) {
+  // 점수 항목별로 펼쳐 볼 그래프·데이터. 연결할 것이 없는 항목(예산 대비 비용 등)은 null 이라 버튼이 생기지 않는다.
+  const footTime = <FootTimeBlock footTraffic={result.charts?.footTraffic ?? {}} />;
+  const itemBlock = (item: ScoreItem) => {
+    const name = item.label;
+    if (name.startsWith("매출")) return <SalesBlock c={result.charts} />;
+    if (name.startsWith("경쟁")) return <CompetitionBlock c={result.charts} />;
+    if (name.startsWith("고객")) return <CustomerBlock c={result.charts} withFootAge />;
+    if (name.startsWith("시간대")) return footTime;
+    if (name.startsWith("폐업")) return <OpenCloseBlock c={result.charts} />;
+    if (name.startsWith("상권 안정")) return <SalesTrendBlock inputId={inputId} />;
+    return null;
+  };
   const noSales = placeholder || result.noData; // 계산할 수 없을 때는 ? 로 두고 틀은 그대로 둔다
   return (
     <div className="space-y-4">
       <header className="space-y-2">
-        <p className="flex items-center gap-2 text-xs font-bold text-sub-600">
+        <p className="flex items-center gap-2 text-[14px] font-bold text-sub-600">
           <i aria-hidden className="size-2 rounded-full bg-point-mint ring-4 ring-point-mint/20" />
           <span className="ml-0.5">상권 분석 리포트</span>
         </p>
         <h2 className="text-[28px] font-bold leading-tight tracking-tight text-main-dark">
           {result.title || <span aria-hidden className="block h-7 w-2/3 rounded bg-surface" />}
         </h2>
-        <p className="text-xs leading-relaxed text-ink-300">
+        <p className="text-[14px] leading-relaxed text-ink-300">
           이전 데이터를 바탕으로 예측한 값이며, 실제 매출을 보장하지 않습니다.
         </p>
       </header>
 
       {result.substituteNote && <SubstituteNote note={result.substituteNote} target={result.substitutePhrase} />}
 
-      {!result.noData && (
-      <ScoreSummary
-        supportHref={inputId ? `/support?input_id=${encodeURIComponent(inputId)}` : undefined}
-        totalScore={result.totalScore}
-        scoreLabel="종합 점수"
-        headline={result.headline}
-        description={result.description}
-        scoreItems={result.scoreItems}
-      />
-      )}
-
-      <Card title="예측 매출">
-        <div className="space-y-2">
-          <div className="grid grid-cols-2 gap-2.5">
-            <MoneyBox
-              label="예측 매출"
-              value={result.noData ? result.seoulAverage?.sales ?? "?" : noSales ? "?" : result.predictedSales}
-              note={result.noData ? result.seoulAverage?.note ?? NO_CALC : noSales ? NO_CALC : result.predictedNote}
-            />
-            <MoneyBox label="실제 매출 (최근 3개월)" value={noSales ? "?" : result.actualSales} note={noSales ? NO_CALC : result.actualNote} tone="sub" />
-          </div>
-          {result.seoulRank && (
-            <div className="flex items-center gap-3 rounded-2xl bg-sub-50 px-4 py-3.5">
-              <span className="shrink-0 rounded-lg bg-main-dark px-2.5 py-1 text-xs font-bold text-white">서울 순위</span>
-              <p className="text-sm font-semibold leading-relaxed text-main-dark">{result.seoulRank}</p>
+      {/* 예측 매출 카드: 종합 점수 동그라미 바로 아래에 붙인다 (상권 데이터가 없으면 단독으로 보여준다) */}
+      {(() => {
+        const forecastCard = (
+          <Card title="예측 매출" inset>
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2.5">
+                <MoneyBox
+                  label="예측 매출"
+                  value={result.noData ? result.seoulAverage?.sales ?? "?" : noSales ? "?" : result.predictedSales}
+                  note={result.noData ? result.seoulAverage?.note ?? NO_CALC : noSales ? NO_CALC : result.predictedNote}
+                />
+                <MoneyBox label="실제 매출 (최근 3개월 합)" value={noSales ? "?" : result.actualSales} note={noSales ? NO_CALC : result.actualNote} tone="sub" />
+              </div>
+              {result.seoulRank && (
+                <div className="flex items-center gap-3 rounded-2xl bg-sub-50 px-4 py-3.5">
+                  <span className="shrink-0 rounded-lg bg-main-dark px-2.5 py-1 text-[14px] font-bold text-white">서울 순위</span>
+                  <p className="text-sm font-semibold leading-relaxed text-main-dark">{result.seoulRank}</p>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </Card>
+          </Card>
+        );
+        return result.noData ? (
+          forecastCard
+        ) : (
+          <ScoreSummary
+            totalScore={result.totalScore}
+            description={result.description}
+            scoreItems={result.scoreItems}
+            afterHero={forecastCard}
+            itemExtras={itemBlock}
+          />
+        );
+      })()}
 
       <InfoPanel infoPanel={result.infoPanel} referenceSales={result.referenceSales} dataQuarterLabel={result.dataQuarterLabel} placeholder={placeholder} />
 
@@ -124,6 +148,8 @@ export default function ForecastResult({ result, inputId, stores, placeholder = 
       <DataCharts
         c={result.charts}
         inputId={inputId}
+        footTime={result.noData ? footTime : undefined}
+        moved={!result.noData}
         areaProfile={result.infoPanel?.areaProfile ? <AreaProfileSection profile={result.infoPanel.areaProfile} /> : undefined}
       />
 

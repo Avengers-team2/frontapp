@@ -8,6 +8,7 @@ import { logoutApi } from "@/api/auth/auth.api";
 import { toLoginHref } from "@/lib/loginRedirect";
 import useAuthStore from "@/stores/useAuthStore";
 import type { User } from "@/types/user";
+import { getMySubscription, isPremium } from "../../app/(protected)/subscription/_lib/subscription";
 
 type HeaderAuthProps = {
     variant: "dark" | "white";
@@ -22,6 +23,22 @@ function ProfileMenu({ user, variant }: { user: User; variant: "dark" | "white" 
     const wrapperRef = useRef<HTMLDivElement>(null);
     const avatarRef = useRef<HTMLAnchorElement>(null);
     const itemRefs = useRef<(HTMLElement | null)[]>([]);
+    // 구독 여부 (null = 확인 중, true = 구독 중, false = 구독 안 함)
+    const [premium, setPremium] = useState<boolean | null>(null);
+
+    useEffect(() => {
+        let cancelled = false;
+        getMySubscription()
+            .then(({ subscription }) => {
+                if (!cancelled) setPremium(isPremium(subscription));
+            })
+            .catch(() => {
+                if (!cancelled) setPremium(false); // 실패하면 구독 안내를 보여 주는 쪽이 안전
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     // 프로필 사진이 있으면 사진, 없으면 닉네임 첫 글자
     const initial = user.user_nickname?.trim().charAt(0) ?? "";
@@ -132,19 +149,21 @@ function ProfileMenu({ user, variant }: { user: User; variant: "dark" | "white" 
                         <UserRound className="size-[18px] shrink-0 text-ink-500" strokeWidth={1.6} aria-hidden="true" />
                         마이페이지
                     </Link>
-                    <Link
-                        ref={(el) => {
-                            itemRefs.current[1] = el;
-                        }}
-                        href="/subscription"
-                        role="menuitem"
-                        tabIndex={open ? 0 : -1}
-                        onClick={() => setOpen(false)}
-                        className="relative flex h-[36px] w-full items-center gap-[10px] rounded-[10px] px-[10px] text-[13.5px] font-medium text-[#0b7468] outline-none hover:bg-[#eaf8f6] focus-visible:bg-[#eaf8f6]"
-                    >
-                        <Crown className="size-[18px] shrink-0" strokeWidth={1.6} aria-hidden="true" />
-                        구독하기
-                    </Link>
+                    {premium === false && (
+                        <Link
+                            ref={(el) => {
+                                itemRefs.current[1] = el;
+                            }}
+                            href="/subscription"
+                            role="menuitem"
+                            tabIndex={open ? 0 : -1}
+                            onClick={() => setOpen(false)}
+                            className="relative flex h-[36px] w-full items-center gap-[10px] rounded-[10px] px-[10px] text-[13.5px] font-medium text-[#0b7468] outline-none hover:bg-[#eaf8f6] focus-visible:bg-[#eaf8f6]"
+                        >
+                            <Crown className="size-[18px] shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                            구독하기
+                        </Link>
+                    )}
                     <div
                         role="separator"
                         className="relative mx-1 my-1.5 h-px bg-line"

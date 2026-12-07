@@ -43,7 +43,7 @@ const NO_AREAS: AreaLocateItem[] = [];
 function setTip(ref: { current: any }, kakao: any, map: any, text: string, lat: number, lng: number) {
   ref.current?.setMap(null);
   const el = document.createElement("div");
-  el.className = "pointer-events-none whitespace-nowrap rounded-md bg-white/95 px-2 py-1 text-xs font-bold text-ink-800 shadow ring-1 ring-line";
+  el.className = "pointer-events-none whitespace-nowrap rounded-md bg-white/95 px-2 py-1 text-[14px] font-bold text-ink-800 shadow ring-1 ring-line";
   el.textContent = text; // textContent 로 넣어 HTML 로 해석되지 않게 한다
   ref.current = new kakao.maps.CustomOverlay({ map, position: new kakao.maps.LatLng(lat, lng), content: el, yAnchor: 0.5, zIndex: 6 });
 }
@@ -100,7 +100,7 @@ const STORE_ICONS = {
 // 마커를 누르면 뜨는 설명 카드. 점포 이름 같은 글자는 textContent 로만 넣어서 HTML 로 해석되지 않게 한다.
 function buildStoreCard(store: StoreItem, onClose: () => void): HTMLElement {
   const card = document.createElement("div");
-  card.className = "w-60 rounded-xl bg-white p-3 text-xs text-ink-700 shadow-lg ring-1 ring-line";
+  card.className = "w-60 rounded-xl bg-white p-3 text-[14px] text-ink-700 shadow-lg ring-1 ring-line";
 
   const head = document.createElement("div");
   head.className = "flex items-start justify-between gap-2";
@@ -321,7 +321,7 @@ export default function KakaoMap({ point, showAround = false, areas, selectedCod
       );
       // 상권 이름: 상권 중심에 작은 글자표 (textContent 로 넣어 HTML 로 해석되지 않게 한다)
       const tag = document.createElement("div");
-      tag.className = "pointer-events-none whitespace-nowrap rounded-md bg-white/95 px-2 py-1 text-xs font-bold text-ink-800 shadow ring-1 ring-line";
+      tag.className = "pointer-events-none whitespace-nowrap rounded-md bg-white/95 px-2 py-1 text-[14px] font-bold text-ink-800 shadow ring-1 ring-line";
       tag.textContent = area.name;
       hoverLabelRef.current = new kakao.maps.CustomOverlay({
         map,

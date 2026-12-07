@@ -4,6 +4,7 @@ import ErrorComponent from "@/components/common/ErrorComponent";
 import Loading from "@/components/common/Loading";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { deleteSavedAnalysesApi, getMySavedAnalysesApi, MY_SAVED_ANALYSES_QUERY_KEY } from "../_lib/myAnalysis.api";
 import DeleteConfirmModal from "./DeleteConfirmModal";
@@ -12,12 +13,13 @@ import MyPageToast from "./MyPageToast";
 import SelectAllBar from "./SelectAllBar";
 import useToast from "./useToast";
 
-// 내 분석 (저장한 분석 목록) — 체크한 2곳 비교하기, 체크해서 여러 건 삭제
+// 내 분석 (저장한 분석 목록) — 결과 보기, 체크해서 여러 건 삭제
 export default function MyAnalysisList() {
     const [keyword, setKeyword] = useState("");
     const [checkedIds, setCheckedIds] = useState<number[]>([]);
 
     const [deleteTargetIds, setDeleteTargetIds] = useState<number[] | null>(null);
+    const [isDeleteAll, setIsDeleteAll] = useState(false); // 전체 삭제로 연 팝업인지 (팝업 문구용)
     const { message, showToast } = useToast();
     const queryClient = useQueryClient();
 
@@ -28,7 +30,7 @@ export default function MyAnalysisList() {
     });
     const analyses = (data?.data ?? []).filter((a) => a.label.includes(keyword) || a.summary.includes(keyword));
 
-    // 체크 / 체크 해제 (삭제는 여러 곳, 비교는 정확히 2곳일 때만 버튼이 켜짐)
+    // 체크 / 체크 해제 (선택 삭제용)
     const toggleCheck = (id: number) => {
         setCheckedIds((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]));
     }
@@ -50,11 +52,6 @@ export default function MyAnalysisList() {
         onError: (err) => window.alert(err.message),
     });
 
-    // TODO: 비교 페이지가 생기면 이동 (분석 결과 쪽 담당)
-    const handleCompareClick = () => {
-        window.alert("비교 페이지는 준비 중이에요.");
-    }
-
     return (
         <section>
             <MyPageToast message={message} />
@@ -74,7 +71,14 @@ export default function MyAnalysisList() {
                 checked={allChecked}
                 selectedCount={checkedIds.length}
                 onToggleAll={toggleAll}
-                onDeleteSelected={() => setDeleteTargetIds(checkedIds)}
+                onDeleteSelected={() => {
+                    setIsDeleteAll(false);
+                    setDeleteTargetIds(checkedIds);
+                }}
+                onDeleteAll={() => {
+                    setIsDeleteAll(true);
+                    setDeleteTargetIds(visibleIds);
+                }}
             />
             <ul>
                 {analyses.map((analysis) => {
@@ -95,16 +99,26 @@ export default function MyAnalysisList() {
                                 )}
                                 <span className="text-xl font-medium text-ink-900">{analysis.label}</span>
                             </label>
-                            <div className="flex items-center gap-4">
-                                <span className="text-base text-ink-300">{analysis.summary}</span>
-                                <button
-                                    type="button"
-                                    onClick={() => setDeleteTargetIds([analysis.input_id])}
-                                    aria-label="삭제"
-                                    className="text-danger"
+                            <div className="flex items-center gap-8">
+                                {/* 결과 화면으로 이동 (기획서 검토의 PDF 다운로드 버튼과 같은 모양) */}
+                                {/* TODO: /analyses/saved 응답에 상권 코드·업종 코드가 생기면 쿼리(area·areaName·industry·industryCode)도 붙이기 → 지금은 지도 점포 마커·경쟁 현황이 비어 보일 수 있음 */}
+                                <Link
+                                    href={`/analysis/result/${analysis.input_id}`}
+                                    className="flex h-10 items-center rounded-full border border-line bg-white px-4 text-base font-semibold text-ink-700 shadow-[0px_4px_14px_0px_rgba(11,27,51,0.05)]"
                                 >
-                                    <Trash2 size={18} />
-                                </button>
+                                    결과 보기
+                                </Link>
+                                <div className="flex items-center gap-4">
+                                    <span className="text-base text-ink-300">{analysis.summary}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setDeleteTargetIds([analysis.input_id])}
+                                        aria-label="삭제"
+                                        className="text-danger"
+                                    >
+                                        <Trash2 size={18} />
+                                    </button>
+                                </div>
                             </div>
                         </li>
                     );
@@ -113,21 +127,12 @@ export default function MyAnalysisList() {
             </>
             )}
 
-            <div className="mt-7 flex items-center justify-between">
-                <p className="text-lg leading-[1.6] text-ink-200">삭제하면 저장한 분석이 사라져요. 삭제 전에 대상을 다시 확인해 주세요.</p>
-                <button
-                    type="button"
-                    onClick={handleCompareClick}
-                    disabled={checkedIds.length !== 2}
-                    className="flex h-14 items-center whitespace-pre rounded-full bg-linear-to-r from-main-dark via-[#1D5466] via-55% to-sub px-7.5 text-[19px] font-bold text-white disabled:opacity-40"
-                >
-                    {`선택한 ${checkedIds.length}곳 비교하기  →`}
-                </button>
-            </div>
+            <p className="mt-7 text-lg leading-[1.6] text-ink-200">삭제하면 저장한 분석이 사라져요. 삭제 전에 대상을 다시 확인해 주세요.</p>
 
             {deleteTargetIds !== null && (
                 <DeleteConfirmModal
                     isPending={deleteMutation.isPending}
+                    title={isDeleteAll ? `저장한 분석 ${deleteTargetIds.length}건을 모두 삭제할까요?` : undefined}
                     onCancel={() => setDeleteTargetIds(null)}
                     onConfirm={() => deleteMutation.mutate(deleteTargetIds)}
                 />

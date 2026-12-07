@@ -1,6 +1,6 @@
 // 저장된 상권 분석 목록 (기획서 검토에 연결할 결과)
 
-const API_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
+import { getMySavedAnalysesApi, type MySavedAnalysisItem } from "@/app/(protected)/my-page/_lib/myAnalysis.api";
 
 export interface SavedAnalysis {
     id: number;
@@ -13,10 +13,6 @@ export interface SavedAnalysis {
     score: number | null; // 0~100 (반올림한 정수, 점수가 없으면 null)
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Raw = Record<string, any>;
-const pick = (o: Raw, ...keys: string[]) => keys.map((k) => o?.[k]).find((v) => v !== undefined);
-
 // 점수는 상권 분석 화면처럼 반올림한 정수로 보여 준다 (63.4 → 63). 없거나 숫자가 아니면 0이 아니라 null
 function toScore(v: unknown): number | null {
     if (v === null || v === undefined || v === "") return null;
@@ -24,34 +20,30 @@ function toScore(v: unknown): number | null {
     return Number.isFinite(n) ? Math.round(n) : null;
 }
 
-function toAnalysis(o: Raw): SavedAnalysis {
-    const region = pick(o, "region", "analysisRegion", "analysis_region", "address") ?? "-";
-    const regionDetail = pick(o, "regionDetail", "region_detail") ?? "";
-    const industryName = pick(o, "industryName", "industry_name", "industry", "analysisIndustry", "analysis_industry") ?? "-";
+// 마이페이지 '내 분석' 한 줄 → 기획서 연결용 형태
+function toAnalysis(o: MySavedAnalysisItem): SavedAnalysis {
     return {
-        id: pick(o, "analysisId", "analysis_id", "id"),
-        title: pick(o, "title") ?? [regionDetail || region, industryName].join(" · "),
-        region,
-        regionDetail,
-        industryCode: pick(o, "industryCode", "industry_code") ?? "",
-        industryName,
-        savedAt: pick(o, "savedAt", "createdAt", "analysis_created_at", "created_at") ?? "",
-        score: toScore(pick(o, "score", "analysisScore", "analysis_score")),
+        id: o.analysis_id,
+        title: o.label,
+        region: o.summary,
+        regionDetail: "",
+        industryName: o.summary?.split(" · ")[1] || "-",
+        industryCode: "",
+        savedAt: o.analyzed_at ?? "",
+        score: toScore(o.total_score),
     };
 }
 
-/** 내가 저장한 상권 분석 목록 (최신순) */
+/** 내가 저장한 상권 분석 전체 (마이페이지 '내 분석'과 같은 목록, 저장일 최신순) */
 export async function getMyAnalyses(): Promise<SavedAnalysis[]> {
-    let res: Response;
     try {
-        res = await fetch(`${API_URL}/reports/analyses`, { credentials: "include", signal: AbortSignal.timeout(20_000) });
+        const body = await getMySavedAnalysesApi();
+        if (body.success === false) throw new Error();
+        const list = (body.data ?? []).map(toAnalysis);
+        return list.sort((a, b) => (Date.parse(b.savedAt) || 0) - (Date.parse(a.savedAt) || 0));
     } catch {
         throw new Error("상권 분석 목록을 불러오지 못했어요. 네트워크 연결을 확인해 주세요.");
     }
-    const body = await res.json().catch(() => null);
-    if (!res.ok || body?.success === false) throw new Error(body?.message ?? "상권 분석 목록을 불러오지 못했어요.");
-    const list: Raw[] = Array.isArray(body?.data) ? body.data : body?.data?.items ?? [];
-    return list.map(toAnalysis);
 }
 
 /** 2026.11.04 형식 */

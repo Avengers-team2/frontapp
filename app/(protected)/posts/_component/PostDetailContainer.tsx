@@ -3,7 +3,6 @@
 import { deletePostApi, getPostDetailApi, togglePostBookmarkApi, togglePostLikeApi } from "@/api/post/post.api";
 import ErrorComponent from "@/components/common/ErrorComponent";
 import Loading from "@/components/common/Loading";
-import { PostCategoryLabel } from "@/enums/post.enum";
 import { toLoginHref } from "@/lib/loginRedirect";
 import useAuthStore from "@/stores/useAuthStore";
 import { ApiResponseDTO } from "@/types/common/common.type";
@@ -12,11 +11,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useState } from "react";
+import MyPageToast from "../../my-page/_component/MyPageToast";
+import useToast from "../../my-page/_component/useToast";
 import CommentSection from "./CommentSection";
 import LikeButton from "./LikeButton";
 import PostContent from "./PostContent";
 import PostDetailHeader from "./PostDetailHeader";
 import PostReportModal from "./PostReportModal";
+import PostRichContent from "./PostRichContent";
+import { isHtmlContent } from "./postEditor";
 
 interface PostDetailContainerProps {
     params: Promise<{id: string}>; // page.tsx에서 받은 params를 그대로 받음
@@ -31,6 +34,7 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
     const queryClient = useQueryClient()
     const user = useAuthStore((state) => state.user)
     const [copied, setCopied] = useState(false)
+    const { message: toastMessage, showToast } = useToast() // 화면 위 알림 (마이페이지와 같은 모양)
     const [reportOpen, setReportOpen] = useState(false) // 신고 팝업
 
     // 상세 조회
@@ -119,6 +123,7 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
             await navigator.clipboard.writeText(window.location.href);
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
+            showToast("링크가 복사됐어요");
         } catch (err) {
             console.error(err);
         }
@@ -128,8 +133,8 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
 
     return (
         <main className="mx-auto w-[90%] max-w-[1440px] pb-50 pt-43">
+            <MyPageToast message={toastMessage} />
             <section className="border-b border-ink-900 pb-6.5">
-                <p className="text-lg leading-[1.6] text-ink-400">홈 › 게시판 › {PostCategoryLabel[post.post_category]}</p>
             </section>
 
             <Link href="/posts" className="mt-11 inline-block whitespace-pre text-base font-medium text-ink-500">{"←  목록으로"}</Link>
@@ -144,16 +149,21 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
                 />
 
                 {/* 본문 */}
+                {/* 에디터로 쓴 글(HTML)은 사진이 글 사이에 들어 있음 / 예전 글은 서식 기호 글 + 아래에 사진 */}
                 <div className="mt-11.25 p-5.25 text-lg leading-[1.75] text-ink-500">
-                    <PostContent content={post.post_content} />
+                    {isHtmlContent(post.post_content) ? (
+                        <PostRichContent html={post.post_content} />
+                    ) : (
+                        <PostContent content={post.post_content} />
+                    )}
                 </div>
 
-                {/* 첨부 사진 (순서대로) */}
-                {post.images?.length > 0 && (
+                {/* 첨부 사진 (예전 글만, 순서대로) */}
+                {!isHtmlContent(post.post_content) && post.images?.length > 0 && (
                     <div className="mt-6 flex flex-col items-start gap-4 px-5.25">
                         {post.images.map((image) => (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img key={image.image_id} src={image.image_url} alt={`첨부 이미지 ${image.image_sort_order + 1}`} className="max-h-120 rounded-xl" />
+                            <img key={image.image_id} src={image.image_url} alt={`첨부 이미지 ${image.image_sort_order + 1}`} draggable={false} className="max-h-120 rounded-xl" />
                         ))}
                     </div>
                 )}

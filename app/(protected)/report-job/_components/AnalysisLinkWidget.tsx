@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { formatSavedDate, type SavedAnalysis } from "../_lib/analysisLink";
 
@@ -10,11 +11,37 @@ type Props = {
     loading: boolean;
     selectedId: number | null;
     onSelect: (id: number) => void;
+    notSaved?: boolean; // ?analysis=id가 저장 목록에 없는 경우
 };
 
-export default function AnalysisLinkWidget({ enabled, onToggle, analyses, loading, selectedId, onSelect }: Props) {
+const EMPTY_TEXT = "저장한 상권 분석이 없어요. 상권 분석 후 결과를 저장해 주세요.";
+
+export default function AnalysisLinkWidget({ enabled, onToggle, analyses, loading, selectedId, onSelect, notSaved = false }: Props) {
     const selected = analyses.find((a) => a.id === selectedId) ?? null;
-    const shortName = selected ? selected.regionDetail || selected.title.split("·")[0].trim() : undefined;
+    const [query, setQuery] = useState("");
+    const listRef = useRef<HTMLDivElement>(null);
+
+    // 검색어: 제목·지역·업종 부분 일치 (대소문자·공백 무시)
+    const norm = (v: string) => v.toLowerCase().replace(/\s+/g, "");
+    const q = norm(query);
+    const filtered = q ? analyses.filter((a) => [a.title, a.region, a.industryName].some((v) => norm(v).includes(q))) : analyses;
+
+    // 선택된 행이 리스트 안에서 보이도록 스크롤
+    useEffect(() => {
+        listRef.current?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: "nearest" });
+    }, [loading, selectedId]);
+
+    // 위/아래 화살표로 이전/다음 행 선택
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+        e.preventDefault();
+        const idx = filtered.findIndex((a) => a.id === selectedId);
+        const next = filtered[e.key === "ArrowDown" ? Math.min(idx + 1, filtered.length - 1) : Math.max(idx - 1, 0)];
+        if (!next) return;
+        onSelect(next.id);
+        listRef.current?.querySelectorAll<HTMLElement>('[role="radio"]')[filtered.indexOf(next)]?.focus();
+    };
+    const off = enabled ? "" : "pointer-events-none opacity-40";
 
     return (
         <section className="rounded-[20px] border border-[#e3e8ef] bg-white px-[28px] pt-[28px] pb-[24px] shadow-[0_4px_14px_rgba(11,27,51,0.04)]">
@@ -68,121 +95,110 @@ export default function AnalysisLinkWidget({ enabled, onToggle, analyses, loadin
 
             <hr className="mt-[23px] border-[#eef1f5]" />
 
-            {/* 분석 카드 */}
-            <div
-                role="radiogroup"
-                aria-label="연결할 상권 분석"
-                className={`mt-[23px] grid grid-cols-3 gap-[16px] transition-opacity ${enabled ? "" : "pointer-events-none opacity-40"}`}
-                aria-disabled={!enabled}
-            >
-                {loading
-                    ? [0, 1].map((i) => <div key={i} className="h-[88px] rounded-[14px] bg-[#f1f4f8] animate-pulse" />)
-                    : analyses.slice(0, 2).map((a) => {
-                          const isSelected = a.id === selectedId;
-                          return (
-                              <button
-                                  key={a.id}
-                                  type="button"
-                                  role="radio"
-                                  aria-checked={isSelected}
-                                  tabIndex={enabled ? 0 : -1}
-                                  onClick={() => onSelect(a.id)}
-                                  className={`flex h-[88px] items-center gap-[14px] rounded-[14px] px-[20px] text-left transition-colors cursor-pointer ${
-                                      isSelected
-                                          ? "border-[1.5px] border-[#2bb5a0] bg-[#effaf8]"
-                                          : "border border-[#e3e8ef] bg-white hover:bg-[#f7f9fb]"
-                                  }`}
-                              >
-                                  <span
-                                      className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] ${
-                                          isSelected ? "border-[#13284a] bg-[#13284a]" : "border-[#c9d1dc] bg-white"
-                                      }`}
-                                  >
-                                      {isSelected && <span className="h-[8px] w-[8px] rounded-full bg-white" />}
-                                  </span>
-                                  <span className="min-w-0 flex-1">
-                                      <span className="block truncate text-[16px] leading-[24px] font-bold text-[#111]">{a.title}</span>
-                                      <span className="block text-[13px] leading-[20px] text-[#8a94a6]">
-                                          {a.industryName} · {formatSavedDate(a.savedAt)} 저장
-                                      </span>
-                                  </span>
-                                  <ScoreRing score={a.score} />
-                              </button>
-                          );
-                      })}
-
-                {/* 새 상권 분석하기 */}
+            {/* 검색 + 새 분석 */}
+            <div className={`mt-[23px] flex gap-[12px] transition-opacity motion-reduce:transition-none ${off}`} aria-disabled={!enabled}>
+                <input
+                    type="text"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    tabIndex={enabled ? 0 : -1}
+                    placeholder="지역 또는 업종으로 찾기"
+                    aria-label="상권 분석 검색"
+                    className="h-[40px] flex-1 rounded-[10px] border border-[#e3e8ef] px-[14px] text-[14px] outline-none focus:border-[#2bb5a0]"
+                />
                 <Link
                     href="/analysis"
                     tabIndex={enabled ? 0 : -1}
-                    className="group flex h-[88px] items-center gap-[12px] rounded-[14px] border border-dashed border-[#c9d1dc] bg-[#f7f9fb] px-[18px] transition-colors hover:bg-[#eef3f8]"
+                    className="flex h-[40px] shrink-0 items-center rounded-[10px] border border-dashed border-[#c9d1dc] bg-[#f7f9fb] px-[14px] text-[14px] font-bold text-[#111] transition-colors hover:bg-[#eef3f8] motion-reduce:transition-none"
                 >
-                    <span className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full bg-[#13284a] text-[16px] font-bold text-white">
-                        +
-                    </span>
-                    <span className="flex-1">
-                        <span className="block text-[16px] leading-[24px] font-bold text-[#111]">새 상권 분석하기</span>
-                        <span className="block text-[13px] leading-[20px] text-[#8a94a6]">분석도구로 이동해요</span>
-                    </span>
-                    <span
-                        aria-hidden
-                        className="text-[18px] text-[#8a94a6] transition-transform group-hover:translate-x-[3px] motion-reduce:transition-none"
-                    >
-                        →
-                    </span>
+                    + 새 상권 분석
                 </Link>
             </div>
 
-            {/* 안내 문구 */}
-            <p className="mt-[16px] flex min-h-[24px] items-center gap-[8px] text-[14px] leading-[21px]">
-                {!enabled ? (
-                    <span className="text-[#8a94a6]">상권 분석 없이 기획서 내용만으로 검토해요.</span>
-                ) : !loading && analyses.length === 0 ? (
-                    <span className="text-[#8a94a6]">저장된 상권 분석이 없어요. 새 상권 분석을 먼저 진행해 보세요.</span>
-                ) : selected ? (
-                    <>
-                        <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#2bb5a0]">
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                                <path d="M5 12l5 5 9-10" />
-                            </svg>
-                        </span>
-                        <span className="text-[#0b7468]">
-                            {shortName} 분석 결과{selected.score !== null ? `(${selected.score}점)` : ""}를 기준으로 기획서를 검토해요.
-                        </span>
-                    </>
+            {/* 분석 선택 리스트 */}
+            <div
+                ref={listRef}
+                role="radiogroup"
+                aria-label="연결할 상권 분석"
+                aria-disabled={!enabled}
+                onKeyDown={handleKeyDown}
+                className={`mt-[12px] max-h-[280px] overflow-y-auto rounded-[14px] border border-[#e3e8ef] transition-opacity motion-reduce:transition-none ${off}`}
+            >
+                {loading ? (
+                    [0, 1, 2].map((i) => <div key={i} className="h-[56px] animate-pulse bg-[#f1f4f8] motion-reduce:animate-none" />)
+                ) : filtered.length === 0 ? (
+                    <div className="flex h-[112px] items-center justify-center text-[14px] text-[#8a94a6]">
+                        {analyses.length === 0 ? EMPTY_TEXT : "찾는 상권 분석이 없어요."}
+                    </div>
                 ) : (
-                    <span className="text-[#8a94a6]">연결할 상권 분석을 선택해 주세요.</span>
+                    filtered.map((a, i) => {
+                        const isSelected = a.id === selectedId;
+                        return (
+                            <button
+                                key={a.id}
+                                type="button"
+                                role="radio"
+                                aria-checked={isSelected}
+                                tabIndex={enabled ? 0 : -1}
+                                onClick={() => onSelect(a.id)}
+                                className={`flex h-[56px] w-full cursor-pointer items-center gap-[12px] px-[16px] text-left transition-colors motion-reduce:transition-none ${
+                                    i < filtered.length - 1 ? "border-b border-[#eef1f5]" : ""
+                                } ${isSelected ? "border-l-[3px] border-l-[#2bb5a0] bg-[#effaf8]" : "hover:bg-[#f7f9fb]"}`}
+                            >
+                                <span
+                                    className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] ${
+                                        isSelected ? "border-[#13284a] bg-[#13284a]" : "border-[#c9d1dc] bg-white"
+                                    }`}
+                                >
+                                    {isSelected && <span className="h-[6px] w-[6px] rounded-full bg-white" />}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-[15px] leading-[22px] font-bold text-[#111]">{a.title}</span>
+                                    <span className="block truncate text-[13px] leading-[18px] text-[#8a94a6]">
+                                        {a.region} · {formatSavedDate(a.savedAt)} 저장
+                                    </span>
+                                </span>
+                                <span
+                                    className={`shrink-0 text-[14px] font-bold ${
+                                        a.score !== null && a.score >= 75 ? "text-[#13284a]" : "text-[#b7791f]"
+                                    }`}
+                                >
+                                    {a.score !== null ? `${a.score}점` : "-"}
+                                </span>
+                            </button>
+                        );
+                    })
                 )}
-            </p>
+            </div>
+
+            {/* 안내 문구 */}
+            <div className="mt-[16px] flex min-h-[24px] items-center justify-between gap-[16px]">
+                <p className="flex items-center gap-[8px] text-[14px] leading-[21px]">
+                    {!enabled ? (
+                        <span className="text-[#8a94a6]">상권 분석 없이 기획서 내용만으로 검토해요.</span>
+                    ) : !loading && analyses.length === 0 ? (
+                        <span className="text-[#8a94a6]">{EMPTY_TEXT}</span>
+                    ) : selected ? (
+                        <>
+                            <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#2bb5a0]">
+                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                                    <path d="M5 12l5 5 9-10" />
+                                </svg>
+                            </span>
+                            <span className="text-[#0b7468]">
+                                {selected.title} 분석 결과{selected.score !== null ? `(${selected.score}점)` : ""}를 기준으로 기획서를 검토해요.
+                            </span>
+                        </>
+                    ) : notSaved ? (
+                        <span className="text-[#b7791f]">선택한 분석이 저장 목록에 없어요. 상권 분석 결과를 저장한 뒤 다시 연결해 주세요.</span>
+                    ) : (
+                        <span className="text-[#8a94a6]">연결할 상권 분석을 선택해 주세요.</span>
+                    )}
+                </p>
+                <Link href="/my-page/analyses" className="shrink-0 text-[13px] text-[#8a94a6] hover:underline">
+                    마이페이지에서 관리 →
+                </Link>
+            </div>
         </section>
     );
-}
-
-// 점수 링: 75점 이상 청록, 미만 주황
-function ScoreRing({ score }: { score: number | null }) {
-    const hasScore = score !== null;
-    const good = hasScore && score >= 75;
-    const r = 22;
-    const c = 2 * Math.PI * r;
-    return (
-        <span className="relative flex h-[52px] w-[52px] shrink-0 items-center justify-center">
-            <svg width="52" height="52" viewBox="0 0 52 52" className="-rotate-90" aria-hidden>
-                <circle cx="26" cy="26" r={r} fill="none" stroke={good ? "#dff6f2" : "#fdeccc"} strokeWidth="5" />
-                {hasScore && (
-                    <circle
-                        cx="26"
-                        cy="26"
-                        r={r}
-                        fill="none"
-                        stroke={good ? "#2bb5a0" : "#f5a524"}
-                        strokeWidth="5"
-                        strokeLinecap="round"
-                        strokeDasharray={c}
-                        strokeDashoffset={c * (1 - Math.min(score, 100) / 100)}
-                    />
-                )}
-            </svg>
-            <span className={`absolute text-[16px] font-bold ${good ? "text-[#13284a]" : "text-[#b7791f]"}`}>{hasScore ? score : "-"}</span>
-        </span>
-    )
 }

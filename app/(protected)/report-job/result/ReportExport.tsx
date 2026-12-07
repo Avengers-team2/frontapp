@@ -89,7 +89,7 @@ export default function ReportExport({ jobId, failed = false }: Props) {
 
     return (
         // pt: 헤더 높이 (업로드 화면과 동일)
-        <div className="pt-[96px] overflow-x-hidden">
+        <div className="pt-[96px] overflow-x-clip">
             <section>
                 {state === "error" && <ReportError jobId={jobId} kind={errorKind} onReload={() => setReloadKey((k) => k + 1)} />}
 
@@ -239,7 +239,12 @@ export default function ReportExport({ jobId, failed = false }: Props) {
                                 <div className="mt-[42px] flex gap-[66px]">
                                     <ReportViewer data={data} tab={tab} />
                                     <div className="flex-1 min-w-[420px]">
-                                        <FixList fixes={data.fixes} />
+                                        <FixList
+                                            fixes={data.fixes}
+                                            financeCount={data.financeChecks.filter((c) => c.fit !== "FIT").length}
+                                            compareCount={diffCount}
+                                            onOpenCompare={openCompare}
+                                        />
                                         {tab === "report" && (
                                             <FinanceCheckList
                                                 checks={data.financeChecks}

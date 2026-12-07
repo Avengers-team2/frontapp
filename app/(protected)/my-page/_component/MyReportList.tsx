@@ -21,8 +21,12 @@ const STATUS_DONE = { label: "완료", className: "bg-sub-50 text-sub-700" };
 const STATUS_PROCESSING = { label: "처리 중", className: "bg-surface text-ink-500" };
 const STATUS_FAILED = { label: "실패", className: "bg-[#FEEDED] text-[#C02D2D]" };
 
-// 삭제 가능한 상태 (진행 중인 검토는 백엔드에서 막음)
-const isDeletable = (status: ReportJobStatus) => status === "COMPLETED" || status === "FAILED" || status === "PENDING";
+// 삭제 가능한지 (진행 중인 검토는 백엔드에서 막음)
+// 단, 시작 후 10분이 지나도 처리 중이면 멈춘 것으로 보고 삭제 허용 (백엔드 STUCK_AFTER와 같은 기준)
+const STUCK_AFTER_MS = 10 * 60 * 1000;
+const isDeletable = (status: ReportJobStatus, createdAt: string | null) =>
+    status === "COMPLETED" || status === "FAILED" || status === "PENDING" ||
+    (createdAt !== null && Date.now() - new Date(createdAt).getTime() > STUCK_AFTER_MS);
 
 const getStatusStyle = (status: ReportJobStatus) => {
     if (status === "COMPLETED") return STATUS_DONE;
@@ -44,6 +48,7 @@ export default function MyReportList() {
     const [page, setPage] = useState(1);
     const [checkedIds, setCheckedIds] = useState<number[]>([]);
     const [deleteTargetIds, setDeleteTargetIds] = useState<number[] | null>(null);
+    const [isDeleteAll, setIsDeleteAll] = useState(false); // 전체 삭제로 연 팝업인지 (팝업 문구용)
     const { message, showToast } = useToast();
     const queryClient = useQueryClient();
 
@@ -57,7 +62,7 @@ export default function MyReportList() {
     const reports = pageData?.items ?? [];
 
     // 이 페이지에서 선택할 수 있는 것 (진행 중인 검토는 삭제 불가라 선택도 안 됨)
-    const selectableIds = reports.filter((r) => isDeletable(r.reportJobStatus)).map((r) => r.reportJobId);
+    const selectableIds = reports.filter((r) => isDeletable(r.reportJobStatus, r.reportJobCreatedAt)).map((r) => r.reportJobId);
     const allChecked = selectableIds.length > 0 && selectableIds.every((id) => checkedIds.includes(id));
 
     const toggleCheck = (id: number) => {
@@ -136,12 +141,19 @@ export default function MyReportList() {
                         selectedCount={checkedIds.length}
                         disabled={selectableIds.length === 0}
                         onToggleAll={toggleAll}
-                        onDeleteSelected={() => setDeleteTargetIds(checkedIds)}
+                        onDeleteSelected={() => {
+                            setIsDeleteAll(false);
+                            setDeleteTargetIds(checkedIds);
+                        }}
+                        onDeleteAll={() => {
+                            setIsDeleteAll(true);
+                            setDeleteTargetIds(selectableIds);
+                        }}
                     />
                     <ul>
                         {reports.map((report) => {
                             const status = getStatusStyle(report.reportJobStatus);
-                            const deletable = isDeletable(report.reportJobStatus);
+                            const deletable = isDeletable(report.reportJobStatus, report.reportJobCreatedAt);
                             const isChecked = checkedIds.includes(report.reportJobId);
                             return (
                                 <li key={report.reportJobId} className="flex items-center justify-between border-b border-line-light py-6 pl-4.5 pr-7.5">
@@ -204,6 +216,7 @@ export default function MyReportList() {
             {deleteTargetIds !== null && (
                 <DeleteConfirmModal
                     isPending={deleteMutation.isPending}
+                    title={isDeleteAll ? `이 페이지의 검토 기록 ${deleteTargetIds.length}건을 모두 삭제할까요?` : undefined}
                     onCancel={() => setDeleteTargetIds(null)}
                     onConfirm={() => deleteMutation.mutate(deleteTargetIds)}
                 />

@@ -264,6 +264,7 @@ export default function AreaCompare({ analysis, comparison }: Props) {
                                     const match = g.rows.filter((r) => r.verdict === "MATCH").length;
                                     const pending = g.rows.filter((r) => r.verdict === "NO_DATA").length;
                                     const gComparable = g.rows.length - pending;
+                                    const review = g.rows.filter((r) => fitOf(r.verdict) === "REVIEW").length;
                                     const allPending = gComparable === 0;
                                     const segments = GROUP_BAR_SEGMENTS.map((seg) => ({
                                         ...seg,
@@ -295,7 +296,7 @@ export default function AreaCompare({ analysis, comparison }: Props) {
                                                         />
                                                     ))}
                                             </div>
-                                            <span className="flex w-[64px] shrink-0 flex-col items-end leading-tight">
+                                            <span className="flex w-[120px] shrink-0 flex-col whitespace-nowrap items-end leading-tight">
                                                 {allPending ? (
                                                     <span className="text-[14px] text-[#8a94a6]">준비 중</span>
                                                 ) : (
@@ -303,7 +304,13 @@ export default function AreaCompare({ analysis, comparison }: Props) {
                                                         <span className="text-[14px] font-semibold text-[#111]">
                                                             {match}/{gComparable}
                                                         </span>
-                                                        {pending > 0 && <span className="text-[12px] text-[#8a94a6]">준비 중 {pending}</span>}
+                                                        {(review > 0 || pending > 0) && (
+                                                            <span className="text-[12px] text-[#8a94a6]">
+                                                                {review > 0 && <span className="text-[#c2410c]">검토 필요 {review}</span>}
+                                                                {review > 0 && pending > 0 && " · "}
+                                                                {pending > 0 && `준비 중 ${pending}`}
+                                                            </span>
+                                                        )}
                                                     </>
                                                 )}
                                             </span>
@@ -394,7 +401,11 @@ export default function AreaCompare({ analysis, comparison }: Props) {
                                 <li key={h.key} className="flex gap-[11px] border-b border-[#e8edf4] py-[24px] first:pt-0">
                                     <span
                                         className={`flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full text-[16px] font-bold text-white ${
-                                            h.verdict === "BIG_DIFF" ? "bg-[#c2410c]" : h.verdict === "DIFF" ? "bg-[#ea8a4a]" : "bg-[#8a94a6]"
+                                            h.verdict === "BIG_DIFF"
+                                                ? "bg-[#c2410c]"
+                                                : h.verdict === "MATCH"
+                                                  ? "bg-[#2bb3a3]"
+                                                  : h.verdict === "DIFF" ? "bg-[#ea8a4a]" : "bg-[#8a94a6]"
                                         }`}
                                     >
                                         {i + 1}

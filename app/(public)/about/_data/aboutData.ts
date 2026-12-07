@@ -1,7 +1,7 @@
 // [Hero] 점수 카드에서 돌아가며 보여줄 지역 (예시 데이터)
 const GOOD = "#5ef0dc";   // 좋음
 const MID = "#ffb547";    // 보통
-const BAD = "#ff8a6b";    // 주의
+export const BAD = "#ff8a6b";    // 주의
 
 // [Hero] 수치가 변동하는 하단바
 export const heroSpots = [

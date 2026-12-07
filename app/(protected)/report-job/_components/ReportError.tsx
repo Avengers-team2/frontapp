@@ -52,7 +52,9 @@ export default function ReportError({ jobId, kind = "failed", onReload }: Props)
     const isServerProblem = !errorMessage || SERVER_KEYWORDS.some((k) => errorMessage.includes(k));
     const other = kind === "failed" ? null : KIND_TEXT[kind];
     const title = other ? other.title : isServerProblem ? "AI 응답을 받지 못했어요" : "기획서를 검토하지 못했어요";
-    const message = other ? other.message : errorMessage ?? "알수없는 오류가 발생했습니다. 다시 시도해주세요";
+    const rawMessage = other ? other.message : errorMessage ?? "알수없는 오류가 발생했습니다. 다시 시도해주세요";
+    // 문장이 끝나는 자리("…습니다." "…해요.")에서 줄을 나눈다. 예전에 저장된 한 줄짜리 메시지도 똑같이 나뉜다.
+    const message = rawMessage.replace(/([다요]\.)\s+/g, "$1\n");
     const canReload = (kind === "network" || kind === "server" || kind === "notready") && !!onReload;
 
     // 실패한 요청은 지우고 업로드 화면을 처음 상태로 연다
@@ -72,7 +74,7 @@ export default function ReportError({ jobId, kind = "failed", onReload }: Props)
     return (
         <div className="w-[720px] mx-auto pt-[191px] pb-[200px] text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
             <h1 className="text-[45px] font-bold leading-[1.4] text-[#111]">{title}</h1>
-            <p className="mt-[20px] text-[19px] leading-[1.5] text-[#2b2b2b]">
+            <p className="relative left-1/2 mt-[20px] w-max max-w-[92vw] -translate-x-1/2 whitespace-pre-line break-keep text-center text-[19px] leading-[1.5] text-[#2b2b2b]">
                 {message}
             </p>
 
