@@ -64,7 +64,7 @@ export default function IndustrySelect({ value, invalid, onChange }: IndustrySel
             <div className={`grid grid-cols-3 overflow-hidden rounded-xl border transition-colors ${invalid ? "border-danger" : "border-line"}`}>
                 {columns.map((col, i) => (
                     <div key={col.title} className={`min-h-[260px] ${i > 0 ? "border-l border-line" : ""}`}>
-                        <p className="border-b border-line px-6 py-4 text-[14px] font-semibold text-ink-700">{col.title}</p>
+                        <p className="border-b border-line px-6 py-4 text-[16px] font-semibold text-ink-700">{col.title}</p>
                         <ul className="max-h-[320px] overflow-y-auto py-2">
                             {col.items.map((item) => {
                                 const selected = col.selected === item;
@@ -73,7 +73,7 @@ export default function IndustrySelect({ value, invalid, onChange }: IndustrySel
                                         <button
                                             type="button"
                                             onClick={() => col.pick(item)}
-                                            className={`flex w-full items-center justify-between gap-2 border-l-2 px-6 py-2.5 text-left text-[15px] ${
+                                            className={`flex w-full items-center justify-between gap-2 border-l-2 px-6 py-2.5 text-left text-[17px] ${
                                                 selected
                                                     ? col.hasNext
                                                         ? "border-main bg-surface font-semibold text-ink-900"
@@ -92,7 +92,7 @@ export default function IndustrySelect({ value, invalid, onChange }: IndustrySel
                 ))}
             </div>
 
-            <div className="mt-4 flex items-center justify-between text-[14px]">
+            <div className="mt-4 flex items-center justify-between text-[16px]">
                 <p className="text-ink-400">
                     선택한 업종 <b className="ml-2 text-sub-700">{value.code ? [large, mid, value.name].join(" › ") : "-"}</b>
                 </p>

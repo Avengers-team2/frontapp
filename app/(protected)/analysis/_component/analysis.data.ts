@@ -5,6 +5,7 @@ export type AnalysisFormValues = {
     industryName: string;
     depositMin: number; // 예산 최소 (만원). 선택 항목, 계산에는 쓰지 않고 값만 보낸다
     depositMax: number; // 예산 최대 (만원)
+    budgetTouched: boolean;
     storeSize: string; // "소" | "중" | "대" | "" (고르지 않음)
     operatingTimes: string[]; // "새벽" | "오전" | "오후" | "저녁". 비우면 4구간 전체
     operatingDays: string[]; // "월" ~ "일". 비우면 미정 (7일 전체로 계산)
@@ -20,6 +21,7 @@ export const DEFAULT_VALUES: AnalysisFormValues = {
     industryName: "",
     depositMin: 0,
     depositMax: 10000, // 기본 1억 (만원 단위)
+    budgetTouched: false,
     storeSize: "",
     operatingTimes: [],
     operatingDays: [],
@@ -31,6 +33,7 @@ export const DEFAULT_VALUES: AnalysisFormValues = {
 // 결과 화면의 "조건 수정"으로 돌아올 때 입력값을 되살리기 위한 sessionStorage 키
 export const FORM_DRAFT_KEY = "analysis:form-draft"; // 마지막으로 제출한 입력값
 export const FORM_RESTORE_KEY = "analysis:form-restore"; // 있으면 다음 입력 화면 진입 때 draft 를 채운다
+export const FORM_RECENT_KEY = "analysis:recent";
 // 한 번에 만든 분석들 (결과 화면에서 탭으로 보여 준다)
 export const FORM_BATCH_KEY = "analysis:batch";
 export interface AnalysisBatchItem {

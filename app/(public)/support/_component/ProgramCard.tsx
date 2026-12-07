@@ -75,9 +75,16 @@ export default function ProgramCard({ program, bookmarked, onToggleBookmark }: P
                 <div className="absolute inset-0" style={{ backgroundImage: background }} />
                 <div className="absolute inset-0 bg-black/10" />
 
-                <span className="relative inline-flex h-8.75 min-w-24 items-center justify-center whitespace-nowrap rounded-full bg-white/70 px-3.5 text-[15px] font-semibold text-ink-700">
-                    {program.category ?? "기타"}
-                </span>
+                <div className="relative flex flex-wrap items-center justify-center gap-2">
+                    <span className="inline-flex h-8.75 min-w-24 items-center justify-center whitespace-nowrap rounded-full bg-white/70 px-3.5 text-[15px] font-semibold text-ink-700">
+                        {program.category ?? "기타"}
+                    </span>
+                    {program.matched && (
+                        <span className="inline-flex h-8.75 items-center whitespace-nowrap rounded-full bg-main/80 px-3.5 text-[15px] font-semibold text-white">
+                            내 분석 관련
+                        </span>
+                    )}
+                </div>
 
                 <ul className="relative flex flex-wrap justify-center gap-x-3 gap-y-1">
                     {program.tags.slice(0, 3).map((tag) => (
@@ -89,12 +96,8 @@ export default function ProgramCard({ program, bookmarked, onToggleBookmark }: P
             </div>
 
             <div className="flex flex-1 flex-col px-9 pb-9 pt-7">
-                <p className="whitespace-nowrap text-[15px] text-ink-400">{formatPeriod(program.startDate, program.endDate)}</p>
-                <h3 className="mt-3 line-clamp-2 break-keep text-[25px] font-bold leading-[1.4] text-ink-900">{program.title}</h3>
-                <p className="mt-2 line-clamp-1 text-[18px] font-semibold text-sub-700">{program.organization ?? "기관 정보 없음"}</p>
-                <p className="mt-3 line-clamp-2 text-[17px] leading-[1.6] text-ink-400">{program.summary}</p>
-
-                <div className="mt-auto flex justify-end">
+                <div className="flex items-center justify-between gap-4">
+                    <p className="whitespace-nowrap text-[15px] text-ink-400">{formatPeriod(program.startDate, program.endDate)}</p>
                     <button
                         type="button"
                         aria-pressed={bookmarked}
@@ -113,6 +116,9 @@ export default function ProgramCard({ program, bookmarked, onToggleBookmark }: P
                         {bookmarked ? "★" : "☆"}
                     </button>
                 </div>
+                <h3 className="mt-4 line-clamp-2 break-keep text-[25px] font-bold leading-[1.4] text-ink-900">{program.title}</h3>
+                <p className="mt-3 line-clamp-1 text-[18px] font-semibold text-sub-700">{program.organization ?? "기관 정보 없음"}</p>
+                <p className="mt-4 line-clamp-2 text-[17px] leading-[1.6] text-ink-400">{program.summary}</p>
             </div>
         </article>
     );

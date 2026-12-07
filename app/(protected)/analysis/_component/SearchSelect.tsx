@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Search } from "lucide-react";
 import useDebounce from "./useDebounce";
 
 // 자동완성 모션: 목록은 톡 펼쳐지고, 줄은 차례로 내려오고, 선택 막대 한 장이 스프링처럼 미끄러진다
@@ -167,7 +168,7 @@ export default function SearchSelect<T>({
                     disabled ? "border-line bg-surface" : invalid ? "border-danger bg-white" : "border-line bg-white focus-within:border-sub focus-within:shadow-[0_0_0_5px_rgba(43,179,163,.14)]"
                 }`}
             >
-                <span aria-hidden className={`text-[20px] ${disabled ? "text-ink-200" : "text-ink-400"}`}>⌕</span>
+                <Search aria-hidden strokeWidth={2.2} className={`size-6 shrink-0 ${disabled ? "text-ink-200" : "text-ink-400"}`} />
                 <input
                     role="combobox"
                     aria-expanded={showList}
