@@ -7,7 +7,7 @@ import { toLoginHref } from "@/lib/loginRedirect";
 import { useForm, useWatch } from "react-hook-form";
 import { ApiError, createAnalysisInput, type AnalysisInputCreateRequest } from "@/api/analysis/analysis.api";
 import {
-    AnalysisFormValues, AnalysisBatchItem, DEFAULT_VALUES, FORM_BATCH_KEY, FORM_DRAFT_KEY, FORM_RESTORE_KEY, MAX_ANALYSES,
+    AnalysisFormValues, AnalysisBatchItem, DEFAULT_VALUES, FORM_BATCH_KEY, FORM_DRAFT_KEY, FORM_RECENT_KEY, FORM_RESTORE_KEY, MAX_ANALYSES,
     OPERATING_DAYS, OPERATING_TIMES, SECTIONS, STORE_SIZES, TARGET_AGE_OPTIONS, TARGET_AGES, TARGET_GENDERS,
 } from "./analysis.data";
 
@@ -161,6 +161,16 @@ export default function AnalysisFormContainer() {
             // 저장된 값이 없거나 깨졌으면 빈 입력창으로 둔다
         }
     }, [reset]);
+
+    const [recent, setRecent] = useState<AnalysisFormValues | null>(null);
+    useEffect(() => {
+        try {
+            const saved = localStorage.getItem(FORM_RECENT_KEY);
+            if (saved) setRecent(restoreDraft(JSON.parse(saved) as Partial<AnalysisFormValues>));
+        } catch {
+            setRecent(null);
+        }
+    }, []);
 
     const set = (patch: Partial<AnalysisFormValues>) => {
         (Object.keys(patch) as (keyof AnalysisFormValues)[]).forEach((key) =>
@@ -401,6 +411,7 @@ export default function AnalysisFormContainer() {
             // "조건 수정"으로 돌아올 때 되살릴 수 있게 입력값을 남긴다
             try {
                 sessionStorage.setItem(FORM_DRAFT_KEY, JSON.stringify(data));
+                localStorage.setItem(FORM_RECENT_KEY, JSON.stringify(data));
             } catch {
                 // 저장소를 못 써도 분석 진행에는 영향 없음
             }
@@ -465,7 +476,7 @@ export default function AnalysisFormContainer() {
             </section>
 
             <div className="bg-white px-[5%] overflow-x-clip">
-                <div className="mx-auto flex w-full max-w-[1440px] gap-16 pb-24">
+                <div className="mx-auto flex w-full max-w-[1440px] gap-16 pb-48">
                     <div className={`sticky top-0 flex h-screen shrink-0 items-center self-start transition-opacity duration-300 ${collapsed ? "pointer-events-none opacity-30" : ""}`}>
                         <SectionNav key={openIndex} />
                     </div>
@@ -479,6 +490,21 @@ export default function AnalysisFormContainer() {
                         noValidate
                         className="min-w-0 flex-1 pt-10 font-noto"
                     >
+                        {recent && !collapsed && (
+                            <div className="mb-6 flex justify-end">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        reset(recent);
+                                        setMarkedNames([]);
+                                    }}
+                                    disabled={busy}
+                                    className="rounded-xl border border-line bg-white px-5 py-3 text-[16px] font-semibold text-ink-700 transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    최근 같은 설정으로 작성하기
+                                </button>
+                            </div>
+                        )}
                         <div id="analysis-list" className="scroll-mt-32 space-y-4">
                             {/* 목록은 같은 자리에 같은 키로 둔다. 열린 분석 자리만 헤더(열림) ↔ 요약 줄(접힘)로 바뀐다 */}
                             {list.slice(0, openIndex).map((v, i) => (
@@ -563,7 +589,7 @@ export default function AnalysisFormContainer() {
 
                                 <FormSection id="target" title="주요 타깃 고객층" required>
                                     <div id={fieldId("ages")}>
-                                        <p className="mb-3 text-[15px] font-semibold text-ink-800">
+                                        <p className="mb-3 text-[17px] font-semibold text-ink-800">
                                             연령대 <span className="ml-1 text-[13px] font-normal text-ink-300">복수 선택</span>
                                         </p>
                                         <div className={shake("ages")}>
@@ -573,7 +599,7 @@ export default function AnalysisFormContainer() {
                                         <FieldMessage message={messageOf("ages")} />
                                     </div>
                                     <div id={fieldId("gender")} className="mt-8">
-                                        <p className="mb-3 text-[15px] font-semibold text-ink-800">
+                                        <p className="mb-3 text-[17px] font-semibold text-ink-800">
                                             성별 <span className="ml-1 text-[13px] font-normal text-ink-300">복수 선택</span>
                                         </p>
                                         <div className={shake("gender")}>
