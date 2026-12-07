@@ -180,12 +180,14 @@ export default function ProfileEditForm({onSaved}: ProfileEditFormProps) {
                         );
                     })}
                 </div>
-                <p className="mt-6 text-lg leading-normal text-ink-400">상태에 따라 맞춤 지원사업이 달라져요.</p>
             </div>
 
-            <button type="submit" disabled={saveMutation.isPending} className="mt-11.5 flex h-14 items-center rounded-full bg-main-dark px-7.5 text-xl font-bold text-white disabled:opacity-60">
-                {saveMutation.isPending ? "저장 중" : "저장하기"}
-            </button>
+            {/* 저장 버튼: 오른쪽 정렬 (아래 탈퇴하기 버튼과 같은 줄 끝) */}
+            <div className="mt-9 flex justify-end">
+                <button type="submit" disabled={saveMutation.isPending} className="flex h-12 items-center rounded-full border border-main-dark bg-white px-6.5 text-lg font-bold text-main-dark transition-colors enabled:hover:bg-main-dark enabled:hover:text-white disabled:opacity-60">
+                    {saveMutation.isPending ? "저장 중" : "저장하기"}
+                </button>
+            </div>
         </form>
     );
 }

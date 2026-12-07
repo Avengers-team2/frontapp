@@ -8,7 +8,6 @@ import useToast from "../../_component/useToast";
 import PasswordChangeForm from "./PasswordChangeForm";
 import ProfileEditForm from "./ProfileEditForm";
 import WithdrawModal from "./WithdrawModal";
-import { sectionTitleClass } from "./fieldStyle";
 
 // 회원정보 수정 화면 (기본 정보 / 비밀번호 변경 / 회원 탈퇴)
 export default function MemberEditContainer() {
@@ -74,12 +73,12 @@ export default function MemberEditContainer() {
                         </>
                     )}
 
-                    <div className="mt-19 h-[1.2px] bg-line-gray" />
+                    <div className="mt-10 h-[1.2px] bg-line-gray" />
 
-                    <section className="mt-16">
-                        <h2 className={sectionTitleClass}>회원 탈퇴</h2>
+                    <section className="mt-10">
+                        <h2 className="text-[28px] font-bold leading-[1.4] text-ink-900">회원 탈퇴</h2>
                         <div className="mt-4.5 flex items-start justify-between gap-6">
-                            <p className="max-w-194.5 text-[19px] leading-[1.6] text-ink-400">
+                            <p className="max-w-194.5 text-[17px] leading-[1.6] text-ink-400">
                                 탈퇴하면 저장한 분석 결과와 관심 지원사업이 모두 삭제되고, 다시 되돌릴 수 없어요. 작성한 글은 남아 있어요.
                             </p>
                             <button
@@ -92,7 +91,6 @@ export default function MemberEditContainer() {
                         </div>
                     </section>
 
-                    <p className="mt-23 text-lg leading-[1.6] text-ink-200">분석 결과는 저장한 시점의 데이터 기준이에요.</p>
                 </div>
             </div>
 

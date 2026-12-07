@@ -79,7 +79,7 @@ export default function MyPageProfile() {
                             </span>
                         )}
                     </div>
-                    <p className="mt-6 whitespace-pre text-[19px] leading-[1.6] text-ink-400">
+                    <p className="mt-1 whitespace-pre text-[19px] leading-[1.6] text-ink-400">
                         {email}
                     </p>
                 </div>
