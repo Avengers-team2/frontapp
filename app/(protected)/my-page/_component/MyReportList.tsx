@@ -44,6 +44,7 @@ export default function MyReportList() {
     const [page, setPage] = useState(1);
     const [checkedIds, setCheckedIds] = useState<number[]>([]);
     const [deleteTargetIds, setDeleteTargetIds] = useState<number[] | null>(null);
+    const [isDeleteAll, setIsDeleteAll] = useState(false); // 전체 삭제로 연 팝업인지 (팝업 문구용)
     const { message, showToast } = useToast();
     const queryClient = useQueryClient();
 
@@ -136,7 +137,14 @@ export default function MyReportList() {
                         selectedCount={checkedIds.length}
                         disabled={selectableIds.length === 0}
                         onToggleAll={toggleAll}
-                        onDeleteSelected={() => setDeleteTargetIds(checkedIds)}
+                        onDeleteSelected={() => {
+                            setIsDeleteAll(false);
+                            setDeleteTargetIds(checkedIds);
+                        }}
+                        onDeleteAll={() => {
+                            setIsDeleteAll(true);
+                            setDeleteTargetIds(selectableIds);
+                        }}
                     />
                     <ul>
                         {reports.map((report) => {
@@ -204,6 +212,7 @@ export default function MyReportList() {
             {deleteTargetIds !== null && (
                 <DeleteConfirmModal
                     isPending={deleteMutation.isPending}
+                    title={isDeleteAll ? `이 페이지의 검토 기록 ${deleteTargetIds.length}건을 모두 삭제할까요?` : undefined}
                     onCancel={() => setDeleteTargetIds(null)}
                     onConfirm={() => deleteMutation.mutate(deleteTargetIds)}
                 />

@@ -19,6 +19,7 @@ export default function MyAnalysisList() {
     const [checkedIds, setCheckedIds] = useState<number[]>([]);
 
     const [deleteTargetIds, setDeleteTargetIds] = useState<number[] | null>(null);
+    const [isDeleteAll, setIsDeleteAll] = useState(false); // 전체 삭제로 연 팝업인지 (팝업 문구용)
     const { message, showToast } = useToast();
     const queryClient = useQueryClient();
 
@@ -70,7 +71,14 @@ export default function MyAnalysisList() {
                 checked={allChecked}
                 selectedCount={checkedIds.length}
                 onToggleAll={toggleAll}
-                onDeleteSelected={() => setDeleteTargetIds(checkedIds)}
+                onDeleteSelected={() => {
+                    setIsDeleteAll(false);
+                    setDeleteTargetIds(checkedIds);
+                }}
+                onDeleteAll={() => {
+                    setIsDeleteAll(true);
+                    setDeleteTargetIds(visibleIds);
+                }}
             />
             <ul>
                 {analyses.map((analysis) => {
@@ -124,6 +132,7 @@ export default function MyAnalysisList() {
             {deleteTargetIds !== null && (
                 <DeleteConfirmModal
                     isPending={deleteMutation.isPending}
+                    title={isDeleteAll ? `저장한 분석 ${deleteTargetIds.length}건을 모두 삭제할까요?` : undefined}
                     onCancel={() => setDeleteTargetIds(null)}
                     onConfirm={() => deleteMutation.mutate(deleteTargetIds)}
                 />
