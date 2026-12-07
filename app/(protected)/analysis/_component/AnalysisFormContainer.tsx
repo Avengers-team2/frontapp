@@ -150,19 +150,6 @@ export default function AnalysisFormContainer() {
 
     const values = useWatch({ control }) as AnalysisFormValues;
 
-    // 결과 화면에서 "조건 수정"으로 들어왔으면 직전에 제출한 입력값을 채워 둔다.
-    // useWatch 가 구독을 시작한 뒤에 reset 해야 values 가 따라 바뀐다 (그래서 이 위치).
-    useEffect(() => {
-        try {
-            if (!sessionStorage.getItem(FORM_RESTORE_KEY)) return;
-            sessionStorage.removeItem(FORM_RESTORE_KEY);
-            const saved = sessionStorage.getItem(FORM_DRAFT_KEY);
-            if (saved) reset(restoreDraft(JSON.parse(saved) as Partial<AnalysisFormValues>));
-        } catch {
-            // 저장된 값이 없거나 깨졌으면 빈 입력창으로 둔다
-        }
-    }, [reset]);
-
     const [recent, setRecent] = useState<AnalysisFormValues | null>(null);
     useEffect(() => {
         try {
@@ -210,6 +197,31 @@ export default function AnalysisFormContainer() {
     const [analyses, setAnalyses] = useState<AnalysisFormValues[]>(() => [freshValues()]);
     const [openIndex, setOpenIndex] = useState(0);
     const [collapsed, setCollapsed] = useState(false);
+
+    // 결과 화면에서 "조건 수정"으로 들어왔으면 직전에 제출한 입력값을 채워 둔다.
+    // useWatch 가 구독을 시작한 뒤에 reset 해야 values 가 따라 바뀐다 (그래서 이 위치).
+    useEffect(() => {
+        try {
+            const target = sessionStorage.getItem(FORM_RESTORE_KEY);
+            if (!target) return;
+            sessionStorage.removeItem(FORM_RESTORE_KEY);
+            const saved = sessionStorage.getItem(FORM_DRAFT_KEY);
+            if (!saved) return;
+            const parsed = JSON.parse(saved);
+            if (!Array.isArray(parsed.items)) {
+                reset(restoreDraft(parsed as Partial<AnalysisFormValues>));
+                return;
+            }
+            const items = (parsed.items as Partial<AnalysisFormValues>[]).map(restoreDraft);
+            const index = Math.max(0, (parsed.ids as string[]).indexOf(target));
+            setAnalyses(items);
+            setOpenIndex(index);
+            reset(items[index]);
+        } catch {
+            // 저장된 값이 없거나 깨졌으면 빈 입력창으로 둔다
+        }
+    }, [reset]);
+
     const [focusRequest, setFocusRequest] = useState<{ id: string; n: number; delay: number } | null>(null);
     const [motion, setMotion] = useState<"open" | "closing" | "hidden" | "opening">("open");
     const switching = useRef(false);
@@ -413,7 +425,7 @@ export default function AnalysisFormContainer() {
             }
             // "조건 수정"으로 돌아올 때 되살릴 수 있게 입력값을 남긴다
             try {
-                sessionStorage.setItem(FORM_DRAFT_KEY, JSON.stringify(data));
+                sessionStorage.setItem(FORM_DRAFT_KEY, JSON.stringify({ items: all, ids: ids.map(String) }));
                 localStorage.setItem(FORM_RECENT_KEY, JSON.stringify(data));
             } catch {
                 // 저장소를 못 써도 분석 진행에는 영향 없음

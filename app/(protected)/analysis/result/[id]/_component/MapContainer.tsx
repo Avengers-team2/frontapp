@@ -92,7 +92,7 @@ export default function MapContainer({ stores, inputId }: { stores?: StoresState
             onClick={() => {
               // 입력 화면이 직전 입력값을 채워 열리도록 표시해 둔다
               try {
-                sessionStorage.setItem(FORM_RESTORE_KEY, "1");
+                sessionStorage.setItem(FORM_RESTORE_KEY, inputId ?? "1");
               } catch {
                 // 저장소를 못 써도 이동은 한다 (빈 입력창으로 열림)
               }
