@@ -2,16 +2,17 @@
 
 interface DeleteConfirmModalProps {
     isPending?: boolean;
+    title?: string; // 팝업 문구 (없으면 "삭제하시겠습니까?")
     onCancel: () => void;
     onConfirm: () => void;
 }
 
 // 삭제 확인 팝업 (취소 / 삭제) — 회원 탈퇴 팝업과 같은 디자인
-export default function DeleteConfirmModal({ isPending = false, onCancel, onConfirm }: DeleteConfirmModalProps) {
+export default function DeleteConfirmModal({ isPending = false, title = "삭제하시겠습니까?", onCancel, onConfirm }: DeleteConfirmModalProps) {
     return (
         <div className="fixed inset-0 z-110 flex items-center justify-center bg-ink-900/50" onClick={onCancel}>
             <div className="w-130 rounded-[28px] bg-white p-9" onClick={(e) => e.stopPropagation()}>
-                <h2 className="text-[28px] font-bold leading-[1.4] text-ink-900">삭제하시겠습니까?</h2>
+                <h2 className="text-[28px] font-bold leading-[1.4] text-ink-900">{title}</h2>
 
                 <div className="mt-9 flex justify-end gap-2.5">
                     <button
