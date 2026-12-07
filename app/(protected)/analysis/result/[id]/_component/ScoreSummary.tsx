@@ -1,5 +1,5 @@
-import { useState } from "react";
-import Link from "next/link";
+import { useState, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import { useInView } from "@/app/(protected)/report-job/_components/Reveal";
 import ScoreRing from "./ScoreRing";
 import RadarChart from "./RadarChart";
@@ -15,34 +15,42 @@ const RISK_BADGE = {
 } as const;
 
 interface ScoreSummaryProps {
-  supportHref?: string; // 지원사업 페이지로 가는 주소 (분석 조건을 넘긴다). 없으면 버튼을 숨긴다
   totalScore: number | null; // null 이면 "?"
-  scoreLabel: string;
   reliabilityLabel?: string;
   riskLabel?: string;
   riskTone?: "safe" | "caution" | "warn";
-  headline: string;
   description: string;
   scoreItems: ScoreItem[];
   rankPercent?: number; // 12 = 상위 12%
   footnote?: string; // 항목별 점수 아래 안내 문구
+  afterHero?: ReactNode; // 종합 점수 동그라미 바로 아래에 넣을 내용
+  itemExtras?: (item: ScoreItem) => ReactNode; // 항목 막대 아래에 덧붙일 내용 (없으면 null 을 돌려준다)
 }
 
 export default function ScoreSummary({
-  supportHref,
   totalScore,
-  scoreLabel,
   reliabilityLabel,
   riskLabel,
   riskTone = "warn",
-  headline,
   description,
   scoreItems,
   rankPercent,
   footnote,
+  afterHero,
+  itemExtras,
 }: ScoreSummaryProps) {
   const { ref, inView } = useInView<HTMLDivElement>(0.25);
-  const [activeId, setActiveId] = useState<ScoreItem["id"] | null>(null);
+  const [openId, setOpenId] = useState<ScoreItem["id"] | null>(null);
+  // 항목별로 몇 번 열었는지: 열 때마다 값이 올라가서 안의 그래프가 새로 그려진다
+  const [runs, setRuns] = useState<Record<string, number>>({});
+  const toggle = (id: ScoreItem["id"], isOpen: boolean) => {
+    if (isOpen) {
+      setOpenId(null);
+      return;
+    }
+    setOpenId(id);
+    setRuns((r) => ({ ...r, [id]: (r[id] ?? 0) + 1 }));
+  };
   const { ref: heroRef, inView: heroInView } = useInView<HTMLDivElement>(0.3);
 
   // 가장 좋은 항목 / 보완이 필요한 항목 (점수가 있는 항목끼리)
@@ -54,12 +62,11 @@ export default function ScoreSummary({
 
   return (
     <section className="space-y-4">
-      <div ref={heroRef} className={`space-y-4 pb-2 ${DIVIDED}`}>
-        <div className="flex items-center gap-4">
-          <ScoreRing score={totalScore} label="종합 적합도" />
-          <div className="min-w-0 space-y-2">
-            <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
-              <span className="rounded-full bg-surface px-2.5 py-1 text-ink-700">{scoreLabel}</span>
+      <div ref={heroRef} className="space-y-4 border-t border-line pt-10 pb-10 print:break-inside-avoid">
+        <div className="flex flex-col items-center gap-4">
+          <ScoreRing score={totalScore} label="종합 적합도" numberClassName="text-5xl" sizeClassName="size-36" />
+          <div className="min-w-0 space-y-2 text-center">
+            <div className="flex flex-wrap justify-center gap-1.5 text-[14px] font-bold">
               {reliabilityLabel && (
                 <span className="rounded-full bg-sub-50 px-2.5 py-1 text-sub-700">{reliabilityLabel}</span>
               )}
@@ -67,14 +74,13 @@ export default function ScoreSummary({
                 <span className={`rounded-full px-2.5 py-1 ${RISK_BADGE[riskTone]}`}>{riskLabel}</span>
               )}
             </div>
-            <p className="whitespace-pre-line text-base font-bold leading-snug text-main-dark">{headline}</p>
-            <p className="text-[11px] leading-relaxed text-ink-300">{description}</p>
+            {description && <p className="text-[14px] leading-relaxed text-ink-300">{description}</p>}
           </div>
         </div>
 
         {rankPercent != null && (
           <div className="space-y-2 rounded-2xl bg-point-blue-50 px-4 py-3">
-            <p className="flex items-center justify-between text-xs">
+            <p className="flex items-center justify-between text-[14px]">
               <span className="text-ink-700">이 업종에서 점수</span>
               <b className="text-point-blue">상위 {rankPercent}%</b>
             </p>
@@ -85,7 +91,7 @@ export default function ScoreSummary({
                 <i className="absolute -right-1.5 -top-[3px] size-3 rounded-full border-2 border-point-mint bg-white" />
               </div>
             </div>
-            <p aria-hidden className="flex justify-between text-[10px] text-ink-300">
+            <p aria-hidden className="flex justify-between text-[14px] text-ink-300">
               <span>하위</span>
               <span>상위</span>
             </p>
@@ -96,15 +102,15 @@ export default function ScoreSummary({
           <div className="grid grid-cols-2 gap-2.5">
             {best && (
               <div className="rounded-2xl bg-point-blue-50 px-4 py-3">
-                <p className="text-[11px] text-point-blue">가장 좋은 항목</p>
+                <p className="text-[14px] text-point-blue">가장 좋은 항목</p>
                 <p className="mt-0.5 text-sm font-bold text-main-dark">
                   {best.label.replace(/ \(.*\)$/, "")} · {Math.round(best.score)}점
                 </p>
               </div>
             )}
             {worst && (
-              <div className="rounded-2xl bg-warning/10 px-4 py-3">
-                <p className="text-[11px] text-warning-text">보완이 필요한 항목</p>
+              <div className="rounded-2xl bg-danger-bg px-4 py-3">
+                <p className="text-[14px] text-danger-strong">고려해야 할 항목</p>
                 <p className="mt-0.5 text-sm font-bold text-main-dark">
                   {worst.label.replace(/ \(.*\)$/, "")} · {Math.round(worst.score)}점
                 </p>
@@ -113,40 +119,63 @@ export default function ScoreSummary({
           </div>
         )}
 
-        {supportHref && (
-          <Link
-            href={supportHref}
-            className="flex w-full items-center justify-center rounded-xl bg-main-dark px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-sub print:hidden"
-          >
-            관련 지원사업 보러가기 →
-          </Link>
-        )}
+        {afterHero}
       </div>
 
-      <div ref={ref} className={`space-y-2 ${DIVIDED}`}>
-        <h3 className="text-lg font-bold tracking-tight text-main-dark">항목별 점수</h3>
-        <RadarChart items={scoreItems} activeId={activeId} />
+      <div ref={ref} className="space-y-2 border-t border-line pt-10 pb-0 print:break-inside-avoid">
+        <h3 className="text-[20px] font-bold tracking-tight text-main-dark">항목별 점수</h3>
+        <RadarChart items={scoreItems} activeId={null} />
         <div className="-mx-2 divide-y divide-line-light border-t border-line-light">
-          {scoreItems.map((item, index) => (
-            <ScoreBar
-              key={item.id}
-              label={item.label}
-              score={item.score}
-              tone={item.tone}
-              excluded={item.excluded}
-              detail={item.detail}
-              hint={item.hint}
-              risk={item.risk}
-              inView={inView}
-              index={index}
-              active={activeId === item.id}
-              dimmed={activeId !== null && activeId !== item.id}
-              onActivate={() => setActiveId(item.id)}
-              onDeactivate={() => setActiveId(null)}
-            />
-          ))}
+          {scoreItems.map((item, index) => {
+            // 연결된 그래프·데이터가 없는 항목은 아코디언 버튼도 만들지 않는다
+            const extra = itemExtras?.(item) ?? null;
+            const open = extra != null && openId === item.id;
+            return (
+              <div key={item.id}>
+                <ScoreBar
+                  label={item.label}
+                  score={item.score}
+                  tone={item.tone}
+                  excluded={item.excluded}
+                  detail={item.detail}
+                  hint={item.hint}
+                  risk={item.risk}
+                  inView={inView}
+                  index={index}
+                />
+                {extra != null && (
+                  <>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => toggle(item.id, open)}
+                      className="flex w-full items-center justify-center gap-1 pb-6 text-[14px] font-medium text-ink-500 hover:text-main-dark print:hidden"
+                    >
+                      {open ? "접기" : "자세히 보기"}
+                      <ChevronDown aria-hidden className={`size-4 transition-transform duration-300 ${open ? "rotate-180" : ""}`} />
+                    </button>
+                    {/* 높이를 0fr ↔ 1fr 로 바꿔 펼침/접힘을 스르륵 움직인다. 내용은 항상 붙어 있다 */}
+                    <div
+                      className={`grid transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                        open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+                      }`}
+                      aria-hidden={!open}
+                    >
+                      <div className="min-h-0 overflow-hidden">
+                        {/* 여백은 안쪽 칸에 둔다. 바깥(잘리는 칸)에 두면 접혀 있어도 여백만큼 남아 보인다 */}
+                        {/* 열 때마다 다시 그려서 그래프 애니메이션이 처음부터 돌게 한다 */}
+                        <div key={runs[item.id] ?? 0} className={`px-2 ${open ? "py-6" : ""}`}>
+                          {extra}
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          })}
         </div>
-        {footnote && <p className="pt-1 text-[11px] leading-relaxed text-ink-300">{footnote}</p>}
+        {footnote && <p className="pt-1 text-[14px] leading-relaxed text-ink-300">{footnote}</p>}
       </div>
     </section>
   );

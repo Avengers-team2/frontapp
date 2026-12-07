@@ -8,7 +8,7 @@ const dayText = (label: string) => `${label.replace(/요일$/, "")}요일`;
 const topOf = (items: ChartItem[]) => items.reduce((a, b) => (b.value > a.value ? b : a), items[0]);
 
 function Callout({ children }: { children: React.ReactNode }) {
-  return <p className="mt-3 rounded-2xl bg-point-blue-50 px-4 py-3 text-xs leading-relaxed text-ink-700">{children}</p>;
+  return <p className="mt-3 rounded-2xl bg-point-blue-50 px-4 py-3 text-[14px] leading-relaxed text-ink-700">{children}</p>;
 }
 
 function Strong({ children }: { children: React.ReactNode }) {

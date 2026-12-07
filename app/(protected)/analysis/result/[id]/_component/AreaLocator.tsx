@@ -201,7 +201,7 @@ export default function AreaLocator({ value, onChange, error = null, onEdit }: P
                 <span className="min-w-0 truncate text-ink-600">
                   <HighlightText text={a.name} keyword={debounced} />
                 </span>
-                <span className="shrink-0 text-xs text-ink-300">
+                <span className="shrink-0 text-[14px] text-ink-300">
                   {a.gu} · {a.dong}
                 </span>
               </li>
@@ -235,7 +235,7 @@ export default function AreaLocator({ value, onChange, error = null, onEdit }: P
                       {it.name} <span className="text-ink-500">({it.type_name})</span>
                     </span>
                     {result.matched === "nearby" && (
-                      <span className="shrink-0 text-xs text-ink-500">약 {Math.round(it.distance_m ?? 0)}m</span>
+                      <span className="shrink-0 text-[14px] text-ink-500">약 {Math.round(it.distance_m ?? 0)}m</span>
                     )}
                   </button>
                 </li>

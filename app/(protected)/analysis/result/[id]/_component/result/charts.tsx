@@ -111,13 +111,13 @@ export function ColumnChart({ items, tone = "sales" }: { items: ChartItem[]; ton
             item === top ? `bg-linear-to-t to-transparent ${color.glow}` : ""
           }`}
         >
-          <span className={`text-[11px] font-bold ${color.text}`}>{pct(item.value)}</span>
+          <span className={`text-[14px] font-bold ${color.text}`}>{pct(item.value)}</span>
           <div
             className={`w-3/5 max-w-7 rounded-t-[3px] transition-[height] ${FILL_MOTION} ${item === top ? color.top : color.rest} ${
               BAR_HEIGHT[inView ? clampPercent((item.value / max) * 76) : 0]
             } ${pick(COLUMN_DELAY, index)}`}
           />
-          <span className="w-full truncate border-t border-line pt-1 text-center text-[11px] text-ink-500">{item.label}</span>
+          <span className="w-full truncate border-t border-line pt-1 text-center text-[14px] text-ink-500">{item.label}</span>
         </div>
       ))}
     </div>
@@ -131,7 +131,7 @@ export function OpenCloseChart({ points }: { points: TrendPoint[] }) {
 
   return (
     <div>
-      <div className="mb-3 flex justify-end gap-4 text-xs text-ink-500">
+      <div className="mb-3 flex justify-end gap-4 text-[14px] text-ink-500">
         <span className="flex items-center gap-1.5">
           <i className="size-2.5 rounded-[3px] bg-point-mint" /> 개업
         </span>
@@ -148,7 +148,7 @@ export function OpenCloseChart({ points }: { points: TrendPoint[] }) {
                 { v: p.close, color: "bg-danger", text: "text-danger-strong" },
               ].map(({ v, color, text }) => (
                 <div key={color} className="flex h-full w-6 flex-col items-center justify-end gap-1">
-                  <span className={`text-[11px] font-bold ${text}`}>{v}</span>
+                  <span className={`text-[14px] font-bold ${text}`}>{v}</span>
                   <div
                     className={`w-full rounded-t-[3px] transition-[height] ${FILL_MOTION} ${color} ${
                       BAR_HEIGHT[inView ? clampPercent((v / max) * 76) : 0]
@@ -157,7 +157,7 @@ export function OpenCloseChart({ points }: { points: TrendPoint[] }) {
                 </div>
               ))}
             </div>
-            <span className="w-full border-t border-line pt-1 text-center text-[11px] text-ink-500">{p.quarter}</span>
+            <span className="w-full border-t border-line pt-1 text-center text-[14px] text-ink-500">{p.quarter}</span>
           </div>
         ))}
       </div>
@@ -183,14 +183,14 @@ export function MetricBars({ label, note, warn, series }: { label: string; note?
         <p className="text-sm font-bold text-main-dark">{label}</p>
         {note && (
           <span
-            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${warn ? "bg-danger-bg text-danger-strong" : "bg-point-blue-50 text-point-blue"}`}
+            className={`rounded-full px-2 py-0.5 text-[14px] font-bold ${warn ? "bg-danger-bg text-danger-strong" : "bg-point-blue-50 text-point-blue"}`}
           >
             {note}
           </span>
         )}
       </div>
       {series.map((s, index) => (
-        <div key={s.name} className="flex items-center gap-3 text-xs">
+        <div key={s.name} className="flex items-center gap-3 text-[14px]">
           <span className={`w-20 shrink-0 truncate ${index === 0 ? "font-bold text-point-blue" : "text-ink-500"}`}>{s.name}</span>
           <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-line-light">
             <div
