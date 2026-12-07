@@ -7,6 +7,7 @@ import AnalysisPending from "./AnalysisPending";
 import DownloadButton from "./DownloadButton";
 import SaveButton from "./SaveButton";
 import { useAreaStores } from "./useAreaStores";
+import { getMySavedAnalysesApi } from "@/app/(protected)/my-page/_lib/myAnalysis.api";
 import MapContainer from "./MapContainer";
 import ForecastResult from "./result/ForecastResult";
 import { useAnalysisResult } from "./useAnalysisResult";
@@ -58,8 +59,16 @@ export default function ResultContainer({ id }: { id: string }) {
     });
     router.push(`/analysis/result/${item.id}?${query.toString()}`);
   };
-  // 탭 닫기: 목록에서 빼고, 지금 보던 탭이었으면 남은 첫 번째로 옮긴다
-  const closeTab = (item: AnalysisBatchItem) => {
+  // 탭 닫기: 닫기 전에 먼저 물어본다. 저장(북마크)된 결과는 마이페이지에 남고, 저장하지 않은 결과는 사라진다는 것을 알린다.
+  // 목록에서 빼고, 지금 보던 탭이었으면 남은 첫 번째로 옮긴다
+  const closeTab = async (item: AnalysisBatchItem) => {
+    const saved = await getMySavedAnalysesApi()
+      .then((res) => (res.data ?? []).some((a) => String(a.input_id) === item.id))
+      .catch(() => false);
+    const message = saved
+      ? "선택한 탭을 삭제합니다.\n마이페이지에서 저장된 분석결과를 보실 수 있습니다."
+      : "분석 결과가 사라집니다. 닫으시겠습니까?\n마이페이지에 저장하지 않은 결과는 사라집니다.";
+    if (!window.confirm(message)) return;
     const rest = batch.items.filter((x) => x.id !== item.id);
     batch.removeItem(item.id);
     if (item.id === id && rest[0]) openTab(rest[0]);
@@ -91,7 +100,7 @@ export default function ResultContainer({ id }: { id: string }) {
       {/* 분석창 영역 */}
       {/* 여러 분석을 한 번에 만들었을 때: 패널 위에 탭으로 붙는다 (지금 보는 탭은 흰색, 나머지는 회색) */}
       {batch.items.length > 1 && (
-        <div className="absolute right-4 top-[96px] z-10 flex w-[calc(100vw-2rem)] items-end gap-1 print:hidden lg:w-[480px]">
+        <div className="absolute right-4 top-[96px] z-10 flex w-[calc(100vw-2rem)] items-end gap-1 print:hidden lg:w-[520px]">
           {batch.items.map((item) => {
             const active = item.id === id;
             const score = batch.scores[item.id];
@@ -101,13 +110,13 @@ export default function ResultContainer({ id }: { id: string }) {
                 className={`relative flex h-12 min-w-0 flex-1 flex-col justify-center rounded-t-xl px-3 ${active ? "z-10 bg-white" : "bg-[#e9edf3]"}`}
               >
                 <button type="button" aria-current={active} onClick={() => !active && openTab(item)} className="min-w-0 pr-4 text-left">
-                  <span className="block truncate text-[11px] font-bold text-main-dark">{item.areaName} · {item.industryName}</span>
+                  <span className="block truncate text-[14px] font-bold text-main-dark">{item.areaName} · {item.industryName}</span>
                   <span className="flex items-baseline gap-1 text-main-dark">
                     <span className="text-[17px] font-bold leading-none">{score == null ? "?" : score}</span>
-                    <span className="text-[10px] text-ink-400">점 종합 점수</span>
+                    <span className="text-[14px] text-ink-400">점 종합 점수</span>
                   </span>
                 </button>
-                <button type="button" aria-label={`${item.areaName} 분석 탭 닫기`} onClick={() => closeTab(item)} className="absolute right-2 top-1.5 text-[12px] leading-none text-ink-300 hover:text-ink-700">×</button>
+                <button type="button" aria-label={`${item.areaName} 분석 탭 닫기`} onClick={() => closeTab(item)} className="absolute right-2 top-1.5 text-[14px] leading-none text-ink-300 hover:text-ink-700">×</button>
               </div>
             );
           })}
@@ -116,7 +125,7 @@ export default function ResultContainer({ id }: { id: string }) {
 
       <div
         data-print-area
-        className={`absolute bottom-4 right-4 ${batch.items.length > 1 ? "top-[143px] rounded-t-none" : "top-25 rounded-3xl"} flex w-[calc(100vw-2rem)] flex-col overflow-hidden bg-white shadow-xl lg:w-[480px] print:static print:mx-auto print:block print:w-[480px] print:overflow-visible print:rounded-none print:shadow-none print:[print-color-adjust:exact] ${
+        className={`absolute bottom-4 right-4 ${batch.items.length > 1 ? "top-[143px] rounded-t-none" : "top-25 rounded-3xl"} flex w-[calc(100vw-2rem)] flex-col overflow-hidden bg-white shadow-xl lg:w-[520px] print:static print:mx-auto print:block print:w-[480px] print:overflow-visible print:rounded-none print:shadow-none print:[print-color-adjust:exact] ${
           isPending ? "pointer-events-none blur-sm" : ""
         }`}
       >
@@ -145,14 +154,22 @@ export default function ResultContainer({ id }: { id: string }) {
         </div>
         {/* 스크롤과 상관없이 항상 보이는 아래 칸 */}
         {result && (
-          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-line px-6 py-3 print:hidden">
-            <Link
-              href={`/report-job?analysis=${encodeURIComponent(id)}`}
-              className="rounded-xl bg-linear-to-r from-main-dark via-[#1D5466] via-55% to-sub px-4 py-2.5 text-sm font-bold text-white transition-opacity hover:opacity-90"
-            >
-              기획서 AI 분석에 연결하기
-            </Link>
-            <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center justify-between gap-6 border-t border-line px-6 py-3 print:hidden">
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/support?input_id=${encodeURIComponent(id)}`}
+                className="rounded-xl bg-main-dark whitespace-nowrap px-3 py-2.5 text-[13px] font-bold text-white transition-colors hover:bg-sub"
+              >
+                관련 지원사업 보러가기
+              </Link>
+              <Link
+                href={`/report-job?analysis=${encodeURIComponent(id)}`}
+                className="rounded-xl bg-linear-to-r from-main-dark via-[#1D5466] via-55% to-sub whitespace-nowrap px-3 py-2.5 text-[13px] font-bold text-white transition-opacity hover:opacity-90"
+              >
+                기획서 AI 분석에 연결하기
+              </Link>
+            </div>
+            <div className="flex items-center gap-1">
               <SaveButton inputId={id} />
               <DownloadButton fileName={`${result.title} 상권분석`} disabled={!!stores.isLoading} />
             </div>

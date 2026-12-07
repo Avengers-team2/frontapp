@@ -90,7 +90,7 @@ export function toForecastView(r: AnalysisRunResult, ctx: ResultContext = {}): F
     seoulAverage: r.서울_평균_매출 ? { sales: formatEok(r.서울_평균_매출.금액 ?? null), note: r.서울_평균_매출.설명 ?? null } : null,
     totalScore,
     headline: totalScore != null ? `종합 점수 ${totalScore}점` : "종합 점수를 표시할 수 없습니다",
-    description: forecastLabel ?? "이 상권의 예측 기준 분기 정보가 없습니다.",
+    description: "",
     scoreItems,
     dataQuarterLabel: r.기준_데이터 ?? "-",
     infoPanel: r.info_panel ?? undefined,

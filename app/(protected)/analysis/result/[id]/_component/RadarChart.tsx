@@ -5,9 +5,9 @@ import type { ScoreItem } from "@/types/analysis-result";
 // 항목별 점수를 한눈에 보여주는 육각형 그래프. 화면에 들어오면 점들이 가운데에서 차례로 미끄러져 나가며 펼쳐진다.
 // 아래 점수 줄에 올리면 같은 항목의 꼭짓점이 커진다.
 
-const CX = 160;
-const CY = 125;
-const RADIUS = 80;
+const CX = 180;
+const CY = 150;
+const RADIUS = 92;
 const RINGS = [0.25, 0.5, 0.75, 1];
 const MOVE_MS = 1300; // 점 하나가 제자리까지 가는 시간
 const STAGGER_MS = 110; // 다음 점이 출발하기까지의 간격
@@ -65,7 +65,7 @@ export default function RadarChart({ items, activeId }: { items: ScoreItem[]; ac
 
   return (
     <div ref={ref}>
-      <svg viewBox="0 0 320 250" className="mx-auto w-full max-w-90" role="img" aria-label="항목별 점수 육각형 그래프">
+      <svg viewBox="-30 0 420 300" className="mx-auto w-full" role="img" aria-label="항목별 점수 육각형 그래프">
         {RINGS.map((ring) => (
           <polygon
             key={ring}
@@ -92,7 +92,7 @@ export default function RadarChart({ items, activeId }: { items: ScoreItem[]; ac
         </g>
 
         {items.map((item, i) => {
-          const at = point(i, count, RADIUS + 18);
+          const at = point(i, count, RADIUS + 20);
           const anchor = at.cos > 0.3 ? "start" : at.cos < -0.3 ? "end" : "middle";
           const y = at.y + (at.sin < -0.9 ? -10 : at.sin > 0.9 ? 6 : -3);
           // 폐업 위험도는 등급 색을 따른다 (높음 빨강 · 보통 노랑 · 낮음 초록)
@@ -102,14 +102,14 @@ export default function RadarChart({ items, activeId }: { items: ScoreItem[]; ac
             : item.risk
               ? riskColor
               : item.tone === "warn"
-              ? "fill-warning-text"
+              ? "fill-danger-strong"
               : item.score >= 70
                 ? "fill-point-blue"
                 : "fill-sub-700";
           return (
-            <text key={item.id} x={at.x} y={y} textAnchor={anchor} className="text-[10px]">
+            <text key={item.id} x={at.x} y={y} textAnchor={anchor} className="text-[14px]">
               <tspan className="fill-ink-500">{SHORT[item.id] ?? item.label}</tspan>
-              <tspan x={at.x} dy="13" className={`text-[12px] font-bold ${color}`}>
+              <tspan x={at.x} dy="22" className={`text-[14px] font-bold ${color}`}>
                 {item.excluded ? "?" : item.risk ? `위험 ${item.risk.percent.toFixed(1)}%` : Math.round(item.score)}
               </tspan>
             </text>
