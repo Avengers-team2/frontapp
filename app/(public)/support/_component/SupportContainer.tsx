@@ -90,7 +90,6 @@ export default function SupportContainer() {
         }
     };
 
-    const matchedCount = programs.filter((p) => p.matched).length;
 
     const columns: SupportProgram[][] = [[], [], []];
     programs.slice(0, visibleCount).forEach((p, i) => columns[i % 3].push(p));
@@ -121,23 +120,32 @@ export default function SupportContainer() {
                         <p className="py-20 text-center text-[19px] text-danger">{error}</p>
                     ) : programs.length === 0 ? (
                         <div className="py-20 text-center">
-                            <p className="text-[22px] font-bold text-ink-900">조건에 맞는 지원사업이 없어요</p>
-                            <p className="mt-3 text-[19px] text-ink-400">검색어를 바꾸거나 분석 필터를 해제해 보세요.</p>
+                            {selected ? (
+                                <>
+                                    <p className="text-[22px] font-bold text-ink-900">
+                                        <span className="text-sub-700">{selected.label}</span> 업종과 관련된 지원사업이 아직 없어요
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelected(null)}
+                                        className="mt-6 rounded-full border border-line bg-white px-6 py-3 text-[17px] font-semibold text-ink-700 hover:bg-surface"
+                                    >
+                                        전체 지원사업 보기
+                                    </button>
+                                </>
+                            ) : (
+                                <>
+                                    <p className="text-[22px] font-bold text-ink-900">조건에 맞는 지원사업이 없어요</p>
+                                    <p className="mt-3 text-[19px] text-ink-400">검색어를 바꿔서 다시 찾아보세요.</p>
+                                </>
+                            )}
                         </div>
                     ) : (
                         <>
                             {selected && (
                                 <p className="mb-14 text-center text-[19px] text-ink-500">
-                                    {matchedCount > 0 ? (
-                                        <>
-                                            <b className="font-bold text-sub-700">{selected.label}</b> 기준으로 관련 지원사업{" "}
-                                            <b className="font-bold text-sub-700">{matchedCount}건</b>을 먼저 보여 드려요
-                                        </>
-                                    ) : (
-                                        <>
-                                            <b className="font-bold text-sub-700">{selected.label}</b> 업종에 딱 맞는 지원사업은 아직 없어서, 창업 단계에 맞는 서울 지원사업을 먼저 보여 드려요
-                                        </>
-                                    )}
+                                    <b className="font-bold text-sub-700">{selected.label}</b> 기준으로 관련 지원사업{" "}
+                                    <b className="font-bold text-sub-700">{programs.length}건</b>을 찾았어요
                                 </p>
                             )}
                             <div className="grid grid-cols-3 gap-x-20">
