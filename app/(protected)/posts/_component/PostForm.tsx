@@ -6,11 +6,13 @@ import Loading from "@/components/common/Loading";
 import { PostCategoryLabel, PostWritableCategories } from "@/enums/post.enum";
 import { PostCreateRequest } from "@/types/post/post.type";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import { Editor, EditorContent, useEditor } from "@tiptap/react";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import PostEditorToolbar from "./PostEditorToolbar";
+import { collectImageUrls, isHtmlContent, legacyToHtml, POST_CONTENT_CLASS, postStarterKit } from "./postEditor";
+import { PostEditorImage } from "./PostEditorImage";
 
 interface PostFormProps {
     mode: "create" | "edit";
@@ -23,6 +25,7 @@ const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 사진 최대 5MB (백엔드와 같�
 const MAX_IMAGES = 10;                  // 게시글당 사진 최대 장수 (백엔드와 같음)
 
 // 글쓰기 / 글 수정 공용 폼 (주제 / 제목 / 내용 / 취소 · 등록)
+// 내용은 Tiptap 에디터: 글 사이 원하는 자리에 사진을 넣을 수 있고, 본문은 HTML로 저장
 export default function PostForm({mode, params}: PostFormProps) {
 
     const id = params ? use(params).id : undefined; // Suspense 안에서 글 번호 꺼내기
@@ -45,17 +48,57 @@ export default function PostForm({mode, params}: PostFormProps) {
         enabled: isEdit
     });
 
-    // 불러온 값으로 폼 채우기
+    // ===== 내용 에디터 =====
+    const [textLength, setTextLength] = useState(0);       // 글자 수 (사진·서식 제외)
+    const [imageUrls, setImageUrls] = useState<string[]>([]); // 본문 안 사진 (위에서부터 순서대로)
+    const [contentError, setContentError] = useState(false);
+
+    // 에디터 내용이 바뀌면 글자 수·사진 목록 다시 세기
+    const syncFromEditor = (ed: Editor) => {
+        setTextLength(ed.getText().length);
+        setImageUrls(collectImageUrls(ed));
+        if (ed.getText().trim().length > 0 || collectImageUrls(ed).length > 0) setContentError(false);
+    }
+
+    const editor = useEditor({
+        extensions: [postStarterKit, PostEditorImage], // 사진에 X(빼기) 버튼
+        content: "",
+        immediatelyRender: false, // Next.js 서버 렌더링과 어긋나지 않게
+        editorProps: {
+            attributes: { class: `min-h-60 p-5 ${POST_CONTENT_CLASS}` },
+            handleDrop: () => true, // 끌어다 놓기(사진·글자) 막기
+            handleDOMEvents: {
+                // 사진을 마우스로 끌기 시작하는 것 막기
+                dragstart: (_view, event) => {
+                    if (event.target instanceof HTMLImageElement) {
+                        event.preventDefault();
+                        return true;
+                    }
+                    return false;
+                },
+            },
+        },
+        onUpdate: ({ editor: ed }) => syncFromEditor(ed),
+    });
+
+    // 불러온 값으로 폼 채우기 (예전 글은 서식 기호 → HTML, 사진은 글 아래에 붙여서 에디터에 넣음)
+    const filled = useRef(false);
     useEffect(() => {
         const post = detail?.data;
-        if (!isEdit || !post) return;
+        if (!isEdit || !post || !editor || filled.current) return;
+        filled.current = true;
         reset({
             post_category: post.post_category,
             post_title: post.post_title,
             post_content: post.post_content,
             post_image_urls: post.images.map((image) => image.image_url)
         });
-    }, [detail, isEdit, reset]);
+        const html = isHtmlContent(post.post_content)
+            ? post.post_content
+            : legacyToHtml(post.post_content, post.images.map((image) => image.image_url));
+        editor.commands.setContent(html);
+        syncFromEditor(editor);
+    }, [detail, isEdit, reset, editor]);
 
     // 작성 / 수정 저장
     const saveMutation = useMutation({
@@ -70,9 +113,23 @@ export default function PostForm({mode, params}: PostFormProps) {
     });
 
     const onSubmit = async (body: PostCreateRequest) => {
+        if (!editor) return;
+        const urls = collectImageUrls(editor);
+        if (editor.getText().trim().length === 0 && urls.length === 0) {
+            setContentError(true);
+            return;
+        }
+        if (editor.getText().length > MAX_CONTENT) {
+            window.alert(`내용은 ${MAX_CONTENT.toLocaleString()}자까지 쓸 수 있어요.`);
+            return;
+        }
+        if (urls.length > MAX_IMAGES) {
+            window.alert(`사진은 최대 ${MAX_IMAGES}장까지 넣을 수 있어요.`);
+            return;
+        }
         try {
-            // 사진을 안 건드렸어도 항상 목록을 보냄 (수정 때 빠지면 백엔드가 사진을 전부 지움)
-            await saveMutation.mutateAsync({ ...body, post_image_urls: body.post_image_urls ?? [] });
+            // 본문은 HTML, 사진 목록은 본문 안 순서대로 항상 보냄 (수정 때 빠지면 백엔드가 사진을 전부 지움)
+            await saveMutation.mutateAsync({ ...body, post_content: editor.getHTML(), post_image_urls: urls });
         } catch {
             // onError에서 처리
         }
@@ -83,71 +140,33 @@ export default function PostForm({mode, params}: PostFormProps) {
         router.back()
     }
 
-    // ===== 내용 서식 버튼 =====
-    const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-    const { ref: contentFieldRef, ...contentField } = register("post_content", { required: true, validate: (v) => v.trim().length > 0 });
+    // ===== 내용 서식 버튼 (선택한 글자에 적용) =====
+    const handleBold = () => editor?.chain().focus().toggleBold().run();
+    const handleItalic = () => editor?.chain().focus().toggleItalic().run();
+    const handleUnderline = () => editor?.chain().focus().toggleUnderline().run();
+    const handleList = () => editor?.chain().focus().toggleBulletList().run();
 
-    // 바뀐 내용을 폼에 넣고, 커서(선택 영역)를 다시 맞춰 주기
-    const applyContent = (next: string, selectStart: number, selectEnd: number) => {
-        if (next.length > MAX_CONTENT) return; // 5,000자 넘으면 적용 안 함
-        setValue("post_content", next, { shouldValidate: true, shouldDirty: true });
-        requestAnimationFrame(() => {
-            const ta = textareaRef.current;
-            if (!ta) return;
-            ta.focus();
-            ta.setSelectionRange(selectStart, selectEnd);
-        });
-    }
-
-    // 선택한 글자 양옆에 기호 붙이기 (선택이 없으면 예시 글자 넣기)
-    const wrapSelection = (marker: string, placeholder: string) => {
-        const ta = textareaRef.current;
-        if (!ta) return;
-        const { selectionStart: start, selectionEnd: end, value } = ta;
-        const selected = value.slice(start, end) || placeholder;
-        const next = value.slice(0, start) + marker + selected + marker + value.slice(end);
-        applyContent(next, start + marker.length, start + marker.length + selected.length);
-    }
-
-    // 선택한 줄(또는 커서가 있는 줄) 앞에 "- " 붙이기
-    const handleList = () => {
-        const ta = textareaRef.current;
-        if (!ta) return;
-        const { selectionStart: start, selectionEnd: end, value } = ta;
-        const lineStart = value.lastIndexOf("\n", start - 1) + 1;
-        const lineEndIndex = value.indexOf("\n", end);
-        const lineEnd = lineEndIndex === -1 ? value.length : lineEndIndex;
-        const block = value.slice(lineStart, lineEnd)
-            .split("\n")
-            .map((line) => (line.startsWith("- ") ? line : `- ${line}`))
-            .join("\n");
-        const next = value.slice(0, lineStart) + block + value.slice(lineEnd);
-        applyContent(next, lineStart, lineStart + block.length);
-    }
-
-    // 링크 넣기: [텍스트](주소)
+    // 링크 넣기: 글자를 선택했으면 그 글자에, 아니면 "링크" 글자를 새로 넣음
     const handleLink = () => {
-        const ta = textareaRef.current;
-        if (!ta) return;
+        if (!editor) return;
         const url = window.prompt("링크 주소를 입력하세요.", "https://");
         if (!url) return;
-        if (!/^https?:\/\/\S+$/.test(url.trim())) {
+        const href = url.trim();
+        if (!/^https?:\/\/\S+$/.test(href)) {
             window.alert("http:// 또는 https:// 로 시작하는 주소만 넣을 수 있어요.");
             return;
         }
-        const { selectionStart: start, selectionEnd: end, value } = ta;
-        const label = value.slice(start, end) || "링크";
-        const inserted = `[${label}](${url.trim()})`;
-        const next = value.slice(0, start) + inserted + value.slice(end);
-        applyContent(next, start + inserted.length, start + inserted.length);
+        if (editor.state.selection.empty) {
+            editor.chain().focus().insertContent({ type: "text", text: "링크", marks: [{ type: "link", attrs: { href } }] }).run();
+        } else {
+            editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
+        }
     }
 
-    // ===== 사진 업로드 (게시글당 최대 10장) =====
+    // ===== 사진 업로드 (게시글당 최대 10장, 커서 자리에 들어감) =====
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const [uploadingCount, setUploadingCount] = useState(0); // 올리는 중인 사진 수
     const isUploading = uploadingCount > 0;
-    const watchedImageUrls = useWatch({ control, name: "post_image_urls" });
-    const imageUrls = watchedImageUrls ?? [];
 
     // 사진 버튼 클릭 → 파일 선택창 열기 (10장이 차 있으면 안내만)
     const handleImageClick = () => {
@@ -166,14 +185,13 @@ export default function PostForm({mode, params}: PostFormProps) {
         return url;
     }
 
-    // 여러 장 고르면 검사 → S3에 올리고, 받은 주소를 post_image_urls 뒤에 붙이기 (고른 순서 유지)
+    // 여러 장 고르면 검사 → S3에 올리고, 커서가 있던 자리에 고른 순서대로 넣기
     const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files ?? []);
         e.target.value = ""; // 같은 파일 다시 골라도 동작하게 비움
-        if (files.length === 0) return;
+        if (files.length === 0 || !editor) return;
 
-        const current = imageUrls;
-        const remain = MAX_IMAGES - current.length;
+        const remain = MAX_IMAGES - imageUrls.length;
         const notImage = files.filter((file) => !file.type.startsWith("image/"));
         const tooBig = files.filter((file) => file.type.startsWith("image/") && file.size > MAX_IMAGE_SIZE);
         const valid = files.filter((file) => file.type.startsWith("image/") && file.size <= MAX_IMAGE_SIZE);
@@ -197,27 +215,12 @@ export default function PostForm({mode, params}: PostFormProps) {
         if (failedCount > 0) window.alert(`사진 ${failedCount}장은 업로드에 실패했어요.`);
 
         if (uploaded.length > 0) {
-            setValue("post_image_urls", [...current, ...uploaded].slice(0, MAX_IMAGES), { shouldDirty: true });
+            editor.chain().focus().insertContent(uploaded.map((src) => ({ type: "image", attrs: { src } }))).run();
         }
     }
 
-    // 첨부한 사진 한 장 빼기 (S3 파일은 그대로 두고 글에서만 뺌)
-    const handleImageRemove = (index: number) => {
-        setValue("post_image_urls", imageUrls.filter((_, i) => i !== index), { shouldDirty: true });
-    }
-
     const selectedCategory = useWatch({ control, name: "post_category" });
-    const contentValue = useWatch({ control, name: "post_content" });
-    const hasImages = imageUrls.length > 0 || isUploading; // 사진이 있으면 글 칸은 글 길이만큼만 (사진이 글 바로 아래 오게)
-    const contentLength = contentValue?.length ?? 0;
-
-    // 내용이 바뀔 때마다(입력·서식 버튼·수정 모드 불러오기) textarea 높이를 글 길이에 맞추기
-    useEffect(() => {
-        const ta = textareaRef.current;
-        if (!ta) return;
-        ta.style.height = "auto";
-        ta.style.height = `${ta.scrollHeight}px`;
-    }, [contentValue, hasImages]);
+    const isEmpty = textLength === 0 && imageUrls.length === 0;
 
     if (isEdit && isLoading) return <Loading />
 
@@ -277,55 +280,28 @@ export default function PostForm({mode, params}: PostFormProps) {
                     <p className={labelClass}>내용 {required}</p>
                     <div className="mt-2.75 flex min-h-106.5 flex-col overflow-hidden rounded-xl border border-[#CFE9E4] bg-white focus-within:border-sub">
                         <PostEditorToolbar
-                            onBold={() => wrapSelection("**", "굵은 글씨")}
-                            onItalic={() => wrapSelection("*", "기울인 글씨")}
-                            onUnderline={() => wrapSelection("__", "밑줄 글씨")}
+                            onBold={handleBold}
+                            onItalic={handleItalic}
+                            onUnderline={handleUnderline}
                             onList={handleList}
                             onLink={handleLink}
                             onImage={handleImageClick}
                         />
                         <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleImageChange} className="hidden" />
-                        <textarea
-                            placeholder="내용을 입력하세요."
-                            maxLength={MAX_CONTENT}
-                            {...contentField}
-                            ref={(el) => {
-                                contentFieldRef(el);
-                                textareaRef.current = el;
-                            }}
-                            rows={1}
-                            className={`block w-full resize-none overflow-hidden p-5 text-[17px] leading-[1.75] text-ink-500 placeholder:text-[#9AA4B2] focus:outline-none ${hasImages ? "" : "min-h-60 flex-1"}`}
-                        />
-                        {/* 첨부 사진 미리보기 (최대 10장) */}
-                        {hasImages && (
-                            <div className="shrink-0 px-5 pb-3">
-                                <p className="text-sm text-ink-400">
-                                    사진 {imageUrls.length} / {MAX_IMAGES}장
-                                    {isUploading && ` · ${uploadingCount}장 올리는 중...`}
-                                </p>
-                                <div className="mt-2 flex flex-col gap-3">
-                                    {imageUrls.map((url, index) => (
-                                        <div key={`${url}-${index}`} className="group relative w-fit max-w-full">
-                                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                                            <img src={url} alt={`첨부 사진 ${index + 1}`} className="block h-auto max-w-full rounded-xl border border-line" />
-                                            <button
-                                                type="button"
-                                                onClick={() => handleImageRemove(index)}
-                                                title="사진 빼기"
-                                                className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-ink-900/70 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                                            >
-                                                <X className="size-3.5" />
-                                            </button>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
+                        <div className="relative flex-1">
+                            {isEmpty && (
+                                <p className="pointer-events-none absolute left-5 top-5 text-lg text-[#9AA4B2]">내용을 입력하세요.</p>
+                            )}
+                            <EditorContent editor={editor} />
+                        </div>
                         <p className="pb-3.5 pr-4.5 text-right text-base text-ink-300">
-                            {contentLength.toLocaleString()} / {MAX_CONTENT.toLocaleString()}자
+                            사진 {imageUrls.length} / {MAX_IMAGES}장
+                            {isUploading && ` · ${uploadingCount}장 올리는 중...`}
+                            {"  ·  "}
+                            <span className={textLength > MAX_CONTENT ? "text-[#E5533D]" : ""}>{textLength.toLocaleString()}</span> / {MAX_CONTENT.toLocaleString()}자
                         </p>
                     </div>
-                    {errors?.post_content && <p className={errorClass}>내용을 입력해 주세요.</p>}
+                    {contentError && <p className={errorClass}>내용을 입력해 주세요.</p>}
                 </div>
 
                 {/* 취소 / 등록 */}
