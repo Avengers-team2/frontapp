@@ -59,13 +59,16 @@ export default function ResultContainer({ id }: { id: string }) {
     });
     router.push(`/analysis/result/${item.id}?${query.toString()}`);
   };
-  // 탭 닫기: 저장(북마크)하지 않은 결과는 사라지니 먼저 물어본다. 저장된 결과는 마이페이지에 남아서 바로 닫는다.
+  // 탭 닫기: 닫기 전에 먼저 물어본다. 저장(북마크)된 결과는 마이페이지에 남고, 저장하지 않은 결과는 사라진다는 것을 알린다.
   // 목록에서 빼고, 지금 보던 탭이었으면 남은 첫 번째로 옮긴다
   const closeTab = async (item: AnalysisBatchItem) => {
     const saved = await getMySavedAnalysesApi()
       .then((res) => (res.data ?? []).some((a) => String(a.input_id) === item.id))
       .catch(() => false);
-    if (!saved && !window.confirm("분석 결과가 사라집니다. 닫으시겠습니까?\n마이페이지에 저장하지 않은 결과는 사라집니다.")) return;
+    const message = saved
+      ? "선택한 탭을 삭제합니다.\n마이페이지에서 저장된 분석결과를 보실 수 있습니다."
+      : "분석 결과가 사라집니다. 닫으시겠습니까?\n마이페이지에 저장하지 않은 결과는 사라집니다.";
+    if (!window.confirm(message)) return;
     const rest = batch.items.filter((x) => x.id !== item.id);
     batch.removeItem(item.id);
     if (item.id === id && rest[0]) openTab(rest[0]);
