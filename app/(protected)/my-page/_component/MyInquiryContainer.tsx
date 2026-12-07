@@ -191,7 +191,7 @@ function InquiryRow({inquiry, open, onToggle}: {inquiry: InquiryListItem; open: 
         <li className="border-b border-line-light">
             <button type="button" onClick={onToggle} className="flex w-full items-center justify-between gap-4 py-5 pl-4.5 pr-5 text-left">
                 <span className="flex min-w-0 items-center gap-3.5">
-                    <span className="shrink-0 rounded-full bg-[#F1F3F5] px-3 py-1 text-[15px] text-ink-500">
+                    <span className="shrink-0 rounded-full bg-surface px-3 py-1 text-[15px] text-ink-500">
                         {InquiryTypeLabel[inquiry.inquiry_type] ?? inquiry.inquiry_type}
                     </span>
                     <span className="truncate text-lg font-semibold text-ink-900">{inquiry.inquiry_title}</span>
