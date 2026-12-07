@@ -99,13 +99,13 @@ export default function ScoreBar({
   if (excluded) {
     return (
       // 점수가 없는 항목: 점수 자리에 "?"를 두고, 아래에 사유를 보여준다
-      <div className="space-y-2 px-2 py-7">
+      <div className="space-y-2 px-2 py-6">
         <div className="flex items-center justify-between gap-3 leading-relaxed">
           <span className="text-[18px] font-bold text-ink-300">{label}</span>
           <span className="text-2xl font-bold text-ink-300">?</span>
         </div>
         <div className="h-2.5 rounded-full bg-line-light" />
-        <p className="text-[14px] leading-relaxed text-ink-300">{detail || "입력하지 않아 제외"}</p>
+        <p className="mt-4 text-[14px] font-light leading-relaxed text-[#333]">{detail || "입력하지 않아 제외"}</p>
       </div>
     );
   }
@@ -116,7 +116,7 @@ export default function ScoreBar({
     const tint = RISK_TINT[risk.level as keyof typeof RISK_TINT] ?? RISK_TINT.default;
     return (
       <div
-        className="space-y-2 rounded-xl px-2 py-7"
+        className="space-y-2 rounded-xl px-2 py-6"
       >
         <div className="flex items-center gap-2 leading-relaxed">
           <span className="text-[18px] font-bold text-main-dark">{label}</span>
@@ -139,7 +139,7 @@ export default function ScoreBar({
 
   return (
     <div
-      className="space-y-2 rounded-xl px-2 py-7"
+      className="space-y-2 rounded-xl px-2 py-6"
     >
       <div className="flex items-center gap-2 leading-relaxed">
         <span className="text-[18px] font-bold text-main-dark">{label}</span>
@@ -159,7 +159,7 @@ export default function ScoreBar({
         />
       </div>
       {/* 근거 문장과 설명 문장은 한 문단으로 이어 붙인다 */}
-      {(detail || hint) && <p className="text-[14px] leading-relaxed text-ink-500">{[detail, hint].filter(Boolean).join(" ")}</p>}
+      {(detail || hint) && <p className="mt-4 text-[14px] font-light leading-relaxed text-[#333]">{[detail, hint].filter(Boolean).join(" ")}</p>}
     </div>
   );
 }

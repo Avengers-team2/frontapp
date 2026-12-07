@@ -97,7 +97,7 @@ export default function ForecastResult({ result, inputId, stores, placeholder = 
       {/* 예측 매출 카드: 종합 점수 동그라미 바로 아래에 붙인다 (상권 데이터가 없으면 단독으로 보여준다) */}
       {(() => {
         const forecastCard = (
-          <Card title="예측 매출">
+          <Card title="예측 매출" inset>
             <div className="space-y-2">
               <div className="grid grid-cols-2 gap-2.5">
                 <MoneyBox

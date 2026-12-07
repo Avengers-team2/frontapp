@@ -7,6 +7,7 @@ import AnalysisPending from "./AnalysisPending";
 import DownloadButton from "./DownloadButton";
 import SaveButton from "./SaveButton";
 import { useAreaStores } from "./useAreaStores";
+import { getMySavedAnalysesApi } from "@/app/(protected)/my-page/_lib/myAnalysis.api";
 import MapContainer from "./MapContainer";
 import ForecastResult from "./result/ForecastResult";
 import { useAnalysisResult } from "./useAnalysisResult";
@@ -58,8 +59,13 @@ export default function ResultContainer({ id }: { id: string }) {
     });
     router.push(`/analysis/result/${item.id}?${query.toString()}`);
   };
-  // 탭 닫기: 목록에서 빼고, 지금 보던 탭이었으면 남은 첫 번째로 옮긴다
-  const closeTab = (item: AnalysisBatchItem) => {
+  // 탭 닫기: 저장(북마크)하지 않은 결과는 사라지니 먼저 물어본다. 저장된 결과는 마이페이지에 남아서 바로 닫는다.
+  // 목록에서 빼고, 지금 보던 탭이었으면 남은 첫 번째로 옮긴다
+  const closeTab = async (item: AnalysisBatchItem) => {
+    const saved = await getMySavedAnalysesApi()
+      .then((res) => (res.data ?? []).some((a) => String(a.input_id) === item.id))
+      .catch(() => false);
+    if (!saved && !window.confirm("분석 결과가 사라집니다. 닫으시겠습니까?\n마이페이지에 저장하지 않은 결과는 사라집니다.")) return;
     const rest = batch.items.filter((x) => x.id !== item.id);
     batch.removeItem(item.id);
     if (item.id === id && rest[0]) openTab(rest[0]);
@@ -151,13 +157,13 @@ export default function ResultContainer({ id }: { id: string }) {
                 href={`/support?input_id=${encodeURIComponent(id)}`}
                 className="rounded-xl bg-main-dark whitespace-nowrap px-3 py-2.5 text-[13px] font-bold text-white transition-colors hover:bg-sub"
               >
-                관련 지원사업 보러가기 →
+                관련 지원사업 보러가기
               </Link>
               <Link
                 href={`/report-job?analysis=${encodeURIComponent(id)}`}
                 className="rounded-xl bg-linear-to-r from-main-dark via-[#1D5466] via-55% to-sub whitespace-nowrap px-3 py-2.5 text-[13px] font-bold text-white transition-opacity hover:opacity-90"
               >
-                기획서 AI 분석에 연결하기 →
+                기획서 AI 분석에 연결하기
               </Link>
             </div>
             <div className="flex items-center gap-1">

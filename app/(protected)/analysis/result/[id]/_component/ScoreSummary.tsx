@@ -41,6 +41,16 @@ export default function ScoreSummary({
 }: ScoreSummaryProps) {
   const { ref, inView } = useInView<HTMLDivElement>(0.25);
   const [openId, setOpenId] = useState<ScoreItem["id"] | null>(null);
+  // 항목별로 몇 번 열었는지: 열 때마다 값이 올라가서 안의 그래프가 새로 그려진다
+  const [runs, setRuns] = useState<Record<string, number>>({});
+  const toggle = (id: ScoreItem["id"], isOpen: boolean) => {
+    if (isOpen) {
+      setOpenId(null);
+      return;
+    }
+    setOpenId(id);
+    setRuns((r) => ({ ...r, [id]: (r[id] ?? 0) + 1 }));
+  };
   const { ref: heroRef, inView: heroInView } = useInView<HTMLDivElement>(0.3);
 
   // 가장 좋은 항목 / 보완이 필요한 항목 (점수가 있는 항목끼리)
@@ -52,7 +62,7 @@ export default function ScoreSummary({
 
   return (
     <section className="space-y-4">
-      <div ref={heroRef} className={`space-y-4 pb-2 ${DIVIDED}`}>
+      <div ref={heroRef} className="space-y-4 border-t border-line pt-10 pb-10 print:break-inside-avoid">
         <div className="flex flex-col items-center gap-4">
           <ScoreRing score={totalScore} label="종합 적합도" numberClassName="text-5xl" sizeClassName="size-36" />
           <div className="min-w-0 space-y-2 text-center">
@@ -112,7 +122,7 @@ export default function ScoreSummary({
         {afterHero}
       </div>
 
-      <div ref={ref} className={`space-y-2 ${DIVIDED}`}>
+      <div ref={ref} className="space-y-2 border-t border-line pt-10 pb-0 print:break-inside-avoid">
         <h3 className="text-[20px] font-bold tracking-tight text-main-dark">항목별 점수</h3>
         <RadarChart items={scoreItems} activeId={null} />
         <div className="-mx-2 divide-y divide-line-light border-t border-line-light">
@@ -138,8 +148,8 @@ export default function ScoreSummary({
                     <button
                       type="button"
                       aria-expanded={open}
-                      onClick={() => setOpenId(open ? null : item.id)}
-                      className="flex w-full items-center justify-center gap-1 pb-3 text-[14px] font-medium text-ink-500 hover:text-main-dark print:hidden"
+                      onClick={() => toggle(item.id, open)}
+                      className="flex w-full items-center justify-center gap-1 pb-6 text-[14px] font-medium text-ink-500 hover:text-main-dark print:hidden"
                     >
                       {open ? "접기" : "자세히 보기"}
                       <ChevronDown aria-hidden className={`size-4 transition-transform duration-300 ${open ? "rotate-180" : ""}`} />
@@ -151,8 +161,12 @@ export default function ScoreSummary({
                       }`}
                       aria-hidden={!open}
                     >
-                      <div className="overflow-hidden">
-                        <div className="pb-4">{extra}</div>
+                      <div className="min-h-0 overflow-hidden">
+                        {/* 여백은 안쪽 칸에 둔다. 바깥(잘리는 칸)에 두면 접혀 있어도 여백만큼 남아 보인다 */}
+                        {/* 열 때마다 다시 그려서 그래프 애니메이션이 처음부터 돌게 한다 */}
+                        <div key={runs[item.id] ?? 0} className={`px-2 ${open ? "py-6" : ""}`}>
+                          {extra}
+                        </div>
                       </div>
                     </div>
                   </>

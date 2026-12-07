@@ -25,7 +25,7 @@ function SentenceList({ items, row, marker }: { items: string[]; row: string; ma
 }
 
 function SubTitle({ children }: { children: React.ReactNode }) {
-  return <p className="mb-3 text-sm font-bold text-main-dark">{children}</p>;
+  return <p className="mb-3 text-[16px] font-bold text-main-dark">{children}</p>;
 }
 
 
@@ -133,7 +133,7 @@ export function FootTimeBlock({ footTraffic }: { footTraffic: NonNullable<Detail
   const footWeekday = has(footTraffic.byWeekday) ? footTraffic.byWeekday! : zeroed(WEEKDAY_LABELS);
 
   return (
-    <div className="space-y-7 pt-2">
+    <div className="space-y-10 pt-2">
       <div>
         <SubTitle>시간대별</SubTitle>
         <ColumnChart items={footHour} tone="foot" />
@@ -150,7 +150,12 @@ export function FootTimeBlock({ footTraffic }: { footTraffic: NonNullable<Detail
 
 // 점수 항목 아래에 펼쳐 보여 주는 블록들 (ForecastResult 에서 항목과 짝지어 쓴다)
 export function CompetitionBlock({ c }: { c: DetailCharts }) {
-  return <StatGrid stats={c.competition ?? EMPTY_COMPETITION} />;
+  return (
+    <div>
+      <SubTitle>경쟁 현황</SubTitle>
+      <StatGrid stats={c.competition ?? EMPTY_COMPETITION} />
+    </div>
+  );
 }
 
 export function SalesBlock({ c }: { c: DetailCharts }) {
@@ -164,7 +169,7 @@ export function SalesBlock({ c }: { c: DetailCharts }) {
         <BarList items={weekday} />
         {has(c.salesByWeekday) && <WeekdaySummary items={c.salesByWeekday!} subject="매출" />}
       </div>
-      <div className="pt-7">
+      <div className="pt-10">
         <SubTitle>시간대별 매출 비중</SubTitle>
         <ColumnChart items={hour} />
         {has(c.salesByHour) && <SalesHourSummary items={c.salesByHour!} foot={footTraffic?.byHour} />}
@@ -186,12 +191,12 @@ export function CustomerBlock({ c, withFootAge = false }: { c: DetailCharts; wit
         <BarList items={age} />
         {has(c.customerByAge) && <AgeSummary items={c.customerByAge!} subject="손님" />}
       </div>
-      <div className="pt-7">
+      <div className="pt-10">
         <SubTitle>성별 손님 비중</SubTitle>
         <SplitBar items={gender} />
       </div>
       {withFootAge && (
-        <div className="pt-7">
+        <div className="pt-10">
           <SubTitle>유동인구 연령대별</SubTitle>
           <BarList items={footAge} tone="foot" />
           {has(footByAge) && <AgeSummary items={footByAge!} subject="유동인구" />}
@@ -204,6 +209,7 @@ export function CustomerBlock({ c, withFootAge = false }: { c: DetailCharts; wit
 export function OpenCloseBlock({ c }: { c: DetailCharts }) {
   return (
     <div>
+      <SubTitle>개업 · 폐업 추이 (최근 4분기)</SubTitle>
       <OpenCloseChart points={c.openCloseTrend ?? EMPTY_TRENDS} />
       {c.openCloseTrend && <OpenCloseSummary points={c.openCloseTrend} />}
     </div>
@@ -226,7 +232,12 @@ export function SalesTrendBlock({ inputId }: { inputId?: string }) {
     };
   }, [inputId]);
 
-  return <SalesTrendChart trend={salesTrend} />;
+  return (
+    <div>
+      <SubTitle>매출 추이</SubTitle>
+      <SalesTrendChart trend={salesTrend} />
+    </div>
+  );
 }
 
 // moved: 점수 항목 아래로 옮긴 카드(경쟁·매출·손님·추이·폐업)는 여기서 뺀다 (점수가 없을 때는 여기 그대로 둔다)
