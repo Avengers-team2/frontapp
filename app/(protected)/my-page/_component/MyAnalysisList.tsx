@@ -4,6 +4,7 @@ import ErrorComponent from "@/components/common/ErrorComponent";
 import Loading from "@/components/common/Loading";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { deleteSavedAnalysesApi, getMySavedAnalysesApi, MY_SAVED_ANALYSES_QUERY_KEY } from "../_lib/myAnalysis.api";
 import DeleteConfirmModal from "./DeleteConfirmModal";
@@ -95,16 +96,26 @@ export default function MyAnalysisList() {
                                 )}
                                 <span className="text-xl font-medium text-ink-900">{analysis.label}</span>
                             </label>
-                            <div className="flex items-center gap-4">
-                                <span className="text-base text-ink-300">{analysis.summary}</span>
-                                <button
-                                    type="button"
-                                    onClick={() => setDeleteTargetIds([analysis.input_id])}
-                                    aria-label="삭제"
-                                    className="text-danger"
+                            <div className="flex items-center gap-8">
+                                {/* 결과 화면으로 이동 (기획서 검토의 PDF 다운로드 버튼과 같은 모양) */}
+                                {/* TODO: /analyses/saved 응답에 상권 코드·업종 코드가 생기면 쿼리(area·areaName·industry·industryCode)도 붙이기 → 지금은 지도 점포 마커·경쟁 현황이 비어 보일 수 있음 */}
+                                <Link
+                                    href={`/analysis/result/${analysis.input_id}`}
+                                    className="flex h-10 items-center rounded-full border border-line bg-white px-4 text-base font-semibold text-ink-700 shadow-[0px_4px_14px_0px_rgba(11,27,51,0.05)]"
                                 >
-                                    <Trash2 size={18} />
-                                </button>
+                                    결과 보기
+                                </Link>
+                                <div className="flex items-center gap-4">
+                                    <span className="text-base text-ink-300">{analysis.summary}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setDeleteTargetIds([analysis.input_id])}
+                                        aria-label="삭제"
+                                        className="text-danger"
+                                    >
+                                        <Trash2 size={18} />
+                                    </button>
+                                </div>
                             </div>
                         </li>
                     );
