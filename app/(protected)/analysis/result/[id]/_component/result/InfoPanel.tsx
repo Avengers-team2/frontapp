@@ -41,7 +41,7 @@ export function AreaProfileSection({ profile }: { profile: NonNullable<InfoPanel
   const change = profile.changeIndicator;
 
   return (
-    <Card title="상권 프로필">
+    <Card title="상권 프로필 요약">
       {tiles.length > 0 && <TileGrid tiles={tiles} />}
     </Card>
   );
@@ -115,7 +115,7 @@ export default function InfoPanel({ infoPanel, referenceSales, dataQuarterLabel,
   if (placeholder) {
     return (
       <div className="space-y-4">
-        <Card title="상권 프로필"><SkeletonLines lines={3} /></Card>
+        <Card title="상권 프로필 요약"><SkeletonLines lines={3} /></Card>
         <Card title="선택한 상권과 유사한 상권 요약 분석"><SkeletonLines lines={3} /></Card>
       </div>
     );

@@ -127,8 +127,91 @@ function SalesTrendChart({ trend }: { trend: SalesTrendPoint[] }) {
   );
 }
 
-export default function DataCharts({ c, areaProfile, inputId }: { c: DetailCharts; areaProfile?: React.ReactNode; inputId?: string }) {
-  // 분기별 매출 추이는 추가 정보(/insights)에서 따로 받는다
+// 유동인구 시간대별 · 요일별 그래프와 요약 (점수 항목 "시간대" 아래에 넣는다)
+export function FootTimeBlock({ footTraffic }: { footTraffic: NonNullable<DetailCharts["footTraffic"]> }) {
+  const footHour = has(footTraffic.byHour) ? footTraffic.byHour! : zeroed(OPERATING_TIMES);
+  const footWeekday = has(footTraffic.byWeekday) ? footTraffic.byWeekday! : zeroed(WEEKDAY_LABELS);
+
+  return (
+    <div className="space-y-7 pt-2">
+      <div>
+        <SubTitle>시간대별</SubTitle>
+        <ColumnChart items={footHour} tone="foot" />
+        {has(footTraffic.byHour) && <FootHourSummary items={footTraffic.byHour!} />}
+      </div>
+      <div>
+        <SubTitle>요일별</SubTitle>
+        <BarList items={footWeekday} tone="foot" />
+        {has(footTraffic.byWeekday) && <WeekdaySummary items={footTraffic.byWeekday!} subject="유동인구" />}
+      </div>
+    </div>
+  );
+}
+
+// 점수 항목 아래에 펼쳐 보여 주는 블록들 (ForecastResult 에서 항목과 짝지어 쓴다)
+export function CompetitionBlock({ c }: { c: DetailCharts }) {
+  return <StatGrid stats={c.competition ?? EMPTY_COMPETITION} />;
+}
+
+export function SalesBlock({ c }: { c: DetailCharts }) {
+  const footTraffic: NonNullable<DetailCharts["footTraffic"]> = c.footTraffic ?? {};
+  const weekday = has(c.salesByWeekday) ? c.salesByWeekday! : zeroed(WEEKDAY_LABELS);
+  const hour = has(c.salesByHour) ? c.salesByHour! : zeroed(OPERATING_TIMES);
+  return (
+    <div>
+      <div>
+        <SubTitle>요일별 매출 비중</SubTitle>
+        <BarList items={weekday} />
+        {has(c.salesByWeekday) && <WeekdaySummary items={c.salesByWeekday!} subject="매출" />}
+      </div>
+      <div className="pt-7">
+        <SubTitle>시간대별 매출 비중</SubTitle>
+        <ColumnChart items={hour} />
+        {has(c.salesByHour) && <SalesHourSummary items={c.salesByHour!} foot={footTraffic?.byHour} />}
+      </div>
+    </div>
+  );
+}
+
+// withFootAge: 고객층 항목 아래에 유동인구 연령대 비중도 함께 보여 준다
+export function CustomerBlock({ c, withFootAge = false }: { c: DetailCharts; withFootAge?: boolean }) {
+  const age = has(c.customerByAge) ? c.customerByAge! : zeroed(AGE_LABELS);
+  const gender = has(c.customerByGender) ? c.customerByGender! : zeroed(GENDER_LABELS);
+  const footByAge = c.footTraffic?.byAge;
+  const footAge = has(footByAge) ? footByAge! : zeroed(AGE_LABELS);
+  return (
+    <div>
+      <div>
+        <SubTitle>연령대별 손님 비중</SubTitle>
+        <BarList items={age} />
+        {has(c.customerByAge) && <AgeSummary items={c.customerByAge!} subject="손님" />}
+      </div>
+      <div className="pt-7">
+        <SubTitle>성별 손님 비중</SubTitle>
+        <SplitBar items={gender} />
+      </div>
+      {withFootAge && (
+        <div className="pt-7">
+          <SubTitle>유동인구 연령대별</SubTitle>
+          <BarList items={footAge} tone="foot" />
+          {has(footByAge) && <AgeSummary items={footByAge!} subject="유동인구" />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function OpenCloseBlock({ c }: { c: DetailCharts }) {
+  return (
+    <div>
+      <OpenCloseChart points={c.openCloseTrend ?? EMPTY_TRENDS} />
+      {c.openCloseTrend && <OpenCloseSummary points={c.openCloseTrend} />}
+    </div>
+  );
+}
+
+// 분기별 매출 추이는 추가 정보(/insights)에서 따로 받는다
+export function SalesTrendBlock({ inputId }: { inputId?: string }) {
   const [salesTrend, setSalesTrend] = useState<SalesTrendPoint[]>([]);
   useEffect(() => {
     if (!inputId) return;
@@ -143,74 +226,71 @@ export default function DataCharts({ c, areaProfile, inputId }: { c: DetailChart
     };
   }, [inputId]);
 
+  return <SalesTrendChart trend={salesTrend} />;
+}
+
+// moved: 점수 항목 아래로 옮긴 카드(경쟁·매출·손님·추이·폐업)는 여기서 뺀다 (점수가 없을 때는 여기 그대로 둔다)
+export default function DataCharts({
+  c,
+  areaProfile,
+  inputId,
+  footTime,
+  moved = false,
+}: {
+  c: DetailCharts;
+  areaProfile?: React.ReactNode;
+  inputId?: string;
+  footTime?: React.ReactNode;
+  moved?: boolean;
+}) {
   const footTraffic: NonNullable<DetailCharts["footTraffic"]> = c.footTraffic ?? {};
-  const weekday = has(c.salesByWeekday) ? c.salesByWeekday! : zeroed(WEEKDAY_LABELS);
-  const hour = has(c.salesByHour) ? c.salesByHour! : zeroed(OPERATING_TIMES);
-  const age = has(c.customerByAge) ? c.customerByAge! : zeroed(AGE_LABELS);
-  const gender = has(c.customerByGender) ? c.customerByGender! : zeroed(GENDER_LABELS);
   const footAge = has(footTraffic.byAge) ? footTraffic.byAge! : zeroed(AGE_LABELS);
-  const footHour = has(footTraffic.byHour) ? footTraffic.byHour! : zeroed(OPERATING_TIMES);
-  const footWeekday = has(footTraffic.byWeekday) ? footTraffic.byWeekday! : zeroed(WEEKDAY_LABELS);
 
   return (
     <div className="space-y-4">
-      <Card title="경쟁 현황">
-        <StatGrid stats={c.competition ?? EMPTY_COMPETITION} />
-      </Card>
+      {!moved && (
+        <Card title="경쟁 현황">
+          <CompetitionBlock c={c} />
+        </Card>
+      )}
 
       {areaProfile}
 
-      <Card title="매출 분석">
-        <div>
-          <SubTitle>요일별 매출 비중</SubTitle>
-          <BarList items={weekday} />
-          {has(c.salesByWeekday) && <WeekdaySummary items={c.salesByWeekday!} subject="매출" />}
-        </div>
-        <div className="pt-2">
-          <SubTitle>시간대별 매출 비중</SubTitle>
-          <ColumnChart items={hour} />
-          {has(c.salesByHour) && <SalesHourSummary items={c.salesByHour!} foot={footTraffic?.byHour} />}
-        </div>
-      </Card>
+      {!moved && (
+        <Card title="매출 분석">
+          <SalesBlock c={c} />
+        </Card>
+      )}
 
-      <Card title="손님 구성">
-        <div>
-          <SubTitle>연령대별 손님 비중</SubTitle>
-          <BarList items={age} />
-          {has(c.customerByAge) && <AgeSummary items={c.customerByAge!} subject="손님" />}
-        </div>
-        <div className="pt-2">
-          <SubTitle>성별 손님 비중</SubTitle>
-          <SplitBar items={gender} />
-        </div>
-      </Card>
+      {!moved && (
+        <Card title="손님 구성">
+          <CustomerBlock c={c} />
+        </Card>
+      )}
 
-      <Card title="유동인구">
-        <div>
-          <SubTitle>연령대별</SubTitle>
-          <BarList items={footAge} tone="foot" />
-          {has(footTraffic.byAge) && <AgeSummary items={footTraffic.byAge!} subject="유동인구" />}
-        </div>
-        <div className="pt-2">
-          <SubTitle>시간대별</SubTitle>
-          <ColumnChart items={footHour} tone="foot" />
-          {has(footTraffic.byHour) && <FootHourSummary items={footTraffic.byHour!} />}
-        </div>
-        <div className="pt-2">
-          <SubTitle>요일별</SubTitle>
-          <BarList items={footWeekday} tone="foot" />
-          {has(footTraffic.byWeekday) && <WeekdaySummary items={footTraffic.byWeekday!} subject="유동인구" />}
-        </div>
-      </Card>
+      {/* 유동인구 카드는 점수가 없을 때만 여기 둔다 (있으면 고객층·시간대 항목 아래로 갔다) */}
+      {!moved && (
+        <Card title="유동인구">
+          <div>
+            <SubTitle>연령대별</SubTitle>
+            <BarList items={footAge} tone="foot" />
+            {has(footTraffic.byAge) && <AgeSummary items={footTraffic.byAge!} subject="유동인구" />}
+          </div>
+          {footTime && <div className="pt-2">{footTime}</div>}
+        </Card>
+      )}
 
-      <Card title="매출 추이">
-        <SalesTrendChart trend={salesTrend} />
-      </Card>
+      {!moved && (
+        <Card title="매출 추이">
+          <SalesTrendBlock inputId={inputId} />
+        </Card>
+      )}
 
-      <Card title="개업 · 폐업 추이 (최근 4분기)">
-        <OpenCloseChart points={c.openCloseTrend ?? EMPTY_TRENDS} />
-        {c.openCloseTrend && <OpenCloseSummary points={c.openCloseTrend} />}
-      </Card>
+      {!moved && (
+        <Card title="개업 · 폐업 추이 (최근 4분기)">
+          <OpenCloseBlock c={c} />
+        </Card>
+      )}
 
       <Card title="위험 요인">
         {/* 위험 요인이 없으면 같은 모양의 한 줄로 안내한다 */}

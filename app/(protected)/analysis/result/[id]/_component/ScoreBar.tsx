@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ScoreTone } from "@/types/analysis-result";
 
 // 막대 길이(0~100%)별 너비 클래스. Tailwind는 클래스를 문자열 그대로 찾기 때문에 미리 적어 둔다.
@@ -40,13 +40,7 @@ interface ScoreBarProps {
   risk?: { percent: number; level: string | null }; // 폐업 위험도 (있으면 점수 대신 위험도로 그린다)
   inView?: boolean; // 화면에 들어왔는지 (들어오면 막대가 차오른다)
   index?: number; // 목록에서의 순서 (차오르는 지연에 쓴다)
-  dimmed?: boolean; // 다른 줄이 선택돼 흐려진 상태
-  active?: boolean; // 이 줄이 선택된 상태
-  onActivate?: () => void;
-  onDeactivate?: () => void;
 }
-
-const FILL_MS = 900;
 
 // 점수대별 막대 색과 배지. 주의(50점 미만) 기준은 mapper 의 tone 을 따른다
 const GRADE = {
@@ -100,20 +94,7 @@ export default function ScoreBar({
   risk,
   inView = true,
   index = 0,
-  dimmed = false,
-  active = false,
-  onActivate,
-  onDeactivate,
 }: ScoreBarProps) {
-  // 줄에 올릴 때마다 막대를 비웠다가 다시 채운다 (채워지는 중에는 무시)
-  const [replay, setReplay] = useState(0);
-  const lastRoll = useRef(0);
-  const handleActivate = () => {
-    onActivate?.();
-    if (!inView || Date.now() - lastRoll.current < FILL_MS) return;
-    lastRoll.current = Date.now();
-    setReplay((n) => n + 1);
-  };
 
   if (excluded) {
     return (
@@ -135,14 +116,7 @@ export default function ScoreBar({
     const tint = RISK_TINT[risk.level as keyof typeof RISK_TINT] ?? RISK_TINT.default;
     return (
       <div
-        tabIndex={0}
-        onPointerEnter={handleActivate}
-        onPointerLeave={onDeactivate}
-        onFocus={handleActivate}
-        onBlur={onDeactivate}
-        className={`space-y-2 rounded-xl px-2 py-7 outline-none transition-[opacity,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-sub-700 ${
-          active ? "bg-point-blue-50 opacity-100" : dimmed ? "opacity-40" : "opacity-100"
-        }`}
+        className="space-y-2 rounded-xl px-2 py-7"
       >
         <div className="flex items-center gap-2 leading-relaxed">
           <span className="text-[18px] font-bold text-main-dark">{label}</span>
@@ -153,7 +127,7 @@ export default function ScoreBar({
           </span>
         </div>
         <div className="h-2.5 overflow-hidden rounded-full bg-line-light">
-          <BarFill key={replay} score={Math.round(percent)} go={inView} colorClass={tint.bar} delayClass={replay === 0 ? BAR_DELAY[Math.min(index, BAR_DELAY.length - 1)] : "delay-0"} />
+          <BarFill  score={Math.round(percent)} go={inView} colorClass={tint.bar} delayClass={BAR_DELAY[Math.min(index, BAR_DELAY.length - 1)]} />
         </div>
       </div>
     );
@@ -165,14 +139,7 @@ export default function ScoreBar({
 
   return (
     <div
-      tabIndex={0}
-      onPointerEnter={handleActivate}
-      onPointerLeave={onDeactivate}
-      onFocus={handleActivate}
-      onBlur={onDeactivate}
-      className={`space-y-2 rounded-xl px-2 py-7 outline-none transition-[opacity,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-sub-700 ${
-        active ? "bg-point-blue-50 opacity-100" : dimmed ? "opacity-40" : "opacity-100"
-      }`}
+      className="space-y-2 rounded-xl px-2 py-7"
     >
       <div className="flex items-center gap-2 leading-relaxed">
         <span className="text-[18px] font-bold text-main-dark">{label}</span>
@@ -184,11 +151,11 @@ export default function ScoreBar({
       </div>
       <div className="h-2.5 overflow-hidden rounded-full bg-line-light">
         <BarFill
-          key={replay}
+          
           score={rounded}
           go={inView}
           colorClass={grade.bar}
-          delayClass={replay === 0 ? BAR_DELAY[Math.min(index, BAR_DELAY.length - 1)] : "delay-0"}
+          delayClass={BAR_DELAY[Math.min(index, BAR_DELAY.length - 1)]}
         />
       </div>
       {/* 근거 문장과 설명 문장은 한 문단으로 이어 붙인다 */}

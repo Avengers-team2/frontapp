@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import { useInView } from "@/app/(protected)/report-job/_components/Reveal";
 import ScoreRing from "./ScoreRing";
 import RadarChart from "./RadarChart";
@@ -23,6 +24,7 @@ interface ScoreSummaryProps {
   rankPercent?: number; // 12 = 상위 12%
   footnote?: string; // 항목별 점수 아래 안내 문구
   afterHero?: ReactNode; // 종합 점수 동그라미 바로 아래에 넣을 내용
+  itemExtras?: (item: ScoreItem) => ReactNode; // 항목 막대 아래에 덧붙일 내용 (없으면 null 을 돌려준다)
 }
 
 export default function ScoreSummary({
@@ -35,9 +37,10 @@ export default function ScoreSummary({
   rankPercent,
   footnote,
   afterHero,
+  itemExtras,
 }: ScoreSummaryProps) {
   const { ref, inView } = useInView<HTMLDivElement>(0.25);
-  const [activeId, setActiveId] = useState<ScoreItem["id"] | null>(null);
+  const [openId, setOpenId] = useState<ScoreItem["id"] | null>(null);
   const { ref: heroRef, inView: heroInView } = useInView<HTMLDivElement>(0.3);
 
   // 가장 좋은 항목 / 보완이 필요한 항목 (점수가 있는 항목끼리)
@@ -96,8 +99,8 @@ export default function ScoreSummary({
               </div>
             )}
             {worst && (
-              <div className="rounded-2xl bg-warning/10 px-4 py-3">
-                <p className="text-[14px] text-warning-text">고려해야 할 항목</p>
+              <div className="rounded-2xl bg-danger-bg px-4 py-3">
+                <p className="text-[14px] text-danger-strong">고려해야 할 항목</p>
                 <p className="mt-0.5 text-sm font-bold text-main-dark">
                   {worst.label.replace(/ \(.*\)$/, "")} · {Math.round(worst.score)}점
                 </p>
@@ -111,26 +114,52 @@ export default function ScoreSummary({
 
       <div ref={ref} className={`space-y-2 ${DIVIDED}`}>
         <h3 className="text-[20px] font-bold tracking-tight text-main-dark">항목별 점수</h3>
-        <RadarChart items={scoreItems} activeId={activeId} />
+        <RadarChart items={scoreItems} activeId={null} />
         <div className="-mx-2 divide-y divide-line-light border-t border-line-light">
-          {scoreItems.map((item, index) => (
-            <ScoreBar
-              key={item.id}
-              label={item.label}
-              score={item.score}
-              tone={item.tone}
-              excluded={item.excluded}
-              detail={item.detail}
-              hint={item.hint}
-              risk={item.risk}
-              inView={inView}
-              index={index}
-              active={activeId === item.id}
-              dimmed={activeId !== null && activeId !== item.id}
-              onActivate={() => setActiveId(item.id)}
-              onDeactivate={() => setActiveId(null)}
-            />
-          ))}
+          {scoreItems.map((item, index) => {
+            // 연결된 그래프·데이터가 없는 항목은 아코디언 버튼도 만들지 않는다
+            const extra = itemExtras?.(item) ?? null;
+            const open = extra != null && openId === item.id;
+            return (
+              <div key={item.id}>
+                <ScoreBar
+                  label={item.label}
+                  score={item.score}
+                  tone={item.tone}
+                  excluded={item.excluded}
+                  detail={item.detail}
+                  hint={item.hint}
+                  risk={item.risk}
+                  inView={inView}
+                  index={index}
+                />
+                {extra != null && (
+                  <>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => setOpenId(open ? null : item.id)}
+                      className="flex w-full items-center justify-center gap-1 pb-3 text-[14px] font-medium text-ink-500 hover:text-main-dark print:hidden"
+                    >
+                      {open ? "접기" : "자세히 보기"}
+                      <ChevronDown aria-hidden className={`size-4 transition-transform duration-300 ${open ? "rotate-180" : ""}`} />
+                    </button>
+                    {/* 높이를 0fr ↔ 1fr 로 바꿔 펼침/접힘을 스르륵 움직인다. 내용은 항상 붙어 있다 */}
+                    <div
+                      className={`grid transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                        open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+                      }`}
+                      aria-hidden={!open}
+                    >
+                      <div className="overflow-hidden">
+                        <div className="pb-4">{extra}</div>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          })}
         </div>
         {footnote && <p className="pt-1 text-[14px] leading-relaxed text-ink-300">{footnote}</p>}
       </div>

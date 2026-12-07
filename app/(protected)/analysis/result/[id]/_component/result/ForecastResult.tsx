@@ -1,9 +1,16 @@
-import type { ForecastResultView } from "@/types/analysis-result";
+import type { ForecastResultView, ScoreItem } from "@/types/analysis-result";
 import ScoreSummary from "../ScoreSummary";
 import Card from "./Card";
 import StoreCompetitionCard from "./StoreCompetitionCard";
 import InfoPanel from "./InfoPanel";
-import DataCharts from "./DataCharts";
+import DataCharts, {
+  CompetitionBlock,
+  CustomerBlock,
+  FootTimeBlock,
+  OpenCloseBlock,
+  SalesBlock,
+  SalesTrendBlock,
+} from "./DataCharts";
 import { AreaProfileSection, OtherIndustriesSection } from "./InfoPanel";
 import type { StoresState } from "../useAreaStores";
 import { SkeletonLines } from "../ResultSkeleton";
@@ -57,6 +64,18 @@ interface ForecastResultProps {
 }
 
 export default function ForecastResult({ result, inputId, stores, placeholder = false }: ForecastResultProps) {
+  // 점수 항목별로 펼쳐 볼 그래프·데이터. 연결할 것이 없는 항목(예산 대비 비용 등)은 null 이라 버튼이 생기지 않는다.
+  const footTime = <FootTimeBlock footTraffic={result.charts?.footTraffic ?? {}} />;
+  const itemBlock = (item: ScoreItem) => {
+    const name = item.label;
+    if (name.startsWith("매출")) return <SalesBlock c={result.charts} />;
+    if (name.startsWith("경쟁")) return <CompetitionBlock c={result.charts} />;
+    if (name.startsWith("고객")) return <CustomerBlock c={result.charts} withFootAge />;
+    if (name.startsWith("시간대")) return footTime;
+    if (name.startsWith("폐업")) return <OpenCloseBlock c={result.charts} />;
+    if (name.startsWith("상권 안정")) return <SalesTrendBlock inputId={inputId} />;
+    return null;
+  };
   const noSales = placeholder || result.noData; // 계산할 수 없을 때는 ? 로 두고 틀은 그대로 둔다
   return (
     <div className="space-y-4">
@@ -101,10 +120,11 @@ export default function ForecastResult({ result, inputId, stores, placeholder = 
           forecastCard
         ) : (
           <ScoreSummary
-                totalScore={result.totalScore}
+            totalScore={result.totalScore}
             description={result.description}
             scoreItems={result.scoreItems}
             afterHero={forecastCard}
+            itemExtras={itemBlock}
           />
         );
       })()}
@@ -128,6 +148,8 @@ export default function ForecastResult({ result, inputId, stores, placeholder = 
       <DataCharts
         c={result.charts}
         inputId={inputId}
+        footTime={result.noData ? footTime : undefined}
+        moved={!result.noData}
         areaProfile={result.infoPanel?.areaProfile ? <AreaProfileSection profile={result.infoPanel.areaProfile} /> : undefined}
       />
 

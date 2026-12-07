@@ -65,10 +65,6 @@ export default function StoreCompetitionCard({ stores }: { stores: StoresState }
         </ul>
       )}
 
-      <div className="space-y-0.5 border-t border-line pt-3 text-[14px] leading-relaxed text-ink-400">
-        <p>{formatDataMonth(data.data_month)} 기준</p>
-        {data.notice && <p>{data.notice}</p>}
-      </div>
     </div>
   );
 }
