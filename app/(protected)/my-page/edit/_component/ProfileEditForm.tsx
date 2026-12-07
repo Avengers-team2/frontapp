@@ -14,7 +14,7 @@ interface ProfileEditFormProps {
     onSaved: () => void;
 }
 
-// 기본 정보 (사진 / 닉네임 / 이메일 / 사업자 상태 / 관심 지역 · 업종)
+// 기본 정보 (사진 / 닉네임 / 이메일 / 사업자 상태)
 export default function ProfileEditForm({onSaved}: ProfileEditFormProps) {
     const user = useAuthStore((state) => state.user);
     const setUser = useAuthStore((state) => state.setUser);
@@ -22,8 +22,6 @@ export default function ProfileEditForm({onSaved}: ProfileEditFormProps) {
     // 입력칸 처음 값 = 로그인 정보 (없으면 빈 칸)
     const [nickname, setNickname] = useState(user?.user_nickname || "");
     const [businessStatus, setBusinessStatus] = useState(user?.user_business_status || "");
-    const [region, setRegion] = useState(user?.user_interest_region || "");
-    const [industry, setIndustry] = useState(user?.user_interest_industry || "");
     const email = user?.user_email || "";
 
     // 로그인 정보는 화면이 처음 그려진 뒤에 불러와지므로, 불러와지면 입력칸을 한 번만 채운다
@@ -33,8 +31,6 @@ export default function ProfileEditForm({onSaved}: ProfileEditFormProps) {
         filled.current = true;
         setNickname(user.user_nickname || "");
         setBusinessStatus(user.user_business_status || "");
-        setRegion(user.user_interest_region || "");
-        setIndustry(user.user_interest_industry || "");
     }, [user]);
 
     // 회원정보 수정 저장 (PUT /users/{user_id}) → 성공하면 로그인 정보도 새 값으로 바꿈
@@ -42,8 +38,6 @@ export default function ProfileEditForm({onSaved}: ProfileEditFormProps) {
         mutationFn: () => updateProfileApi(user!.user_id, {
             user_nickname: nickname.trim(),
             user_business_status: businessStatus || undefined,
-            user_interest_region: region.trim() || null,
-            user_interest_industry: industry.trim() || null,
         }),
         onSuccess: (res) => {
             if (res.data) setUser({ ...user!, ...res.data });
@@ -187,17 +181,6 @@ export default function ProfileEditForm({onSaved}: ProfileEditFormProps) {
                     })}
                 </div>
                 <p className="mt-6 text-lg leading-normal text-ink-400">상태에 따라 맞춤 지원사업이 달라져요.</p>
-            </div>
-
-            <div className="mt-7.5 grid grid-cols-2 gap-6">
-                <label className="block">
-                    <p className={labelClass}>관심 지역</p>
-                    <input type="text" value={region} onChange={(e) => setRegion(e.target.value)} className={`mt-4 ${inputClass}`} />
-                </label>
-                <label className="block">
-                    <p className={labelClass}>관심 업종</p>
-                    <input type="text" value={industry} onChange={(e) => setIndustry(e.target.value)} className={`mt-4 ${inputClass}`} />
-                </label>
             </div>
 
             <button type="submit" disabled={saveMutation.isPending} className="mt-11.5 flex h-14 items-center rounded-full bg-main-dark px-7.5 text-xl font-bold text-white disabled:opacity-60">
