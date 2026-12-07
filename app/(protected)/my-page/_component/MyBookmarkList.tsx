@@ -88,7 +88,7 @@ export default function MyBookmarkList() {
                     return (
                         <li key={item.bookmark_id} className="flex justify-between gap-6 border-b-[1.2px] border-line-light pb-10 pt-8.5">
                             <div className="flex min-w-0 flex-1">
-                                <p className={`w-32.5 shrink-0 font-outfit text-[28px] font-semibold leading-[1.1] ${
+                                <p className={`w-32.5 shrink-0 self-center font-outfit text-[32px] font-semibold leading-[1.1] ${
                                     isClosed || isUrgent ? "text-danger" : "text-ink-900"
                                 }`}>
                                     {ddayLabel}
