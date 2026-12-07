@@ -17,6 +17,8 @@ import LikeButton from "./LikeButton";
 import PostContent from "./PostContent";
 import PostDetailHeader from "./PostDetailHeader";
 import PostReportModal from "./PostReportModal";
+import PostRichContent from "./PostRichContent";
+import { isHtmlContent } from "./postEditor";
 
 interface PostDetailContainerProps {
     params: Promise<{id: string}>; // page.tsx에서 받은 params를 그대로 받음
@@ -144,16 +146,21 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
                 />
 
                 {/* 본문 */}
+                {/* 에디터로 쓴 글(HTML)은 사진이 글 사이에 들어 있음 / 예전 글은 서식 기호 글 + 아래에 사진 */}
                 <div className="mt-11.25 p-5.25 text-lg leading-[1.75] text-ink-500">
-                    <PostContent content={post.post_content} />
+                    {isHtmlContent(post.post_content) ? (
+                        <PostRichContent html={post.post_content} />
+                    ) : (
+                        <PostContent content={post.post_content} />
+                    )}
                 </div>
 
-                {/* 첨부 사진 (순서대로) */}
-                {post.images?.length > 0 && (
+                {/* 첨부 사진 (예전 글만, 순서대로) */}
+                {!isHtmlContent(post.post_content) && post.images?.length > 0 && (
                     <div className="mt-6 flex flex-col items-start gap-4 px-5.25">
                         {post.images.map((image) => (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img key={image.image_id} src={image.image_url} alt={`첨부 이미지 ${image.image_sort_order + 1}`} className="max-h-120 rounded-xl" />
+                            <img key={image.image_id} src={image.image_url} alt={`첨부 이미지 ${image.image_sort_order + 1}`} draggable={false} className="max-h-120 rounded-xl" />
                         ))}
                     </div>
                 )}
