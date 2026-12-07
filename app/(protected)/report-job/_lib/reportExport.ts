@@ -72,7 +72,7 @@ export async function getReportResult(jobId: number | null): Promise<ReportResul
 }
 
 // ─────────────────────────────────────────
-// 백엔드 결과(ReportResultDTO) → 화면 데이터
+// 백엔드 결과(ReportResultDTO) → 화면 데이터 (raw: 백엔드가 준 JSON 그대로)
 // ─────────────────────────────────────────
 const FIX_COUNT = 5; // 보완할 점: 개선 제안 우선순위 상위 5개
 
@@ -114,8 +114,8 @@ const FIT_LEVELS = new Set<string>(["FIT", "REVIEW", "UNKNOWN"]);
 const FIT_FROM_RESULT: Record<FinanceResult, FitLevel> = { MATCH: "FIT", MISMATCH: "REVIEW", MISSING: "UNKNOWN", UNKNOWN: "UNKNOWN" };
 
 // finance_checks / financeChecks 둘 다 대응
-function toFinanceChecks(d: Raw): FinanceCheck[] {
-    const list = d.financeChecks ?? d.finance_checks;
+function toFinanceChecks(raw: Raw): FinanceCheck[] {
+    const list = raw.financeChecks ?? raw.finance_checks;
     if (!Array.isArray(list)) return [];
     return (list as Raw[]).map((c) => {
         const rawResult = String(c.result ?? "").trim();
@@ -136,36 +136,36 @@ function toFinanceChecks(d: Raw): FinanceCheck[] {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function toReportResult(d: any): ReportResult {
+function toReportResult(raw: any): ReportResult {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const items: ScoreItem[] = (d.items ?? []).map((i: any) => ({
+    const items: ScoreItem[] = (raw.items ?? []).map((i: any) => ({
         name: i.label,
         shortName: i.shortLabel ?? i.label,
         score: i.score,
         grade: i.grade,
     }));
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const fixes: FixItem[] = (d.suggestions ?? []).slice(0, FIX_COUNT).map((s: any) => ({
+    const fixes: FixItem[] = (raw.suggestions ?? []).slice(0, FIX_COUNT).map((s: any) => ({
         item: s.problem,
         text: s.action,
     }));
 
     return {
-        jobId: d.reportJobId,
-        fileName: d.fileName,
-        title: d.businessItem ? `${d.businessItem} — 검토 결과` : "기획서 검토 결과",
-        reviewedAt: formatDate(d.reviewedAt),
-        total: d.totalScore ?? 0,
-        totalGrade: d.totalGrade ?? "",
+        jobId: raw.reportJobId,
+        fileName: raw.fileName,
+        title: raw.businessItem ? `${raw.businessItem} — 검토 결과` : "기획서 검토 결과",
+        reviewedAt: formatDate(raw.reviewedAt),
+        total: raw.totalScore ?? 0,
+        totalGrade: raw.totalGrade ?? "",
         items,
-        summary: d.summary ?? "",
+        summary: raw.summary ?? "",
         fixes,
-        pdf: { fileName: d.pdfFileName, pages: null, size: formatBytes(d.pdfSize), url: null },
-        originalUrl: d.originalUrl ?? null,
-        fileType: String(d.fileType ?? d.file_type ?? getExt(d.fileName ?? "")).toLowerCase().replace(/^\./, ""),
-        linkedAnalysis: toLinkedAnalysis(d.linkedAnalysis),
-        areaComparison: normalizeComparison(d.areaComparison),
-        financeChecks: toFinanceChecks(d),
+        pdf: { fileName: raw.pdfFileName, pages: null, size: formatBytes(raw.pdfSize), url: null },
+        originalUrl: raw.originalUrl ?? null,
+        fileType: String(raw.fileType ?? raw.file_type ?? getExt(raw.fileName ?? "")).toLowerCase().replace(/^\./, ""),
+        linkedAnalysis: toLinkedAnalysis(raw.linkedAnalysis),
+        areaComparison: normalizeComparison(raw.areaComparison),
+        financeChecks: toFinanceChecks(raw),
     };
 }
 
