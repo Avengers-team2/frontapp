@@ -46,7 +46,7 @@ interface ScoreBarProps {
 const GRADE = {
   strong: { name: "강점", badge: "bg-point-blue-50 text-point-blue", bar: "bg-linear-to-r from-point-blue to-point-blue-light" },
   normal: { name: "보통", badge: "bg-sub-50 text-sub-700", bar: "bg-point-mint" },
-  weak: { name: "보완 필요", badge: "bg-danger-bg text-danger-strong", bar: "bg-danger-strong" },
+  weak: { name: "약점", badge: "bg-danger-bg text-danger-strong", bar: "bg-danger-strong" },
 } as const;
 
 // 폐업 위험도 등급별 배지·막대 색 (높음 빨강 · 보통 노랑 · 낮음 초록)

@@ -1,4 +1,6 @@
+import { useState } from "react";
 import type { ForecastResultView, ScoreItem } from "@/types/analysis-result";
+import { useInView } from "@/app/(protected)/report-job/_components/Reveal";
 import ScoreSummary from "../ScoreSummary";
 import Card from "./Card";
 import StoreCompetitionCard from "./StoreCompetitionCard";
@@ -47,10 +49,44 @@ const NO_CALC = "계산할 수 없습니다";
 
 // 금액 한 칸 (예측 매출 · 실제 매출 · 서울 평균 매출이 같은 모양을 쓴다. 디자인은 여기서만 바꾼다)
 function MoneyBox({ label, value, note, tone = "blue" }: { label: string; value: string | null; note?: string | null; tone?: "blue" | "sub" }) {
+  // 화면에 들어오면 형광펜이 그어지고, 칸에 마우스를 올리면 처음부터 다시 그어진다 (run 이 바뀌면 숫자 칸을 새로 그린다)
+  const { ref, inView } = useInView<HTMLDivElement>(0.5);
+  const [run, setRun] = useState(0);
   return (
-    <div className={`space-y-1 rounded-2xl p-3.5 ${tone === "sub" ? "bg-sub-50" : "bg-point-blue-50"}`}>
-      <p className="text-[14px] text-ink-500">{label}</p>
-      <p className="text-lg font-bold text-main-dark">{value ?? "-"}</p>
+    <div
+      ref={ref}
+      onMouseEnter={() => setRun((r) => r + 1)}
+      className={`money-box space-y-1 rounded-2xl p-3.5 text-center ${inView ? "is-in" : ""} ${tone === "sub" ? "bg-sub-50" : "bg-point-blue-50"}`}
+    >
+      <style>{`
+        /* 금액 숫자에 노란 형광펜이 왼쪽에서 오른쪽으로 그어지는 효과 */
+        @keyframes money-highlight-draw {
+          from { background-size: 0% 100%; }
+          to { background-size: 100% 100%; }
+        }
+        .money-highlight {
+          background-image: linear-gradient(transparent 58%, rgba(255, 224, 102, 0.75) 58%, rgba(255, 224, 102, 0.75) 92%, transparent 92%);
+          background-repeat: no-repeat;
+          background-size: 0% 100%;
+        }
+        .money-box.is-in .money-highlight {
+          animation: money-highlight-draw 900ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .money-highlight { background-size: 100% 100%; }
+          .money-box.is-in .money-highlight { animation: none; }
+        }
+      `}</style>
+      <p className="whitespace-pre-line text-[14px] text-ink-500">{label}</p>
+      <p className="font-bold text-main-dark">
+        {(value ?? "-").split(/([\d.,]+)/).map((part, i) =>
+          /^[\d.,]+$/.test(part) ? (
+            <span key={`${i}-${run}`} className="money-highlight text-[30px]">{part}</span>
+          ) : (
+            <span key={i} className="text-[20px]">{part}</span>
+          ),
+        )}
+      </p>
       {note && <p className="text-[14px] leading-relaxed text-ink-500">{note}</p>}
     </div>
   );
@@ -101,16 +137,24 @@ export default function ForecastResult({ result, inputId, stores, placeholder = 
             <div className="space-y-2">
               <div className="grid grid-cols-2 gap-2.5">
                 <MoneyBox
-                  label="예측 매출"
+                  label={"3개월 예측 매출\n(2025년 4분기 데이터 기준)"}
                   value={result.noData ? result.seoulAverage?.sales ?? "?" : noSales ? "?" : result.predictedSales}
                   note={result.noData ? result.seoulAverage?.note ?? NO_CALC : noSales ? NO_CALC : result.predictedNote}
                 />
-                <MoneyBox label="실제 매출 (최근 3개월 합)" value={noSales ? "?" : result.actualSales} note={noSales ? NO_CALC : result.actualNote} tone="sub" />
+                <MoneyBox label={"실제 매출\n(2025년 4분기)"} value={noSales ? "?" : result.actualSales} note={noSales ? NO_CALC : result.actualNote} tone="sub" />
               </div>
               {result.seoulRank && (
                 <div className="flex items-center gap-3 rounded-2xl bg-sub-50 px-4 py-3.5">
                   <span className="shrink-0 rounded-lg bg-main-dark px-2.5 py-1 text-[14px] font-bold text-white">서울 순위</span>
-                  <p className="text-sm font-semibold leading-relaxed text-main-dark">{result.seoulRank}</p>
+                  <p className="text-sm font-semibold leading-relaxed text-main-dark">
+                    {result.seoulRank.split(/(\d+위)/).map((part, i) =>
+                      /^\d+위$/.test(part) ? (
+                        <span key={i} className="text-[20px] font-bold text-point-blue">{part}</span>
+                      ) : (
+                        part
+                      ),
+                    )}
+                  </p>
                 </div>
               )}
             </div>
