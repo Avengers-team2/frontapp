@@ -1,13 +1,13 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { EffectFade, Autoplay, Navigation, Pagination } from "swiper/modules";
 import { Swiper, SwiperSlide } from "swiper/react";
 import type { Swiper as SwiperType } from "swiper";
 
 
 import { RiseLine, playRise } from "@/components/common/SlideRise";
+import HeroSearch from "@/app/(public)/about/_components/hero/HeroSearch";
 import 'swiper/css';
 import 'swiper/css/effect-fade';
 
@@ -62,12 +62,10 @@ const riseSlides = (swiper: SwiperType) => {
     });
 };
 
-const ERROR_ID = "main-hero-search-error";
-
 export default function Slide() {
-    const router = useRouter();
     const swiperRef = useRef<SwiperType | null>(null);
     const [mounted, setMounted] = useState(false);
+    // 입력칸은 슬라이드마다 있지만 입력값과 오류 상태는 하나를 같이 쓴다
     const [address, setAddress] = useState("");
     const [showError, setShowError] = useState(false);
     const showErrorRef = useRef(false);
@@ -77,25 +75,18 @@ export default function Slide() {
         setShowError(value);
     };
 
-    // 체크시작 → 상권분석 입력 화면으로. 주소를 적었으면 검색창에 넣을 수 있게 함께 보낸다
-    const handleCheck = (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        const value = address.trim();
-        if (!value) {
-            updateError(true);
-            swiperRef.current?.autoplay.stop();
-            e.currentTarget.querySelector("input")?.focus();
-            return;
-        }
-        router.push(`/analysis?address=${encodeURIComponent(value)}`);
+    // 오류 말풍선이 뜨면 슬라이드를 멈추고, 입력하며 오류가 사라지면 다시 돌린다
+    const handleErrorChange = (shown: boolean) => {
+        const wasShown = showErrorRef.current;
+        updateError(shown);
+        if (shown) swiperRef.current?.autoplay.stop();
+        else if (wasShown) swiperRef.current?.autoplay.start();
     };
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setAddress(e.target.value);
-        if (e.target.value.length > 0 && showErrorRef.current) {
-            updateError(false);
-            swiperRef.current?.autoplay.start();
-        }
+    // 입력칸이나 버튼을 쓰는 동안은 슬라이드를 멈추고, 나가면 (오류가 없을 때) 다시 돌린다
+    const handleFocusChange = (focused: boolean) => {
+        if (focused) swiperRef.current?.autoplay.stop();
+        else if (!showErrorRef.current) swiperRef.current?.autoplay.start();
     };
 
     useEffect(() => {
@@ -105,14 +96,6 @@ export default function Slide() {
     if (!mounted) return null;
     return (
         <div className="h-screen overflow-hidden">
-            <style>{`
-                @keyframes main-tip-in {
-                    from { opacity: 0; transform: translateY(-4px); }
-                    to { opacity: 1; transform: translateY(0); }
-                }
-                .main-tip { animation: main-tip-in 200ms ease-out; }
-                @media (prefers-reduced-motion: reduce) { .main-tip { animation: none; } }
-            `}</style>
             <div className="h-full">
                 <Swiper
                     onSwiper={(swiper) => (swiperRef.current = swiper)}
@@ -171,44 +154,16 @@ export default function Slide() {
                                         <p className="text-[#C9D3E1] font-regular">{slide.sub}</p>
                                     </RiseLine>
 
-                                    {/* RiseLine 의 overflow-hidden 에 말풍선이 잘리지 않게, 말풍선은 RiseLine 바깥(래퍼 기준)에 둔다 */}
-                                    <div className="relative w-[560px]">
-                                        <RiseLine>
-                                            <form
-                                                onSubmit={handleCheck}
-                                                // 입력칸이나 버튼을 쓰는 동안은 슬라이드를 멈춘다
-                                                onFocus={() => swiperRef.current?.autoplay.stop()}
-                                                onBlur={(e) => {
-                                                    if (!e.currentTarget.contains(e.relatedTarget) && !showErrorRef.current) swiperRef.current?.autoplay.start();
-                                                }}
-                                                className={`flex items-center w-[560px] h-[64px] pl-[21px] pr-[9px] rounded-[14px] bg-black/35 border-[1px] ${showError ? "border-[#ff8a6b]" : "border-white/14"} backdrop-blur-[12px]`}>
-                                                <input
-                                                    type="text"
-                                                    value={address}
-                                                    onChange={handleChange}
-                                                    aria-label="계약하려는 주소나 동네"
-                                                    aria-invalid={showError}
-                                                    aria-describedby={showError ? ERROR_ID : undefined}
-                                                    className="flex-1 bg-transparent text-[16px] text-white placeholder:text-white outline-none"
-                                                    placeholder="계약하려는 주소나 동네를 입력하세요"/>
-                                                <button
-                                                    type="submit"
-                                                    className="w-[113px] h-[50px] rounded-[12px] bg-[#ffc875] font-bold text-[16px] text-[#1a1206] cursor-pointer transition-colors duration-300 hover:bg-[#ffb547] active:scale-[0.97]"
-                                                >체크 시작</button>
-                                            </form>
-                                        </RiseLine>
-                                        {showError && isActive && (
-                                            <div
-                                                id={ERROR_ID}
-                                                role="alert"
-                                                className="main-tip absolute top-[calc(100%+12px)] left-[12px] inline-flex items-center gap-[8px] h-[40px] px-[14px] rounded-[12px] bg-white text-[14px] leading-[20px] font-semibold text-[#13284a] shadow-[0_8px_24px_rgba(0,0,0,0.28)]"
-                                            >
-                                                <span aria-hidden="true" className="absolute -top-[5px] left-[22px] w-[10px] h-[10px] rotate-45 bg-white" />
-                                                <span aria-hidden="true" className="relative flex items-center justify-center w-[18px] h-[18px] rounded-full bg-[#ff8a6b] text-[12px] leading-[18px] font-bold text-white">!</span>
-                                                <span className="relative">계약하려는 주소나 동네를 먼저 입력해 주세요.</span>
-                                            </div>
-                                        )}
-                                    </div>
+                                    {/* 서비스 소개 페이지와 같은 입력칸. 입력칸 줄은 RiseLine 안에 두고, 말풍선은 밖에 둔다 */}
+                                    <HeroSearch
+                                        value={address}
+                                        onValueChange={setAddress}
+                                        showError={showError}
+                                        onErrorChange={handleErrorChange}
+                                        onFocusChange={handleFocusChange}
+                                        active={isActive}
+                                        wrap={(form) => <RiseLine>{form}</RiseLine>}
+                                    />
                                 </div>
                             </div>
                             </>)}

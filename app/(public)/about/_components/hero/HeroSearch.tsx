@@ -1,13 +1,37 @@
 "use client"
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 const ERROR_ID = "hero-search-error";
 
-export default function HeroSearch() {
-    const [address, setAddress] = useState("");
-    const [showError, setShowError] = useState(false);
+interface HeroSearchProps {
+    // 아래 값을 주지 않으면 이 컴포넌트가 입력값·오류 상태를 직접 가진다.
+    // 여러 칸(슬라이드)이 입력값을 같이 써야 할 때는 바깥에서 value / showError 를 넘긴다.
+    value?: string;
+    onValueChange?: (value: string) => void;
+    showError?: boolean;
+    onErrorChange?: (shown: boolean) => void;
+    onFocusChange?: (focused: boolean) => void; // 입력칸·버튼에 포커스가 들어가거나 나갈 때
+    active?: boolean; // false 면 오류 말풍선을 숨긴다 (슬라이드가 안 보일 때)
+    wrap?: (form: ReactNode) => ReactNode; // 입력칸 줄만 감쌀 래퍼 (말풍선은 밖에 둔다)
+}
+
+export default function HeroSearch({
+    value,
+    onValueChange,
+    showError: showErrorProp,
+    onErrorChange,
+    onFocusChange,
+    active = true,
+    wrap = (form) => form,
+}: HeroSearchProps) {
+    const [innerAddress, setInnerAddress] = useState("");
+    const [innerError, setInnerError] = useState(false);
+    const address = value ?? innerAddress;
+    const showError = showErrorProp ?? innerError;
+    const setAddress = (next: string) => (onValueChange ? onValueChange(next) : setInnerAddress(next));
+    const setShowError = (next: boolean) => (onErrorChange ? onErrorChange(next) : setInnerError(next));
     const inputRef = useRef<HTMLInputElement>(null);
     const router = useRouter();
 
@@ -38,8 +62,13 @@ export default function HeroSearch() {
                 .hero-tip { animation: hero-tip-in 200ms ease-out; }
                 @media (prefers-reduced-motion: reduce) { .hero-tip { animation: none; } }
             `}</style>
+            {wrap(
             <form
                 onSubmit={handleSubmit}
+                onFocus={() => onFocusChange?.(true)}
+                onBlur={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget)) onFocusChange?.(false);
+                }}
                 className={`flex items-center w-[560px] h-[64px] pl-[21px] pr-[9px] rounded-[14px] bg-black/35 border-[1px] ${
                     showError ? "border-[#ff8a6b]" : "border-white/14"
                 } backdrop-blur-[12px]`}
@@ -50,6 +79,7 @@ export default function HeroSearch() {
                     value={address}
                     onChange={handleChange}
                     placeholder="계약하려는 주소나 동네를 입력하세요"
+                    aria-label="계약하려는 주소나 동네"
                     aria-invalid={showError}
                     aria-describedby={showError ? ERROR_ID : undefined}
                     className="flex-1 bg-transparent text-[16px] text-white placeholder:text-white outline-none"
@@ -61,7 +91,8 @@ export default function HeroSearch() {
                     체크 시작
                 </button>
             </form>
-            {showError && (
+            )}
+            {showError && active && (
                 <div
                     id={ERROR_ID}
                     role="alert"

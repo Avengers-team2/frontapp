@@ -134,12 +134,15 @@ export default function ResultContainer({ id }: { id: string }) {
           data-lenis-prevent
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 print:overflow-visible print:p-0"
         >
-          <ForecastResult
-            result={result ?? placeholderView([searchParams.get("areaName"), searchParams.get("industry")].filter(Boolean).join(" · "))}
-            inputId={id}
-            stores={stores}
-            placeholder={!result}
-          />
+          {/* 로딩 중(블러 상태)에는 결과 화면을 아예 그리지 않는다. 그래야 그래프·점수 애니메이션이 블러가 풀린 뒤에 시작된다 */}
+          {!isPending && (
+            <ForecastResult
+              result={result ?? placeholderView([searchParams.get("areaName"), searchParams.get("industry")].filter(Boolean).join(" · "))}
+              inputId={id}
+              stores={stores}
+              placeholder={!result}
+            />
+          )}
           {error && !result && (
             <div className="mt-6 text-center">
               <button

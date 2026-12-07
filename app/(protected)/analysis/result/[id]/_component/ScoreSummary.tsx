@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { useInView } from "@/app/(protected)/report-job/_components/Reveal";
 import ScoreRing from "./ScoreRing";
+import ScoreGauge from "@/app/(protected)/report-job/_components/ScoreGauge";
 import RadarChart from "./RadarChart";
 import ScoreBar, { BAR_WIDTH } from "./ScoreBar";
 import { DIVIDED } from "./result/Card";
@@ -64,7 +65,17 @@ export default function ScoreSummary({
     <section className="space-y-4">
       <div ref={heroRef} className="space-y-4 border-t border-line pt-10 pb-10 print:break-inside-avoid">
         <div className="flex flex-col items-center gap-4">
-          <ScoreRing score={totalScore} label="종합 적합도" numberClassName="text-5xl" sizeClassName="size-36" />
+          {/* 기획서 AI 분석 결과의 종합 점수 게이지와 같은 디자인. 점수가 없을 때는 기존 "?" 링을 보여 준다 */}
+          {totalScore != null ? (
+            // 게이지 원본은 430px 고정이라 줄여서 보여 준다 (레이아웃 칸은 줄인 크기로 잡는다)
+            <div className="relative h-[258px] w-[258px]">
+              <div className="absolute left-0 top-0 origin-top-left scale-[0.6]">
+                <ScoreGauge score={totalScore} />
+              </div>
+            </div>
+          ) : (
+            <ScoreRing score={totalScore} label="종합 적합도" numberClassName="text-5xl" sizeClassName="size-36" />
+          )}
           <div className="min-w-0 space-y-2 text-center">
             <div className="flex flex-wrap justify-center gap-1.5 text-[14px] font-bold">
               {reliabilityLabel && (
