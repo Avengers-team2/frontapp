@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { getMySavedAnalysesApi, MY_SAVED_ANALYSES_QUERY_KEY } from "../../_lib/myAnalysis.api";
 import { getMySupportBookmarksApi, MY_SUPPORT_BOOKMARKS_QUERY_KEY } from "../../_lib/myBookmark.api";
-import { withdrawApi } from "../_lib/profile.api";
+import { sendWithdrawCodeApi, withdrawApi, withdrawWithCodeApi } from "../_lib/profile.api";
 
 interface WithdrawModalProps {
     onClose: () => void;
@@ -24,10 +24,17 @@ export default function WithdrawModal({onClose}: WithdrawModalProps) {
     const setIsAuthenticated = useAuthStore((state) => state.setIsAuthenticated);
     const isSocialUser = !!user?.user_provider && user.user_provider !== "LOCAL";
 
-    // 소셜 회원 이메일 인증 (화면만 있음)
-    // TODO: 메일 발송·인증번호 확인 API가 아직 없음 → 지금은 버튼을 눌러도 메일이 가지 않고, 6자리만 입력하면 통과
+    // 소셜 회원 이메일 인증: [인증번호 받기] → 메일로 온 6자리 입력 → 탈퇴 (백엔드에서 번호 확인)
     const [code, setCode] = useState("");
     const [codeRequested, setCodeRequested] = useState(false);
+    const sendCodeMutation = useMutation({
+        mutationFn: sendWithdrawCodeApi,
+        onSuccess: () => {
+            setCodeRequested(true);
+            setCode("");
+        },
+        onError: (error) => window.alert(error.message),
+    });
 
     // 저장한 분석 개수 (GET /analyses/saved, 개수 제한 없이 전부 옴)
     const { data: myAnalyses } = useQuery({
@@ -47,7 +54,7 @@ export default function WithdrawModal({onClose}: WithdrawModalProps) {
     // 탈퇴 (DELETE /users/{user_id}) → 로그아웃 처리 후 메인으로
     // TODO: 백엔드가 비밀번호를 확인하지 않음 → 확인 기능이 생기면 password도 같이 보내기
     const withdrawMutation = useMutation({
-        mutationFn: () => withdrawApi(user!.user_id),
+        mutationFn: () => (isSocialUser ? withdrawWithCodeApi(code) : withdrawApi(user!.user_id)),
         onSuccess: async () => {
             try {
                 await logoutApi(); // 쿠키(토큰) 정리, 실패해도 탈퇴는 끝난 상태라 무시
@@ -79,7 +86,12 @@ export default function WithdrawModal({onClose}: WithdrawModalProps) {
 
     return (
         <div className="fixed inset-0 z-110 flex items-center justify-center bg-ink-900/50" onClick={onClose}>
-            <div className="max-h-[90vh] w-130 overflow-y-auto rounded-[28px] bg-white p-9" onClick={(e) => e.stopPropagation()}>
+            {/* data-lenis-prevent: 페이지 부드러운 스크롤(Lenis) 대신 팝업 안에서 마우스 휠로 스크롤 / 스크롤바는 숨김 */}
+            <div
+                data-lenis-prevent
+                className="max-h-[90vh] w-130 overflow-y-auto rounded-[28px] bg-white p-9 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                onClick={(e) => e.stopPropagation()}
+            >
                 <h2 className="text-[28px] font-bold leading-[1.4] text-ink-900">사장님 어디가세요?</h2>
                 <p className="mt-3 text-[17px] leading-[1.6] text-ink-800">
                     탈퇴하면 아래 정보가 모두 지워지고 되돌릴 수 없어요. 작성한 게시글과 댓글은 ‘탈퇴한 회원’으로 남아요.
@@ -108,10 +120,11 @@ export default function WithdrawModal({onClose}: WithdrawModalProps) {
                             />
                             <button
                                 type="button"
-                                onClick={() => setCodeRequested(true)}
-                                className="flex h-13 shrink-0 items-center rounded-xl bg-main-dark px-5 text-[17px] font-bold text-white"
+                                onClick={() => sendCodeMutation.mutate()}
+                                disabled={sendCodeMutation.isPending}
+                                className="flex h-13 shrink-0 items-center rounded-xl bg-main-dark px-5 text-[17px] font-bold text-white disabled:opacity-60"
                             >
-                                {codeRequested ? "다시 받기" : "인증번호 받기"}
+                                {sendCodeMutation.isPending ? "보내는 중..." : codeRequested ? "다시 받기" : "인증번호 받기"}
                             </button>
                         </div>
                         {codeRequested && (
@@ -125,7 +138,7 @@ export default function WithdrawModal({onClose}: WithdrawModalProps) {
                                     onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
                                     className="mt-3 h-13 w-full rounded-xl border-[1.2px] border-line-strong bg-white px-4.75 text-lg text-ink-900 focus:border-sub focus:outline-none"
                                 />
-                                <p className="mt-2 text-[15px] leading-normal text-ink-400">이메일로 받은 인증번호 6자리를 입력해 주세요.</p>
+                                <p className="mt-2 text-[15px] leading-normal text-ink-400">이메일로 받은 인증번호 6자리를 입력해 주세요. (5분 안에, 메일이 안 보이면 스팸함도 확인해 주세요)</p>
                             </>
                         )}
                     </div>
