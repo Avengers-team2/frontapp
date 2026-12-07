@@ -31,27 +31,52 @@ interface DepositSliderProps {
 
 export default function DepositSlider({ min, max, limit, step, ticks, format, onChangeMin, onChangeMax }: DepositSliderProps) {
     const fillRef = useRef<HTMLSpanElement>(null);
+    const trackRef = useRef<HTMLDivElement>(null);
+    const [glide, setGlide] = useState(false);
+    const duration = glide ? 280 : 0;
+
+    const jumpTo = (clientX: number) => {
+        const track = trackRef.current;
+        if (!track) return;
+        const rect = track.getBoundingClientRect();
+        const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+        const next = Math.round((ratio * limit) / step) * step;
+        setGlide(true);
+        if (Math.abs(next - min) < Math.abs(next - max) || (min === max && next < min)) onChangeMin(next);
+        else onChangeMax(next);
+    };
 
     const left = (Math.min(min, limit) / limit) * 100;
     const right = (Math.min(max, limit) / limit) * 100;
 
     useLayoutEffect(() => {
         fillRef.current?.animate([{ clipPath: `inset(0 ${100 - right}% 0 ${left}% round 999px)` }], {
-            duration: 0,
+            duration,
+            easing: "ease-out",
             fill: "forwards",
         });
-    }, [left, right]);
+    }, [left, right, duration]);
 
     return (
         <div>
-            <div className="relative mt-16 h-3 rounded-full bg-line-light shadow-[inset_0_1px_2px_rgba(0,0,0,.08)]">
+            <div
+                ref={trackRef}
+                onPointerDown={(e) => {
+                    if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.track) jumpTo(e.clientX);
+                }}
+                className="relative mt-16 h-3 cursor-pointer rounded-full bg-line-light shadow-[inset_0_1px_2px_rgba(0,0,0,.08)]"
+            >
+                <span data-track="hit" aria-hidden className="absolute -inset-y-3 inset-x-0" />
                 <span
                     ref={fillRef}
                     aria-hidden
+                    data-track="fill"
                     className="absolute inset-0 bg-linear-to-r from-main to-sub [clip-path:inset(0_100%_0_0)] after:absolute after:inset-0 after:bg-linear-to-b after:from-white/35 after:to-transparent after:to-60%"
                 />
                 <Handle
                     label="보증금 최소"
+                    duration={duration}
+                    onDragStart={() => setGlide(false)}
                     value={min}
                     limit={limit}
                     step={step}
@@ -61,6 +86,8 @@ export default function DepositSlider({ min, max, limit, step, ticks, format, on
                 />
                 <Handle
                     label="보증금 최대"
+                    duration={duration}
+                    onDragStart={() => setGlide(false)}
                     value={max}
                     limit={limit}
                     step={step}
@@ -91,10 +118,12 @@ interface HandleProps {
     step: number;
     position: number; // 0~100
     text: string;
+    duration: number;
+    onDragStart: () => void;
     onChange: (n: number) => void;
 }
 
-function Handle({ label, value, limit, step, position, text, onChange }: HandleProps) {
+function Handle({ label, value, limit, step, position, text, duration, onDragStart, onChange }: HandleProps) {
     const carrierRef = useRef<HTMLSpanElement>(null);
     const bubbleRef = useRef<HTMLSpanElement>(null);
     const [shift, setShift] = useState({ bubble: 0, arrow: 0 });
@@ -105,8 +134,8 @@ function Handle({ label, value, limit, step, position, text, onChange }: HandleP
     // 막대 왼쪽 바깥에 둔 같은 너비의 상자를 position% 만큼 옮기면 그 오른쪽 끝이 값 위치가 된다.
     // (오른쪽 바깥으로 삐져나가면 페이지에 가로 스크롤이 생겨서 왼쪽에 둔다)
     useLayoutEffect(() => {
-        carrierRef.current?.animate([{ translate: `${position}% 0` }], { duration: 0, fill: "forwards" });
-    }, [position]);
+        carrierRef.current?.animate([{ translate: `${position}% 0` }], { duration, easing: "ease-out", fill: "forwards" });
+    }, [position, duration]);
 
     useLayoutEffect(() => {
         const bubble = bubbleRef.current;
@@ -139,6 +168,7 @@ function Handle({ label, value, limit, step, position, text, onChange }: HandleP
                 aria-valuetext={text}
                 onChange={(e) => onChange(Number(e.target.value))}
                 onPointerDown={() => {
+                    onDragStart();
                     setDrag(true);
                     setFocus(false);
                 }}
