@@ -19,8 +19,6 @@ export default function MyPageProfile() {
     const email = user?.user_email || "";
     // DB에는 코드값(PREPARING 등)으로 저장돼 있어서 화면용 한글로 바꿈
     const businessStatus = BUSINESS_STATUS_OPTIONS.find((s) => s.value === user?.user_business_status)?.label ?? "";
-    const region = user?.user_interest_region || "미설정";
-    const industry = user?.user_interest_industry || "미설정";
     // 프로필 사진 (S3 주소일 때만 사진, 아니면 닉네임 첫 글자)
     const profileImage = user?.user_profile?.startsWith("http") ? user.user_profile : null;
 
@@ -82,7 +80,7 @@ export default function MyPageProfile() {
                         )}
                     </div>
                     <p className="mt-6 whitespace-pre text-[19px] leading-[1.6] text-ink-400">
-                        {`${email}  ·  관심 지역 ${region}  ·  ${industry}`}
+                        {email}
                     </p>
                 </div>
             </div>

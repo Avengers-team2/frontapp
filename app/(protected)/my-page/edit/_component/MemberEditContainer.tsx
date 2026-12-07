@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react";
+import useAuthStore from "@/stores/useAuthStore";
 import MyPageSideNav from "../../_component/MyPageSideNav";
 import MyPageToast from "../../_component/MyPageToast";
 import useToast from "../../_component/useToast";
@@ -12,6 +13,9 @@ import { sectionTitleClass } from "./fieldStyle";
 // 회원정보 수정 화면 (기본 정보 / 비밀번호 변경 / 회원 탈퇴)
 export default function MemberEditContainer() {
     const { message, showToast } = useToast();
+    // 소셜 로그인(구글·카카오·네이버) 회원은 비밀번호가 없어서 비밀번호 변경을 안 보여 줌
+    const user = useAuthStore((state) => state.user);
+    const isSocialUser = !!user?.user_provider && user.user_provider !== "LOCAL";
     const [isWithdrawOpen, setIsWithdrawOpen] = useState(false);
 
     // 스크롤 위치에 따라 왼쪽 메뉴 선택 (기본 정보 → 회원정보 수정 / 비밀번호 변경 → 비밀번호 변경)
@@ -44,7 +48,7 @@ export default function MemberEditContainer() {
     }, []);
 
     return (
-        <main className="mx-auto w-[90%] max-w-[1440px] pb-20 pt-43">
+        <main className="mx-auto w-[90%] max-w-360 pb-20 pt-43">
             <MyPageToast message={message} />
 
             <section className="border-b border-ink-900 pb-17.5">
@@ -60,11 +64,15 @@ export default function MemberEditContainer() {
                 <div className="min-w-0 flex-1 pl-2">
                     <ProfileEditForm onSaved={() => showToast("회원정보를 저장했어요")} />
 
-                    <div className="mt-18.5 h-[1.2px] bg-line-gray" />
+                    {!isSocialUser && (
+                        <>
+                            <div className="mt-18.5 h-[1.2px] bg-line-gray" />
 
-                    <div className="mt-15.75">
-                        <PasswordChangeForm onChanged={() => showToast("비밀번호를 변경했어요")} />
-                    </div>
+                            <div className="mt-15.75">
+                                <PasswordChangeForm onChanged={() => showToast("비밀번호를 변경했어요")} />
+                            </div>
+                        </>
+                    )}
 
                     <div className="mt-19 h-[1.2px] bg-line-gray" />
 

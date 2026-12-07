@@ -14,6 +14,7 @@ interface WithdrawModalProps {
 }
 
 // 회원 탈퇴 팝업 (비밀번호 확인 + 안내 확인 체크해야 탈퇴하기 활성화)
+// 소셜 로그인 회원은 비밀번호가 없어서 비밀번호 대신 이메일 인증번호 입력칸을 보여 줌
 export default function WithdrawModal({onClose}: WithdrawModalProps) {
     const [password, setPassword] = useState("");
     const [agreed, setAgreed] = useState(false);
@@ -21,6 +22,12 @@ export default function WithdrawModal({onClose}: WithdrawModalProps) {
     const user = useAuthStore((state) => state.user);
     const setUser = useAuthStore((state) => state.setUser);
     const setIsAuthenticated = useAuthStore((state) => state.setIsAuthenticated);
+    const isSocialUser = !!user?.user_provider && user.user_provider !== "LOCAL";
+
+    // 소셜 회원 이메일 인증 (화면만 있음)
+    // TODO: 메일 발송·인증번호 확인 API가 아직 없음 → 지금은 버튼을 눌러도 메일이 가지 않고, 6자리만 입력하면 통과
+    const [code, setCode] = useState("");
+    const [codeRequested, setCodeRequested] = useState(false);
 
     // 저장한 분석 개수 (GET /analyses/saved, 개수 제한 없이 전부 옴)
     const { data: myAnalyses } = useQuery({
@@ -53,7 +60,8 @@ export default function WithdrawModal({onClose}: WithdrawModalProps) {
         onError: (error) => window.alert(error.message),
     });
 
-    const canWithdraw = password.length > 0 && agreed && !withdrawMutation.isPending;
+    const isVerified = isSocialUser ? codeRequested && code.length === 6 : password.length > 0;
+    const canWithdraw = isVerified && agreed && !withdrawMutation.isPending;
 
     const removedItems = [
         `저장한 분석 결과 ${analysisCount}건`,
@@ -88,15 +96,50 @@ export default function WithdrawModal({onClose}: WithdrawModalProps) {
                 </ul>
                 <div className="h-[1.2px] bg-line-gray" />
 
-                <label className="mt-6 block">
-                    <p className="text-lg font-semibold leading-normal text-ink-900">비밀번호 확인</p>
-                    <input
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="mt-3 h-13 w-full rounded-xl border-[1.2px] border-line-strong bg-white px-4.75 text-lg text-ink-900 focus:border-sub focus:outline-none"
-                    />
-                </label>
+                {isSocialUser ? (
+                    <div className="mt-6">
+                        <p className="text-lg font-semibold leading-normal text-ink-900">이메일 인증</p>
+                        <div className="mt-3 flex gap-2.5">
+                            <input
+                                type="text"
+                                value={user?.user_email ?? ""}
+                                readOnly
+                                className="h-13 min-w-0 flex-1 rounded-xl border-[1.2px] border-line-strong bg-surface px-4.75 text-lg text-ink-500 focus:outline-none"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setCodeRequested(true)}
+                                className="flex h-13 shrink-0 items-center rounded-xl bg-main-dark px-5 text-[17px] font-bold text-white"
+                            >
+                                {codeRequested ? "다시 받기" : "인증번호 받기"}
+                            </button>
+                        </div>
+                        {codeRequested && (
+                            <>
+                                <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={6}
+                                    placeholder="인증번호 6자리"
+                                    value={code}
+                                    onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                                    className="mt-3 h-13 w-full rounded-xl border-[1.2px] border-line-strong bg-white px-4.75 text-lg text-ink-900 focus:border-sub focus:outline-none"
+                                />
+                                <p className="mt-2 text-[15px] leading-normal text-ink-400">이메일로 받은 인증번호 6자리를 입력해 주세요.</p>
+                            </>
+                        )}
+                    </div>
+                ) : (
+                    <label className="mt-6 block">
+                        <p className="text-lg font-semibold leading-normal text-ink-900">비밀번호 확인</p>
+                        <input
+                            type="password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            className="mt-3 h-13 w-full rounded-xl border-[1.2px] border-line-strong bg-white px-4.75 text-lg text-ink-900 focus:border-sub focus:outline-none"
+                        />
+                    </label>
+                )}
 
                 <label className="mt-5 flex cursor-pointer items-center gap-1">
                     <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="sr-only" />
