@@ -12,6 +12,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useState } from "react";
+import MyPageToast from "../../my-page/_component/MyPageToast";
+import useToast from "../../my-page/_component/useToast";
 import CommentSection from "./CommentSection";
 import LikeButton from "./LikeButton";
 import PostContent from "./PostContent";
@@ -33,6 +35,7 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
     const queryClient = useQueryClient()
     const user = useAuthStore((state) => state.user)
     const [copied, setCopied] = useState(false)
+    const { message: toastMessage, showToast } = useToast() // 화면 위 알림 (마이페이지와 같은 모양)
     const [reportOpen, setReportOpen] = useState(false) // 신고 팝업
 
     // 상세 조회
@@ -121,6 +124,7 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
             await navigator.clipboard.writeText(window.location.href);
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
+            showToast("링크가 복사됐어요");
         } catch (err) {
             console.error(err);
         }
@@ -130,6 +134,7 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
 
     return (
         <main className="mx-auto w-[90%] max-w-[1440px] pb-50 pt-43">
+            <MyPageToast message={toastMessage} />
             <section className="border-b border-ink-900 pb-6.5">
                 <p className="text-lg leading-[1.6] text-ink-400">홈 › 게시판 › {PostCategoryLabel[post.post_category]}</p>
             </section>
