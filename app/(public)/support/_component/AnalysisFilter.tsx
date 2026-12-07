@@ -3,6 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { MyAnalysisOption } from "@/api/support/support.api";
 
+const extraInfo = (o: MyAnalysisOption) =>
+    o.summary
+        .split(" · ")
+        .filter((part) => !o.label.includes(part))
+        .join(" · ");
+
 type AnalysisFilterProps = {
     options: MyAnalysisOption[];
     selected: MyAnalysisOption | null;
@@ -36,7 +42,7 @@ export default function AnalysisFilter({ options, selected, onChange }: Analysis
                 } disabled:cursor-not-allowed disabled:text-ink-300`}
             >
                 <span className={`truncate ${selected ? "font-semibold text-ink-900" : "text-ink-700"}`}>
-                    {disabled ? "분석 결과가 있으면 맞춤 공고를 볼 수 있어요" : selected ? `${selected.label} · ${selected.summary}` : "내 분석결과에 맞는 지원사업 보기"}
+                    {disabled ? "분석 결과가 있으면 맞춤 공고를 볼 수 있어요" : selected ? [selected.label, extraInfo(selected)].filter(Boolean).join(" · ") : "내 분석결과에 맞는 지원사업 보기"}
                 </span>
                 <span className={`ml-3 text-xs text-ink-700 transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
             </button>
@@ -61,7 +67,7 @@ export default function AnalysisFilter({ options, selected, onChange }: Analysis
                                 >
                                     <span>
                                         <span className={`block text-[17px] ${isSelected ? "font-bold text-sub-700" : "text-ink-700"}`}>{o.label}</span>
-                                        <span className="mt-1 block text-[15px] text-ink-400">{o.summary}</span>
+                                        {extraInfo(o) && <span className="mt-1 block text-[15px] text-ink-400">{extraInfo(o)}</span>}
                                     </span>
                                     {isSelected && <span className="text-[19px] text-sub-700">✓</span>}
                                 </button>

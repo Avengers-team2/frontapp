@@ -9,7 +9,7 @@ type FormSectionProps = {
 
 export default function FormSection({ id, title, required, hint, description, children }: FormSectionProps) {
     return (
-        <section id={id} className="scroll-mt-32 border-b border-line py-[52px] last:border-b-0">
+        <section id={id} className="scroll-mt-32 py-[72px]">
             <h2 className="flex items-baseline gap-2 text-[36px] font-bold text-ink-900">
                 {title}
                 {required && <span className="text-danger">*</span>}
