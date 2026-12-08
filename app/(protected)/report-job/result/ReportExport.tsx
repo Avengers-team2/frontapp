@@ -43,6 +43,12 @@ export default function ReportExport({ jobId, failed = false }: Props) {
     const [tab, setTab] = useState<Tab>("report");
     const [areaNotices, setAreaNotices] = useState<string[]>([]);
     const tabsRef = useRef<HTMLDivElement>(null);
+    const rightPanelRef = useRef<HTMLDivElement>(null);
+
+    // 탭 전환 시 오른쪽 패널 스크롤을 맨 위로
+    useEffect(() => {
+        rightPanelRef.current?.scrollTo({ top: 0 });
+    }, [tab]);
 
     useEffect(() => {
         setAreaNotices(loadAreaNotices(jobId));
@@ -101,7 +107,7 @@ export default function ReportExport({ jobId, failed = false }: Props) {
                 )}
 
                 {state === "done" && data && (
-                    <div className="w-full max-w-[1440px] mx-auto px-[40px] pt-[109px] pb-[258px]">
+                    <div className={`w-full max-w-[1440px] mx-auto px-[40px] pt-[109px] pb-[258px] ${tab !== "compare" ? "lg:pb-[24px]" : ""}`}>
                         {/* 페이지 제목 */}
                         <Reveal>
                             <h1 className="text-center text-[48px] font-bold leading-[1.3] text-[#111]">기획서 검토 결과</h1>
@@ -228,7 +234,7 @@ export default function ReportExport({ jobId, failed = false }: Props) {
                             </div>
 
                             {tab === "compare" ? (
-                                <div className="mt-[42px]">
+                                <div className="mt-[42px] lg:min-h-[880px]">
                                     {linked ? (
                                         <AreaCompare analysis={linked} comparison={data.areaComparison} />
                                     ) : (
@@ -236,9 +242,13 @@ export default function ReportExport({ jobId, failed = false }: Props) {
                                     )}
                                 </div>
                             ) : (
-                                <div className="mt-[42px] flex gap-[66px]">
+                                <div className="mt-[42px] flex flex-col gap-[40px] lg:flex-row lg:gap-[66px] lg:h-[calc(100vh-184px)] lg:min-h-[880px]">
                                     <ReportViewer data={data} tab={tab} />
-                                    <div className="flex-1 min-w-[420px]">
+                                    <div
+                                        ref={rightPanelRef}
+                                        data-lenis-prevent
+                                        className="flex-1 min-w-0 lg:min-w-[420px] lg:h-full lg:overflow-y-auto lg:pr-[8px] thin-scroll"
+                                    >
                                         <FixList
                                             fixes={data.fixes}
                                             financeCount={data.financeChecks.filter((c) => c.fit !== "FIT").length}
