@@ -96,7 +96,7 @@ export default function ReportExport({ jobId, failed = false }: Props) {
     return (
         // pt: 헤더 높이 (업로드 화면과 동일)
         <div className="pt-[96px] overflow-x-clip">
-            <section>
+            <section className="pb-[160px]">
                 {state === "error" && <ReportError jobId={jobId} kind={errorKind} onReload={() => setReloadKey((k) => k + 1)} />}
 
                 {state === "loading" && (
@@ -242,7 +242,7 @@ export default function ReportExport({ jobId, failed = false }: Props) {
                                     )}
                                 </div>
                             ) : (
-                                <div className="mt-[42px] flex flex-col gap-[40px] lg:flex-row lg:gap-[66px] lg:h-[calc(100vh-184px)] lg:min-h-[880px]">
+                                <div className="mt-[42px] flex flex-col gap-[40px] lg:flex-row lg:gap-[40px] lg:h-[calc(100vh-184px)] lg:min-h-[880px]">
                                     <ReportViewer data={data} tab={tab} />
                                     <div
                                         ref={rightPanelRef}

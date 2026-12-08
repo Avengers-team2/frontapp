@@ -12,11 +12,12 @@ type Props = {
     selectedId: number | null;
     onSelect: (id: number) => void;
     notSaved?: boolean; // ?analysis=id가 저장 목록에 없는 경우
+    onDelete?: (a: SavedAnalysis) => void; // 저장 목록에서 빼기 (없으면 아이콘을 숨김)
 };
 
 const EMPTY_TEXT = "저장한 상권 분석이 없어요. 상권 분석 후 결과를 저장해 주세요.";
 
-export default function AnalysisLinkWidget({ enabled, onToggle, analyses, loading, selectedId, onSelect, notSaved = false }: Props) {
+export default function AnalysisLinkWidget({ enabled, onToggle, analyses, loading, selectedId, onSelect, notSaved = false, onDelete }: Props) {
     const selected = analyses.find((a) => a.id === selectedId) ?? null;
     const [query, setQuery] = useState("");
     const listRef = useRef<HTMLDivElement>(null);
@@ -107,7 +108,11 @@ export default function AnalysisLinkWidget({ enabled, onToggle, analyses, loadin
                     className="h-[40px] flex-1 rounded-[10px] border border-[#e3e8ef] px-[14px] text-[14px] outline-none focus:border-[#2bb5a0]"
                 />
                 <Link
-                    href="/analysis"
+                    href="/analysis?from=report-job"
+                    // 입력 → 결과 이동 중에는 주소가 이어지지 않아서 탭 저장소로 대신 넘긴다 (결과 화면 안내용)
+                    onClick={() => {
+                        try { sessionStorage.setItem("reportLinkFrom", "1"); } catch { /* 안내만 생략 */ }
+                    }}
                     tabIndex={enabled ? 0 : -1}
                     className="flex h-[40px] shrink-0 items-center rounded-[10px] border border-dashed border-[#c9d1dc] bg-[#f7f9fb] px-[14px] text-[14px] font-bold text-[#111] transition-colors hover:bg-[#eef3f8] motion-reduce:transition-none"
                 >
@@ -134,38 +139,59 @@ export default function AnalysisLinkWidget({ enabled, onToggle, analyses, loadin
                     filtered.map((a, i) => {
                         const isSelected = a.id === selectedId;
                         return (
-                            <button
+                            <div
                                 key={a.id}
-                                type="button"
-                                role="radio"
-                                aria-checked={isSelected}
-                                tabIndex={enabled ? 0 : -1}
-                                onClick={() => onSelect(a.id)}
-                                className={`flex h-[56px] w-full cursor-pointer items-center gap-[12px] px-[16px] text-left transition-colors motion-reduce:transition-none ${
-                                    i < filtered.length - 1 ? "border-b border-[#eef1f5]" : ""
-                                } ${isSelected ? "border-l-[3px] border-l-[#2bb5a0] bg-[#effaf8]" : "hover:bg-[#f7f9fb]"}`}
+                                className={`group relative ${i < filtered.length - 1 ? "border-b border-[#eef1f5]" : ""}`}
                             >
-                                <span
-                                    className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] ${
-                                        isSelected ? "border-[#13284a] bg-[#13284a]" : "border-[#c9d1dc] bg-white"
-                                    }`}
+                                <button
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={isSelected}
+                                    tabIndex={enabled ? 0 : -1}
+                                    onClick={() => onSelect(a.id)}
+                                    className={`flex h-[56px] w-full cursor-pointer items-center gap-[12px] pl-[16px] text-left transition-colors motion-reduce:transition-none ${
+                                        onDelete ? "pr-[56px]" : "pr-[16px]"
+                                    } ${isSelected ? "border-l-[3px] border-l-[#2bb5a0] bg-[#effaf8]" : "hover:bg-[#f7f9fb]"}`}
                                 >
-                                    {isSelected && <span className="h-[6px] w-[6px] rounded-full bg-white" />}
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                    <span className="block truncate text-[15px] leading-[22px] font-bold text-[#111]">{a.title}</span>
-                                    <span className="block truncate text-[13px] leading-[18px] text-[#8a94a6]">
-                                        {a.region} · {formatSavedDate(a.savedAt)} 저장
+                                    <span
+                                        className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] ${
+                                            isSelected ? "border-[#13284a] bg-[#13284a]" : "border-[#c9d1dc] bg-white"
+                                        }`}
+                                    >
+                                        {isSelected && <span className="h-[6px] w-[6px] rounded-full bg-white" />}
                                     </span>
-                                </span>
-                                <span
-                                    className={`shrink-0 text-[14px] font-bold ${
-                                        a.score !== null && a.score >= 75 ? "text-[#13284a]" : "text-[#b7791f]"
-                                    }`}
-                                >
-                                    {a.score !== null ? `${a.score}점` : "-"}
-                                </span>
-                            </button>
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate text-[15px] leading-[22px] font-bold text-[#111]">{a.title}</span>
+                                        <span className="block truncate text-[13px] leading-[18px] text-[#8a94a6]">
+                                            {a.region} · {formatSavedDate(a.savedAt)} 저장
+                                        </span>
+                                    </span>
+                                    <span
+                                        className={`shrink-0 text-[14px] font-bold ${
+                                            a.score !== null && a.score >= 75 ? "text-[#13284a]" : "text-[#b7791f]"
+                                        }`}
+                                    >
+                                        {a.score !== null ? `${a.score}점` : "-"}
+                                    </span>
+                                </button>
+                                {onDelete && (
+                                    <button
+                                        type="button"
+                                        tabIndex={enabled ? 0 : -1}
+                                        aria-label={`${a.title} 목록에서 빼기`}
+                                        title="목록에서 빼기"
+                                        onClick={() => onDelete(a)}
+                                        className="absolute top-1/2 right-[12px] flex h-[32px] w-[32px] -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[#9aa4b5] transition-colors hover:bg-[#fdecec] hover:text-[#d14343] focus-visible:ring-[2px] focus-visible:ring-[#2bb5a0] focus-visible:outline-none motion-reduce:transition-none"
+                                    >
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                                            <path d="M3 6h18" />
+                                            <path d="M8 6V4h8v2" />
+                                            <path d="M6 6l1 14h10l1-14" />
+                                            <path d="M10 11v5M14 11v5" />
+                                        </svg>
+                                    </button>
+                                )}
+                            </div>
                         );
                     })
                 )}

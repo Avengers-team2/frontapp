@@ -16,8 +16,8 @@ const CHECKLIST = [
 
 // public/report-job 안의 파일 (download 속성에 내려받을 때의 파일 이름)
 const FILES = [
-    { href: "/report-job/startfit_plan_template.docx", name: "StartFit_사업계획서_양식.docx", label: "빈 양식 내려받기", sub: "DOCX · 목차와 표가 준비돼 있어요" },
-    { href: "/report-job/startfit_plan_example.pdf", name: "StartFit_사업계획서_작성예시.pdf", label: "작성 예시 보기", sub: "PDF · 다온 베이커리 예시" },
+    { href: "/report-job/startfit_plan_template.docx", name: "StartFit_사업계획서_양식.docx", label: "빈 양식 내려받기", sub: "DOCX · 장별 표 · 계산식 · AI 검토 포인트" },
+    { href: "/report-job/startfit_plan_example.pdf", name: "StartFit_사업계획서_작성예시.pdf", label: "작성 예시 보기", sub: "PDF · 모아키친 생면 파스타 예시" },
 ];
 
 export default function PlanGuideModal({ onClose }: Props) {
