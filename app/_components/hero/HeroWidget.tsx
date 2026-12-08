@@ -44,10 +44,10 @@ function mapPoint(x: number, y: number, W: number, H: number) {
 const CARD =
     "absolute bg-[rgba(11,26,43,0.62)] backdrop-blur-[18px] border-[1px] border-[rgba(43,179,163,0.55)] shadow-[0_12px_32px_rgba(0,0,0,0.35)] font-sans";
 
-// 앵커/연결선/카드가 나오는 시각 (문구가 나온 뒤 0.4s 후 ≈ 1.7s)
-const T_ANCHOR = 1.7;
-const T_LINE = T_ANCHOR + 0.25;
-const T_CARD = T_LINE + 0.5;
+// 앵커/연결선/카드가 나오는 시각. 문구(RiseLine, 900ms)와 같이 올라오도록 거의 동시에 시작한다
+const T_ANCHOR = 0.1;
+const T_LINE = T_ANCHOR + 0.1;
+const T_CARD = T_LINE + 0.2;
 const T_FIXED_CARD = T_ANCHOR;
 
 // ---------- 슬라이드 1: 자리 리포트 카드 ----------
@@ -85,7 +85,7 @@ function ReportCard({ pos, delay }: { pos: React.CSSProperties; delay: number })
 }
 
 // ---------- 슬라이드 3: 지도 태그 ----------
-const GAUGE_OFF = 28; // 진행 호: 100 - 28 = 72%
+const GAUGE_OFF = 18; // 진행 호: 100 - 18 = 82%
 const GAUGE_END = ((-90 + (100 - GAUGE_OFF) * 3.6) * Math.PI) / 180;
 const GAUGE_DOT = { x: 24 + 21 * Math.cos(GAUGE_END), y: 24 + 21 * Math.sin(GAUGE_END) };
 
@@ -105,9 +105,9 @@ function MapTag({ pos, delay }: { pos: React.CSSProperties; delay: number }) {
                     <circle className="hw-dot" cx={GAUGE_DOT.x} cy={GAUGE_DOT.y} r="3" fill="#d6fff6" />
                 </g>
             </svg>
-            <span className="absolute left-[14px] top-[27px] w-[48px] text-center text-[17px] leading-[22px] font-bold text-white">72</span>
+            <span className="absolute left-[14px] top-[27px] w-[48px] text-center text-[17px] leading-[22px] font-bold text-white">82</span>
             <p className="absolute left-[74px] top-[16px] text-[16px] leading-[22px] font-bold text-white">신사동 · 카페</p>
-            <p className="absolute left-[74px] top-[40px] text-[13px] leading-[18px] font-semibold text-[#f2a05a]">검토 필요</p>
+            <p className="absolute left-[74px] top-[40px] text-[13px] leading-[18px] font-semibold text-[#5fe0c8]">적절함</p>
         </div>
     );
 }
@@ -137,22 +137,13 @@ function Chips({ W, H }: { W: number; H: number }) {
                     const step = i * 0.15;
                     const d = `M${a.x} ${a.y} V${midY} H${edgeX}`;
                     // 카드가 ±4px 떠도 선은 카드 좌/우 변의 같은 x 에 닿으므로 끝점 재계산이 필요 없다
-                    const len = Math.abs(midY - a.y) + Math.abs(edgeX - a.x);
                     return (
                         <g key={c.label}>
                             <path
-                                className={cls("hw-item", "hw-line")}
+                                className="hw-line"
                                 d={d}
                                 pathLength={1} strokeDasharray="1" stroke="rgba(95,224,200,0.8)" strokeWidth="1.5"
                                 style={css({ "--d": `${T_LINE + step}s` })}
-                            />
-                            {/* 같은 경로 위로 앵커 → 카드 방향으로 흐르는 빛 조각 (24px) */}
-                            <path
-                                className="hw-flow"
-                                d={d}
-                                stroke="#5fe0c8" strokeWidth="1.5" strokeLinecap="round"
-                                strokeDasharray={`24px ${Math.ceil(len) + 24}px`}
-                                style={css({ "--d": `${T_LINE + step}s`, "--len": `${len}px` })}
                             />
                         </g>
                     );
