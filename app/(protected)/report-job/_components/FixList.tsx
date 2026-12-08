@@ -14,7 +14,7 @@ export default function FixList({ fixes, financeCount = 0, compareCount = 0, onO
     const { ref, inView } = useInView<HTMLOListElement>(0.2);
 
     return (
-        <aside className="flex-1 min-w-[420px]">
+        <aside className="flex-1 min-w-0">
             <h3 className="text-[24px] font-bold text-[#111]">보완할 점</h3>
 
             {(financeCount > 0 || compareCount > 0) && (
@@ -42,9 +42,9 @@ export default function FixList({ fixes, financeCount = 0, compareCount = 0, onO
                         <span className="shrink-0 flex items-center justify-center w-[36px] h-[36px] rounded-full bg-[#2bb3a3] text-[16px] font-bold text-white">
                             {i + 1}
                         </span>
-                        <div className="pt-[2px]">
-                            <p className="text-[20px] font-bold text-[#111]">{fix.item}</p>
-                            <p className="mt-[8px] text-[17px] text-[#6b6b6b]">{fix.text}</p>
+                        <div className="pt-[2px] flex-1 min-w-0">
+                            <p className="text-[20px] font-bold text-[#111] break-keep">{fix.item}</p>
+                            <p className="mt-[8px] text-[17px] text-[#6b6b6b] break-keep">{fix.text}</p>
                         </div>
                     </li>
                 ))}

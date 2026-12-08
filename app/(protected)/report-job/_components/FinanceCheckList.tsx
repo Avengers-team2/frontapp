@@ -96,7 +96,7 @@ export default function FinanceCheckList({ checks, fileType, onOpenOriginal }: P
                     return (
                         <li key={`${c.label}-${i}`} className="rounded-[14px] border border-[#e8edf4] bg-white px-[20px] py-[16px]">
                             <div className="flex items-start justify-between gap-[12px]">
-                                <p className="text-[17px] font-bold text-[#111]">{c.label}</p>
+                                <p className="text-[20px] font-bold text-[#111] break-keep">{c.label}</p>
                                 <span
                                     className="shrink-0 h-[28px] px-[12px] flex items-center rounded-full text-[14px] font-bold"
                                     style={{ color: badge.color, backgroundColor: badge.bg }}
@@ -104,21 +104,21 @@ export default function FinanceCheckList({ checks, fileType, onOpenOriginal }: P
                                     {FIT_LABEL[c.fit]}
                                 </span>
                             </div>
-                            {c.fitReason && <p className="mt-[4px] text-[13px] leading-[1.5] text-[#6b6b6b]">{c.fitReason}</p>}
-                            <p className={`mt-[6px] text-[16px] ${isUnreadable(c.original) ? "text-[#6b6b6b]" : "font-semibold text-[#2b2b2b]"}`}>
+                            {c.fitReason && <p className="mt-[4px] text-[15px] leading-[1.5] text-[#6b6b6b] break-keep">{c.fitReason}</p>}
+                            <p className={`mt-[6px] text-[17px] ${isUnreadable(c.original) ? "text-[#6b6b6b]" : "font-semibold text-[#2b2b2b]"}`}>
                                 {isUnreadable(c.original) ? "읽지 못했어요" : c.original}
                             </p>
-                            {c.formula && <p className="mt-[4px] text-[13px] leading-[1.5] text-[#6b6b6b]">{c.formula}</p>}
+                            {c.formula && <p className="mt-[4px] text-[15px] leading-[1.5] text-[#6b6b6b] break-keep">{c.formula}</p>}
                             {fix && (
-                                <p className="mt-[10px] rounded-r-[8px] border-l-[3px] border-[#1a3b71] bg-[#f3f6fb] px-[14px] py-[10px] text-[15px] leading-[1.55] text-[#111]">
+                                <p className="mt-[10px] rounded-r-[8px] border-l-[3px] border-[#1a3b71] bg-[#f3f6fb] px-[14px] py-[10px] text-[17px] leading-[1.55] text-[#111] break-keep">
                                     <span className="mr-[6px] font-bold text-[#1a3b71]">수정 방법</span>
                                     {fix}
                                 </p>
                             )}
                             {tip && (
                                 <div className="mt-[8px]">
-                                    <p className="text-[13px] font-bold text-[#0b7468]">보완하면 좋은 점</p>
-                                    <p className="mt-[8px] rounded-[10px] border-l-[3px] border-[#2bb3a3] bg-[#f1fbf8] px-[12px] py-[10px] text-[14px] leading-[1.6] text-[#3a4456]">
+                                    <p className="text-[15px] font-bold text-[#0b7468]">보완하면 좋은 점</p>
+                                    <p className="mt-[8px] rounded-[10px] border-l-[3px] border-[#2bb3a3] bg-[#f1fbf8] px-[12px] py-[10px] text-[17px] leading-[1.6] text-[#3a4456] break-keep">
                                         {tip}
                                     </p>
                                 </div>
