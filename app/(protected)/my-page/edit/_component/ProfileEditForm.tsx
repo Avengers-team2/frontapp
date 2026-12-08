@@ -3,7 +3,6 @@
 import useAuthStore from "@/stores/useAuthStore";
 import { useMutation } from "@tanstack/react-query";
 import { SubmitEvent, useEffect, useRef, useState } from "react";
-import { BUSINESS_STATUS_OPTIONS } from "../../_component/mockData";
 import { updateProfileApi, updateProfileImageApi } from "../_lib/profile.api";
 import { helperClass, inputClass, labelClass, secondaryButtonClass, sectionTitleClass } from "./fieldStyle";
 import ProfilePhotoModal from "./ProfilePhotoModal";
@@ -14,14 +13,13 @@ interface ProfileEditFormProps {
     onSaved: () => void;
 }
 
-// 기본 정보 (사진 / 닉네임 / 이메일 / 사업자 상태)
+// 기본 정보 (사진 / 닉네임 / 이메일)
 export default function ProfileEditForm({onSaved}: ProfileEditFormProps) {
     const user = useAuthStore((state) => state.user);
     const setUser = useAuthStore((state) => state.setUser);
 
     // 입력칸 처음 값 = 로그인 정보 (없으면 빈 칸)
     const [nickname, setNickname] = useState(user?.user_nickname || "");
-    const [businessStatus, setBusinessStatus] = useState(user?.user_business_status || "");
     const email = user?.user_email || "";
 
     // 로그인 정보는 화면이 처음 그려진 뒤에 불러와지므로, 불러와지면 입력칸을 한 번만 채운다
@@ -30,14 +28,12 @@ export default function ProfileEditForm({onSaved}: ProfileEditFormProps) {
         if (!user || filled.current) return;
         filled.current = true;
         setNickname(user.user_nickname || "");
-        setBusinessStatus(user.user_business_status || "");
     }, [user]);
 
     // 회원정보 수정 저장 (PUT /users/{user_id}) → 성공하면 로그인 정보도 새 값으로 바꿈
     const saveMutation = useMutation({
         mutationFn: () => updateProfileApi(user!.user_id, {
             user_nickname: nickname.trim(),
-            user_business_status: businessStatus || undefined,
         }),
         onSuccess: (res) => {
             if (res.data) setUser({ ...user!, ...res.data });
@@ -157,29 +153,6 @@ export default function ProfileEditForm({onSaved}: ProfileEditFormProps) {
                     <span className="text-lg font-semibold text-ink-400">변경 불가</span>
                 </div>
                 <p className={helperClass}>가입한 이메일은 바꿀 수 없어요.</p>
-            </div>
-
-            <div className="mt-7.5">
-                <p className={labelClass}>사업자 상태</p>
-                <div className="mt-3 flex flex-wrap gap-2.5">
-                    {BUSINESS_STATUS_OPTIONS.map((status) => {
-                        const isActive = businessStatus === status.value;
-                        return (
-                            <button
-                                key={status.value}
-                                type="button"
-                                onClick={() => setBusinessStatus(status.value)}
-                                className={`flex h-13 items-center rounded-full px-5 text-xl ${
-                                    isActive
-                                        ? "bg-main-dark font-bold text-white shadow-[0px_6px_16px_0px_rgba(19,40,74,0.25)]"
-                                        : "border border-line bg-white font-normal text-ink-700 shadow-[0px_4px_14px_0px_rgba(11,27,51,0.05)]"
-                                }`}
-                            >
-                                {status.label}
-                            </button>
-                        );
-                    })}
-                </div>
             </div>
 
             {/* 저장 버튼: 오른쪽 정렬 (아래 탈퇴하기 버튼과 같은 줄 끝) */}
