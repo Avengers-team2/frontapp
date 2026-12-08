@@ -1,0 +1,84 @@
+/* 히어로 HUD 위젯: .hw-on 이 붙으면 재생, 떼면 처음 상태로 돌아간다 */
+
+.hw-item { opacity: 0; }
+
+@keyframes hw-anchorIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hw-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes hw-cardIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes hw-fill { from { width: 0px; } to { width: var(--w); } }
+@keyframes hw-gauge { from { stroke-dashoffset: 100; } to { stroke-dashoffset: var(--off); } }
+
+.hw-on .hw-anchor { animation: hw-anchorIn 0.25s ease-out var(--d) both; }
+.hw-on .hw-line { animation: hw-draw 0.5s ease-out var(--d) both; }
+/*
+ * 상시 모션 (등장이 끝난 뒤 시작). 조절 값은 여기 모여 있다.
+ *  - 떠다니기: hw-float 의 -4px, 주기는 컴포넌트의 --fp(5~6.2s) / 시작 지연 --fd
+ *  - 테두리 숨쉬기: hw-glow 4s, 투명도 0.45 ↔ 0.7
+ * 등장은 transform 을 쓰므로 떠다니기는 개별 속성 translate 로 겹쳐도 충돌하지 않는다.
+ */
+@keyframes hw-float {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -4px; }
+}
+@keyframes hw-glow {
+    0%, 100% { border-color: rgba(43,179,163,0.45); box-shadow: 0 12px 32px rgba(0,0,0,0.35), 0 0 16px rgba(43,179,163,0.15); }
+    50% { border-color: rgba(43,179,163,0.7); box-shadow: 0 12px 32px rgba(0,0,0,0.35), 0 0 16px rgba(43,179,163,0.15); }
+}
+@keyframes hw-flow {
+    0% { stroke-dashoffset: 24px; animation-timing-function: ease-in-out; }
+    75%, 100% { stroke-dashoffset: calc(-1 * var(--len)); }
+}
+@keyframes hw-halo {
+    0% { r: 9px; opacity: 0.35; }
+    100% { r: 16px; opacity: 0; }
+}
+@keyframes hw-sheen {
+    0% { translate: -40px 0; animation-timing-function: ease-in-out; }
+    35%, 100% { translate: var(--w) 0; }
+}
+@keyframes hw-breathe {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+}
+
+.hw-on .hw-card {
+    animation:
+        hw-cardIn 0.4s ease-out var(--d) both,
+        hw-float var(--fp, 5.6s) ease-in-out calc(var(--d) + 0.4s + var(--fd, 0s)) infinite,
+        hw-glow 4s ease-in-out calc(var(--d) + 0.4s) infinite;
+}
+.hw-on .hw-flow { animation: hw-flow 3.2s linear calc(var(--d) + 0.5s) infinite; }
+.hw-on .hw-sheen { animation: hw-sheen 4s linear calc(var(--d) + 0.8s + var(--sd, 0s)) infinite; }
+.hw-on .hw-dotIn { animation: hw-anchorIn 0.25s ease-out calc(var(--d) + 0.8s) both; }
+.hw-on .hw-dot { animation: hw-breathe 2s ease-in-out calc(var(--d) + 1.05s) infinite; }
+.hw-paused, .hw-paused * { animation-play-state: paused !important; }
+
+.hw-on .hw-fill { animation: hw-fill 0.8s ease-out var(--d) both; }
+.hw-on .hw-gaugeArc { animation: hw-gauge 0.8s ease-out var(--d) both; }
+
+.hw-on .hw-halo { animation: hw-halo 2.4s ease-out var(--pd) infinite backwards; }
+.hw-halo { opacity: 0.35; }
+.hw-flow {
+    stroke-dashoffset: 24px;
+    filter: drop-shadow(0 0 4px rgba(95,224,200,0.8));
+}
+.hw-sheen {
+    translate: -40px 0;
+    background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.7), rgba(255,255,255,0));
+}
+.hw-dotIn { opacity: 0; }
+.hw-dot { filter: drop-shadow(0 0 3px rgba(95,224,200,0.9)); }
+.hw-line { stroke-dashoffset: 1; }
+.hw-fill { width: var(--w); }
+.hw-gaugeArc { stroke-dashoffset: var(--off); }
+
+.hw-root { transition: opacity 0.2s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+    .hw-item { opacity: 1; }
+    .hw-on .hw-halo, .hw-on .hw-anchor, .hw-on .hw-line, .hw-on .hw-card, .hw-on .hw-fill, .hw-on .hw-gaugeArc,
+    .hw-on .hw-flow, .hw-on .hw-sheen, .hw-on .hw-dotIn, .hw-on .hw-dot { animation: none; }
+    .hw-dotIn { opacity: 1; }
+    .hw-line { stroke-dashoffset: 0; }
+    .hw-root { transition: none; }
+}

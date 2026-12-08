@@ -7,6 +7,7 @@ import type { Swiper as SwiperType } from "swiper";
 
 
 import { RiseLine, playRise } from "@/components/common/SlideRise";
+import HeroWidget from "@/app/_components/hero/HeroWidget";
 import HeroSearch from "@/app/(public)/about/_components/hero/HeroSearch";
 import 'swiper/css';
 import 'swiper/css/effect-fade';
@@ -140,6 +141,8 @@ export default function Slide() {
                                         "linear-gradient(to right, rgba(7,13,26,0.92) 0%, rgba(7,13,26,0.7) 45%, rgba(7,13,26,0.15) 80%), linear-gradient(to top, rgba(7,13,26,0.5) 0%, rgba(7,13,26,0) 40%)",
                                 }}
                             />
+
+                            <HeroWidget slideId={slide.id} active={isActive} />
 
                             <div className="absolute inset-0 z-10 flex items-center justify-center px-[5%]">
                                 <div className="w-full max-w-[1440px] flex flex-col gap-5">
