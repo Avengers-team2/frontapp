@@ -251,13 +251,13 @@ export default function ReportExport({ jobId, failed = false }: Props) {
                                     >
                                         <FixList
                                             fixes={data.fixes}
-                                            financeCount={data.financeChecks.filter((c) => c.fit !== "FIT").length}
                                             compareCount={diffCount}
                                             onOpenCompare={openCompare}
                                         />
                                         {tab === "report" && (
                                             <FinanceCheckList
                                                 checks={data.financeChecks}
+                                                fixes={data.fixes}
                                                 fileType={data.fileType}
                                                 onOpenOriginal={() => setTab("original")}
                                             />
