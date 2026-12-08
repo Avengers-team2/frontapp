@@ -48,7 +48,7 @@ export default function MemberEditContainer() {
 
     return (
         <main className="mx-auto w-[90%] max-w-360 pb-20 pt-43">
-            <MyPageToast message={message} />
+            <MyPageToast message={message} compact />
 
             <section className="border-b border-ink-900 pb-17.5">
                 <h1 className="mt-3 text-5xl font-bold leading-[1.3] text-ink-900">회원정보 수정</h1>
@@ -84,7 +84,7 @@ export default function MemberEditContainer() {
                             <button
                                 type="button"
                                 onClick={() => setIsWithdrawOpen(true)}
-                                className="flex h-13 shrink-0 items-center rounded-full border border-danger bg-white px-7.5 text-xl font-bold text-danger transition-colors hover:bg-danger hover:text-white"
+                                className="flex h-12 shrink-0 items-center rounded-full border border-danger bg-white px-6.5 text-lg font-bold text-danger transition-colors hover:bg-danger hover:text-white"
                             >
                                 탈퇴하기
                             </button>

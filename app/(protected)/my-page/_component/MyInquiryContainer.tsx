@@ -63,7 +63,7 @@ function MyInquiryList() {
 
     return (
         <section>
-            <MyPageToast message={message} />
+            <MyPageToast message={message} compact />
             <div className="flex items-end justify-between">
                 <div className="flex items-end gap-4">
                     <h2 className="text-[26px] font-bold text-ink-900">내 문의 내역</h2>

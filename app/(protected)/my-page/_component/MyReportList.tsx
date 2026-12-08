@@ -123,7 +123,7 @@ export default function MyReportList() {
 
     return (
         <section>
-            <MyPageToast message={message} />
+            <MyPageToast message={message} compact />
             <MyPageListHeader total={pageData?.total_count ?? 0} placeholder="검토한 기획서를 검색해 주세요" onSearch={handleSearch} />
 
             <div className="mt-6 h-0.5 bg-sub" />

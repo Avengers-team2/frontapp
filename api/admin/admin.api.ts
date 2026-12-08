@@ -1,6 +1,8 @@
 import { ApiResponseDTO } from "@/types/common/common.type";
 import {
     AdminInquiryDetail,
+    AdminLog,
+    AdminLogAction,
     AdminInquiryListItem,
     AdminLoginRequest,
     AdminMe,
@@ -137,6 +139,10 @@ export const getAdminPaymentsApi = (params: {
     status?: PaymentStatus;
     keyword?: string;
 }) => request<PageResponse<AdminPayment>>(`/payments?${toQuery(params)}`);
+
+// ----- 작업 기록 -----
+export const getAdminLogsApi = (params: { page: number; size: number; action?: AdminLogAction }) =>
+    request<PageResponse<AdminLog>>(`/logs?${toQuery(params)}`);
 
 // ----- 공지 -----
 export const getAdminNoticesApi = (params: { page: number; size: number; keyword?: string }) =>

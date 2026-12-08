@@ -24,6 +24,15 @@ export default function IndustrySelect({ value, invalid, onChange }: IndustrySel
     const [initLarge, initMid] = value.code ? findPath(value.code) : ["", ""];
     const [large, setLarge] = useState(initLarge);
     const [mid, setMid] = useState(initMid);
+    const [syncedCode, setSyncedCode] = useState(value.code);
+    if (value.code !== syncedCode) {
+        setSyncedCode(value.code);
+        if (value.code) {
+            const [nextLarge, nextMid] = findPath(value.code);
+            setLarge(nextLarge);
+            setMid(nextMid);
+        }
+    }
 
     const mids = large ? Object.keys(INDUSTRY_TREE[large]) : [];
     const leaves = large && mid ? INDUSTRY_TREE[large][mid] : {};

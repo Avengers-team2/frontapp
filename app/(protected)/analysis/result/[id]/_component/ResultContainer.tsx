@@ -128,18 +128,13 @@ export default function ResultContainer({ id }: { id: string }) {
         <div className="absolute right-4 top-[96px] z-10 flex w-[calc(100vw-2rem)] items-end gap-1 print:hidden lg:w-[520px]">
           {batch.items.map((item) => {
             const active = item.id === id;
-            const score = batch.scores[item.id];
             return (
               <div
                 key={item.id}
-                className={`relative flex h-12 min-w-0 flex-1 flex-col justify-center rounded-t-xl px-3 ${active ? "z-10 bg-white" : "bg-[#e9edf3]"}`}
+                className={`relative flex h-12 min-w-0 flex-1 flex-col justify-center rounded-t-xl px-3 shadow-[0_-4px_8px_-4px_rgba(11,27,51,0.18)] ${active ? "z-10 bg-white" : "bg-[#e9edf3]"}`}
               >
                 <button type="button" aria-current={active} onClick={() => !active && openTab(item)} className="min-w-0 pr-4 text-left">
                   <span className="block truncate text-[14px] font-bold text-main-dark">{item.areaName} · {item.industryName}</span>
-                  <span className="flex items-baseline gap-1 text-main-dark">
-                    <span className="text-[17px] font-bold leading-none">{score == null ? "?" : score}</span>
-                    <span className="text-[14px] text-ink-400">점 종합 점수</span>
-                  </span>
                 </button>
                 <button type="button" aria-label={`${item.areaName} 분석 탭 닫기`} onClick={() => closeTab(item)} className="absolute right-2 top-1.5 text-[14px] leading-none text-ink-300 hover:text-ink-700">×</button>
               </div>
@@ -150,7 +145,7 @@ export default function ResultContainer({ id }: { id: string }) {
 
       <div
         data-print-area
-        className={`absolute bottom-4 right-4 ${batch.items.length > 1 ? "top-[143px] rounded-t-none" : "top-25 rounded-3xl"} flex w-[calc(100vw-2rem)] flex-col overflow-hidden bg-white shadow-xl lg:w-[520px] print:static print:mx-auto print:block print:w-[480px] print:overflow-visible print:rounded-none print:shadow-none print:[print-color-adjust:exact] ${
+        className={`break-keep absolute bottom-4 right-4 ${batch.items.length > 1 ? "top-[143px] rounded-t-none" : "top-25 rounded-3xl"} flex w-[calc(100vw-2rem)] flex-col overflow-hidden bg-white shadow-xl lg:w-[520px] print:static print:mx-auto print:block print:w-[480px] print:overflow-visible print:rounded-none print:shadow-none print:[print-color-adjust:exact] ${
           isPending ? "pointer-events-none blur-sm" : ""
         }`}
       >

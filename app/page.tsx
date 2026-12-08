@@ -7,6 +7,7 @@ import type { Swiper as SwiperType } from "swiper";
 
 
 import { RiseLine, playRise } from "@/components/common/SlideRise";
+import HeroWidget from "@/app/_components/hero/HeroWidget";
 import HeroSearch from "@/app/(public)/about/_components/hero/HeroSearch";
 import 'swiper/css';
 import 'swiper/css/effect-fade';
@@ -95,7 +96,7 @@ export default function Slide() {
 
     if (!mounted) return null;
     return (
-        <div className="h-screen overflow-hidden">
+        <div className="relative h-screen overflow-hidden">
             <div className="h-full">
                 <Swiper
                     onSwiper={(swiper) => (swiperRef.current = swiper)}
@@ -141,20 +142,23 @@ export default function Slide() {
                                 }}
                             />
 
+                            <HeroWidget slideId={slide.id} active={isActive} />
+
                             <div className="absolute inset-0 z-10 flex items-center justify-center px-[5%]">
                                 <div className="w-full max-w-[1440px] flex flex-col gap-5">
                                     <RiseLine>
-                                        <p className="text-[12px] text-[#7FE9DA]">{slide.badge}</p>
+                                        <p className="text-[14px] text-[#7FE9DA]">{slide.badge}</p>
                                     </RiseLine>
                                     <div className="text-[#fff] text-[72px] font-extrabold  leading-[1.2]">
                                         <RiseLine>{slide.title1}</RiseLine>
                                         <RiseLine className="text-[#5EF0DC]">{slide.title2}</RiseLine>
                                     </div>
                                     <RiseLine>
-                                        <p className="text-[#C9D3E1] font-regular">{slide.sub}</p>
+                                        <p className="text-[18px] text-[#C9D3E1] font-regular">{slide.sub}</p>
                                     </RiseLine>
 
                                     {/* 서비스 소개 페이지와 같은 입력칸. 입력칸 줄은 RiseLine 안에 두고, 말풍선은 밖에 둔다 */}
+                                    <div className="mt-4">
                                     <HeroSearch
                                         value={address}
                                         onValueChange={setAddress}
@@ -164,6 +168,7 @@ export default function Slide() {
                                         active={isActive}
                                         wrap={(form) => <RiseLine>{form}</RiseLine>}
                                     />
+                                    </div>
                                 </div>
                             </div>
                             </>)}
@@ -171,6 +176,7 @@ export default function Slide() {
                     ))}
                 </Swiper>
             </div>
+
         </div>
     );
 }
