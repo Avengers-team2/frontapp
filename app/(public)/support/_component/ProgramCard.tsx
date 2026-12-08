@@ -35,9 +35,16 @@ const GROUP_IMAGES: Record<string, string> = {
 const pickImage = (group: string | null) => GROUP_IMAGES[group ?? "ETC"] ?? GROUP_IMAGES.ETC;
 
 const formatPeriod = (start: string | null, end: string | null) => {
-    const f = (d: string | null) => (d ? d.slice(0, 7).replace("-", "/") : "");
+    const f = (d: string | null) => (d ? d.slice(0, 10).replaceAll("-", ".") : "");
     if (!start && !end) return "상시 모집";
     return `${f(start)} - ${f(end)}`;
+};
+
+const ddayOf = (end: string | null) => {
+    if (!end) return null;
+    const today = new Date(new Date().toLocaleDateString("sv-SE")).getTime();
+    const diff = Math.round((new Date(end.slice(0, 10)).getTime() - today) / 86400000);
+    return diff >= 0 ? diff : null;
 };
 
 type ProgramCardProps = {
@@ -50,6 +57,7 @@ export default function ProgramCard({ program, bookmarked, onToggleBookmark }: P
     const background = pickGradient(`${program.source}:${program.sourceId}`);
     const image = pickImage(program.categoryGroup);
     const url = program.detailUrl;
+    const dday = ddayOf(program.endDate);
 
     const openDetail = () => {
         if (url) window.open(url, "_blank", "noopener,noreferrer");
@@ -68,13 +76,22 @@ export default function ProgramCard({ program, bookmarked, onToggleBookmark }: P
                 url ? "cursor-pointer hover:-translate-y-1 hover:shadow-[0px_12px_28px_0px_rgba(11,27,51,0.12)] focus-visible:outline-2 focus-visible:outline-sub" : ""
             }`}
         >
-            <div className="relative flex h-56 shrink-0 flex-col items-center justify-center gap-4 overflow-hidden px-9">
+            <div className="relative flex h-56 shrink-0 flex-col items-center justify-center gap-2.5 overflow-hidden px-9">
                 {/* 뒤에는 사진, 그 위에 카드 색을 반투명하게 얹는다 (사진이 없어도 색 배경은 그대로 나온다) */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={image} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
                 <div className="absolute inset-0" style={{ backgroundImage: background }} />
                 <div className="absolute inset-0 bg-black/10" />
 
+                {dday !== null && (
+                    <span
+                        className={`relative inline-flex h-5.5 items-center whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold text-white ${
+                            dday === 0 ? "bg-danger" : "bg-main-dark/80"
+                        }`}
+                    >
+                        {dday === 0 ? "D-DAY" : `D-${dday}`}
+                    </span>
+                )}
                 <div className="relative flex flex-wrap items-center justify-center gap-2">
                     <span className="inline-flex h-8.75 min-w-24 items-center justify-center whitespace-nowrap rounded-full bg-white/70 px-3.5 text-[15px] font-semibold text-ink-700">
                         {program.category ?? "기타"}

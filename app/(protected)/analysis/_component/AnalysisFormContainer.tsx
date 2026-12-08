@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useLenis } from "lenis/react";
 import { FieldMessage, goToField, shakeClass } from "@/components/form/FormMotion";
 import { toLoginHref } from "@/lib/loginRedirect";
 import { useForm, useWatch } from "react-hook-form";
@@ -222,6 +223,8 @@ export default function AnalysisFormContainer() {
         }
     }, [reset]);
 
+    const lenis = useLenis();
+
     const [focusRequest, setFocusRequest] = useState<{ id: string; n: number; delay: number } | null>(null);
     const [motion, setMotion] = useState<"open" | "closing" | "hidden" | "opening">("open");
     const switching = useRef(false);
@@ -284,18 +287,26 @@ export default function AnalysisFormContainer() {
 
     useEffect(() => {
         if (!focusRequest) return;
+        const smoothTo = (top: number) => {
+            if (lenis) lenis.scrollTo(Math.max(0, top), { duration: 0.6, force: true });
+            else scrollToY(top);
+        };
         const timer = window.setTimeout(() => {
-            if (!focusRequest.id.startsWith("analysis-")) {
-                goToField(focusRequest.id);
+            if (focusRequest.id.startsWith("analysis-field-")) {
+                const el = document.getElementById(focusRequest.id);
+                const heading = el?.closest("section")?.querySelector("h2") ?? el;
+                const headerHeight = document.querySelector("header")?.getBoundingClientRect().height ?? 90;
+                if (heading) smoothTo(heading.getBoundingClientRect().top + window.scrollY - headerHeight - 80);
+                window.setTimeout(() => (el?.querySelector("input, textarea, select") as HTMLElement | null)?.focus({ preventScroll: true }), 650);
             } else {
                 const el = document.getElementById(focusRequest.id);
-                if (el) scrollToY(el.getBoundingClientRect().top + window.scrollY - 128);
+                if (el) smoothTo(el.getBoundingClientRect().top + window.scrollY - 128);
             }
             // 처리한 이동 요청은 비워서, 다시 들어왔을 때 예전 칸으로 스크롤하지 않게
             setFocusRequest(null);
         }, focusRequest.delay);
         return () => window.clearTimeout(timer);
-    }, [focusRequest]);
+    }, [focusRequest, lenis]);
     const requestFocus = (id: string, delay = 200) => setFocusRequest((prev) => ({ id, n: (prev?.n ?? 0) + 1, delay }));
 
     const openAnalysis = (index: number, marks: FieldName[] = []) => {
@@ -506,21 +517,6 @@ export default function AnalysisFormContainer() {
                         noValidate
                         className="min-w-0 flex-1 pt-10 font-noto"
                     >
-                        {recent && !collapsed && (
-                            <div className="mb-6 flex justify-end">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        reset(recent);
-                                        setMarkedNames([]);
-                                    }}
-                                    disabled={busy}
-                                    className="rounded-xl border border-line bg-white px-5 py-3 text-[16px] font-semibold text-ink-700 transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                    최근 같은 설정으로 작성하기
-                                </button>
-                            </div>
-                        )}
                         <div id="analysis-list" className="scroll-mt-32 space-y-4">
                             {/* 목록은 같은 자리에 같은 키로 둔다. 열린 분석 자리만 헤더(열림) ↔ 요약 줄(접힘)로 바뀐다 */}
                             {list.slice(0, openIndex).map((v, i) => (
@@ -545,7 +541,20 @@ export default function AnalysisFormContainer() {
                                 motion === "closing" ? "duration-[400ms]" : "duration-700"
                             } ${motion === "open" || motion === "opening" ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
                         >
-                            <div key={openIndex} className={`min-h-0 ${motion === "open" ? "" : "overflow-hidden"}`}>
+                            <div key={openIndex} className={`relative min-h-0 ${motion === "open" ? "" : "overflow-hidden"}`}>
+                                {recent && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            reset(recent);
+                                            setMarkedNames([]);
+                                        }}
+                                        disabled={busy}
+                                        className="absolute right-0 top-6 z-10 rounded-xl border border-line bg-white px-5 py-3 text-[16px] font-semibold text-ink-700 transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                        최근 같은 설정으로 작성하기
+                                    </button>
+                                )}
                                 <FormSection id="area" title="희망 지역" required>
                                     <div id={fieldId("area")} className={shake("area")}>
                                         <AreaSearch
