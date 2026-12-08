@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Search } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 import { useState } from "react";
 import type { SearchScope } from "@/api/support/support.api";
 
@@ -48,6 +48,19 @@ export default function SearchBar({ onSearch }: SearchBarProps) {
                     placeholder="지원사업명이나 키워드로 검색"
                     className="min-w-0 flex-1 bg-transparent text-[17px] text-ink-900 placeholder:text-[#9AA4B2] focus:outline-none"
                 />
+                {keyword && (
+                    <button
+                        type="button"
+                        aria-label="검색어 지우기"
+                        onClick={() => {
+                            setKeyword("");
+                            onSearch("", scope);
+                        }}
+                        className="mr-2 flex size-9 shrink-0 items-center justify-center rounded-full text-ink-400 hover:bg-line-light hover:text-ink-700"
+                    >
+                        <X aria-hidden className="size-5" />
+                    </button>
+                )}
                 <button type="submit" className="flex h-11 shrink-0 items-center gap-2 rounded-full bg-main-dark px-6 text-[17px] font-bold text-white">
                     <Search className="size-4" strokeWidth={3} />
                     검색

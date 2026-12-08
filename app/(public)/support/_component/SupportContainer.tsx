@@ -7,6 +7,7 @@ import {
 } from "@/api/support/support.api";
 import { useQueryClient } from "@tanstack/react-query";
 import AnalysisFilter from "./AnalysisFilter";
+import DeadlineAlert from "./DeadlineAlert";
 import ProgramCard from "./ProgramCard";
 import SearchBar from "./SearchBar";
 import ScrollTopButton from "@/app/(public)/about/_components/shared/ScrollTopButton";
@@ -23,10 +24,25 @@ export default function SupportContainer() {
     const [error, setError] = useState("");
     const [bookmarks, setBookmarks] = useState<Set<string>>(new Set());
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+    const [searchKey, setSearchKey] = useState(0);
+    const [reloadKey, setReloadKey] = useState(0);
+    const visited = useRef(false);
     const sentinelRef = useRef<HTMLDivElement>(null);
     const queryClient = useQueryClient();
 
+    const resetFilters = () => {
+        setKeyword("");
+        setScope("all");
+        setSelected(null);
+        setSearchKey((k) => k + 1);
+    };
+
     useEffect(() => {
+        if (visited.current) {
+            resetFilters();
+            setReloadKey((k) => k + 1);
+        }
+        visited.current = true;
         getMyAnalyses()
             .then((list) => {
                 setAnalyses(list);
@@ -52,7 +68,7 @@ export default function SupportContainer() {
         return () => {
             cancelled = true;
         };
-    }, [keyword, scope, selected]);
+    }, [keyword, scope, selected, reloadKey]);
 
     const hasMore = visibleCount < programs.length;
 
@@ -100,8 +116,11 @@ export default function SupportContainer() {
             <main className="relative mx-auto w-full max-w-[1280px] pb-50 pt-50">
                 <h1 className="text-center text-5xl font-bold leading-[1.3] text-main">내 사업에 맞는 지원사업을 찾아보세요</h1>
 
+                <DeadlineAlert refreshKey={bookmarks.size} />
+
                 <div className="mt-15 flex justify-center">
                     <SearchBar
+                        key={searchKey}
                         onSearch={(k, s) => {
                             setKeyword(k);
                             setScope(s);
@@ -123,11 +142,19 @@ export default function SupportContainer() {
                             {selected ? (
                                 <>
                                     <p className="text-[22px] font-bold text-ink-900">
-                                        <span className="text-sub-700">{selected.label}</span> 업종과 관련된 지원사업이 없습니다
+                                        {keyword ? (
+                                            <>
+                                                검색어와 <span className="text-sub-700">{selected.label}</span> 조건에 맞는 지원사업이 없습니다
+                                            </>
+                                        ) : (
+                                            <>
+                                                <span className="text-sub-700">{selected.label}</span> 업종과 관련된 지원사업이 없습니다
+                                            </>
+                                        )}
                                     </p>
                                     <button
                                         type="button"
-                                        onClick={() => setSelected(null)}
+                                        onClick={resetFilters}
                                         className="mt-6 rounded-full border border-line bg-white px-6 py-3 text-[17px] font-semibold text-ink-700 hover:bg-surface"
                                     >
                                         전체 지원사업 보기
