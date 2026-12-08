@@ -208,3 +208,42 @@ export interface SanctionUserDetail {
     warnings: WarningItem[];
     inquiries: SanctionInquiryItem[];
 }
+
+// ----- 작업 기록 -----
+export type AdminLogAction =
+    | "WARN"
+    | "WARNING_CANCEL"
+    | "SANCTION_RELEASE"
+    | "REPORT_PROCESS"
+    | "POST_DELETE"
+    | "INQUIRY_ANSWER"
+    | "NOTICE_CREATE";
+
+export const AdminLogActionLabel: Record<AdminLogAction, string> = {
+    WARN: "경고",
+    WARNING_CANCEL: "경고 취소",
+    SANCTION_RELEASE: "정지 해제",
+    REPORT_PROCESS: "신고 처리",
+    POST_DELETE: "글 삭제",
+    INQUIRY_ANSWER: "문의 답변",
+    NOTICE_CREATE: "공지 작성",
+};
+
+export type AdminLogTarget = "USER" | "POST" | "INQUIRY" | "NOTICE";
+
+export const AdminLogTargetLabel: Record<AdminLogTarget, string> = {
+    USER: "회원",
+    POST: "글",
+    INQUIRY: "문의",
+    NOTICE: "공지",
+};
+
+export interface AdminLog {
+    action: AdminLogAction;
+    acted_at: string;
+    admin_id: number;
+    admin_name: string;
+    target_type: AdminLogTarget;
+    target_id: number;
+    detail: string | null;
+}

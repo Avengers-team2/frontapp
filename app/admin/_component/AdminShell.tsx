@@ -12,6 +12,7 @@ const MENUS = [
     { href: "/admin/inquiries", label: "문의 관리" },
     { href: "/admin/payments", label: "결제 관리" },
     { href: "/admin/notices", label: "공지 관리" },
+    { href: "/admin/logs", label: "작업 기록" },
 ];
 
 // 관리자 공통 틀: 로그인 확인 + 왼쪽 메뉴 + 로그아웃
