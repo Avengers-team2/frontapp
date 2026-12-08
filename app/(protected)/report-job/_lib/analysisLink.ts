@@ -3,7 +3,8 @@
 import { getMySavedAnalysesApi, type MySavedAnalysisItem } from "@/app/(protected)/my-page/_lib/myAnalysis.api";
 
 export interface SavedAnalysis {
-    id: number;
+    id: number; // analysis_id (검토 시작 API에 넘기는 값)
+    inputId: number; // input_id (분석 결과 화면 주소의 번호, ?analysis= 와 비교)
     title: string; // 가로수길 · 양식음식점
     region: string; // 강남구 신사동
     regionDetail: string; // 가로수길
@@ -24,6 +25,7 @@ function toScore(v: unknown): number | null {
 function toAnalysis(o: MySavedAnalysisItem): SavedAnalysis {
     return {
         id: o.analysis_id,
+        inputId: o.input_id,
         title: o.label,
         region: o.summary,
         regionDetail: "",

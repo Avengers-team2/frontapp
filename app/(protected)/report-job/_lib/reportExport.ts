@@ -34,7 +34,7 @@ export type ReportResult = {
     items: ScoreItem[];   // 항목별 점수 6개
     summary: string;      // 종합 의견
     fixes: FixItem[];     // 보완할 점
-    pdf: { fileName: string; pages: number | null; size: string; url: string | null };
+    pdf: { fileName: string; pages: number | null; size: string; url: string | null; previewUrl: string | null }; // previewUrl: 보고서 PDF 미리보기(inline)
     originalUrl: string | null; // 원본 기획서 미리보기 주소
     fileType: string;     // 원본 파일 종류 (소문자 확장자: pdf / docx / png / jpg / jpeg)
     linkedAnalysis: LinkedAnalysis | null;  // 연결한 상권 분석 (없으면 null)
@@ -160,7 +160,7 @@ function toReportResult(raw: any): ReportResult {
         items,
         summary: raw.summary ?? "",
         fixes,
-        pdf: { fileName: raw.pdfFileName, pages: null, size: formatBytes(raw.pdfSize), url: null },
+        pdf: { fileName: raw.pdfFileName, pages: null, size: formatBytes(raw.pdfSize), url: null, previewUrl: raw.pdfPreviewUrl ?? raw.pdf_preview_url ?? null },
         originalUrl: raw.originalUrl ?? null,
         fileType: String(raw.fileType ?? raw.file_type ?? getExt(raw.fileName ?? "")).toLowerCase().replace(/^\./, ""),
         linkedAnalysis: toLinkedAnalysis(raw.linkedAnalysis),

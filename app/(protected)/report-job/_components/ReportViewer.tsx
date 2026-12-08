@@ -21,6 +21,9 @@ export default function ReportViewer({ data, tab }: Props) {
     }, [tab]);
     const isImage = ["png", "jpg", "jpeg"].includes(data.fileType);
     const isOriginal = tab === "original";
+    // 검토 보고서 탭: 실제 보고서 PDF 미리보기 주소가 있으면 내려받는 PDF 그대로 보여 준다
+    const reportPdfSrc = data.pdf.previewUrl ? `${data.pdf.previewUrl}#toolbar=0&navpanes=0&view=FitH` : null;
+    const showFrame = isOriginal || !!reportPdfSrc;
     // PDF 일 때만 브라우저 뷰어 옵션(도구 막대 숨김, 가로 맞춤)을 붙인다
     const pdfSrc =
         data.originalUrl && data.fileType === "pdf" && !data.originalUrl.includes("#")
@@ -104,9 +107,16 @@ export default function ReportViewer({ data, tab }: Props) {
             <div
                 ref={paperRef}
                 data-lenis-prevent
-                className={`${isOriginal ? "h-[640px]" : "min-h-[1022px]"} lg:h-auto lg:min-h-0 lg:flex-1 lg:overflow-y-auto thin-scroll ${isOriginal ? "pt-[24px] pb-[24px]" : "pt-[66px] pb-[76px]"} border-[1.2px] border-t-0 border-[#cfcfcf] bg-[#f5f5f5]`}
+                className={`${showFrame ? "h-[640px]" : "min-h-[1022px]"} lg:h-auto lg:min-h-0 lg:flex-1 lg:overflow-y-auto thin-scroll ${showFrame ? "pt-[24px] pb-[24px]" : "pt-[66px] pb-[76px]"} border-[1.2px] border-t-0 border-[#cfcfcf] bg-[#f5f5f5]`}
             >
-                {tab === "report" ? (
+                {tab === "report" && reportPdfSrc ? (
+                    <iframe
+                        key="report-pdf"
+                        src={reportPdfSrc}
+                        title="검토 보고서"
+                        className="block w-full max-w-[768px] h-full mx-auto bg-white"
+                    />
+                ) : tab === "report" ? (
                     <article key="report" className="w-full max-w-[768px] mx-auto p-[48px] bg-white animate-in fade-in duration-500">
                         <p className="text-[17px] leading-[1.5] text-[#6b6b6b]">StartFit 기획서 AI 검토 보고서</p>
                         <h2 className="mt-[9px] text-[29px] font-bold leading-[1.4] text-[#111]">{data.title}</h2>

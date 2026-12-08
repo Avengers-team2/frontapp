@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { getMySubscription, isPremium as checkPremium, SubscriptionError } from "../../subscription/_lib/subscription";
 import {
     ApiError,
@@ -29,6 +29,7 @@ import useAuthStore from "@/stores/useAuthStore";
 import AreaMismatchModal from "./modals/AreaMismatchModal";
 import AnalysisLinkWidget from "./AnalysisLinkWidget";
 import { getMyAnalyses, type SavedAnalysis } from "../_lib/analysisLink";
+import { deleteSavedAnalysesApi } from "@/app/(protected)/my-page/_lib/myAnalysis.api";
 
 type ModalType = null | "progress" | "login" | "premium" | "guide";
 
@@ -140,22 +141,56 @@ export default function ReportJob({ resumeJobId }: Props) {
     const [linkedId, setLinkedId] = useState<number | null>(null);
     const [requestedMissing, setRequestedMissing] = useState(false); // ?analysis=id가 저장 목록에 없는 경우
 
+    // 상권 분석 결과 화면의 "기획서 AI 분석에 연결하기"로 들어온 번호 (input_id)
+    // cacheComponents 때문에 다시 들어와도 화면이 살아 있을 수 있어서, 값이 바뀌면 목록을 다시 불러온다
+    const requestedParam = useSearchParams().get("analysis");
     useEffect(() => {
         if (!isLoggedIn) return;
+        let cancelled = false;
         getMyAnalyses()
             .then((list) => {
+                if (cancelled) return;
                 setAnalyses(list);
-                // 상권 분석 결과 화면의 "기획서 AI 분석에 연결하기"로 들어온 경우 그 분석을 먼저 고른다
-                const requested = Number(new URLSearchParams(window.location.search).get("analysis"));
-                const match = list.find((x) => x.id === requested);
-                // 저장하지 않은 분석이면 자동 선택하지 않고 안내만 보여 준다
-                if (requested && !match) setRequestedMissing(true);
-                else setLinkedId((prev) => match?.id ?? prev ?? list[0]?.id ?? null);
+                const requested = Number(requestedParam);
+                // input_id 로 먼저 찾고, 못 찾으면 예전처럼 analysis_id 로도 한 번 비교
+                const match = requested ? (list.find((x) => x.inputId === requested) ?? list.find((x) => x.id === requested)) : undefined;
+                if (match) {
+                    setLinkedId(match.id);
+                    setLinkEnabled(true);
+                    setRequestedMissing(false);
+                } else if (requested) {
+                    // 저장하지 않은 분석이면 자동 선택하지 않고 안내만 보여 준다
+                    setRequestedMissing(true);
+                } else {
+                    setLinkedId((prev) => prev ?? list[0]?.id ?? null);
+                }
                 if (list.length === 0) setLinkEnabled(false);
             })
-            .catch(() => setLinkEnabled(false))
-            .finally(() => setAnalysesLoading(false));
-    }, [isLoggedIn]);
+            .catch(() => {
+                if (!cancelled) setLinkEnabled(false);
+            })
+            .finally(() => {
+                if (!cancelled) setAnalysesLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [isLoggedIn, requestedParam]);
+
+    // 저장 목록에서 빼기 (분석 기록은 남고 '저장한 분석' 목록에서만 빠짐)
+    const handleDeleteAnalysis = async (a: SavedAnalysis) => {
+        if (!window.confirm(`'${a.title}'을(를) 저장한 분석 목록에서 뺄까요?\n분석 기록은 남아 있어요.`)) return;
+        try {
+            await deleteSavedAnalysesApi([a.inputId]);
+        } catch {
+            window.alert("저장한 분석을 빼지 못했어요. 잠시 후 다시 시도해 주세요.");
+            return;
+        }
+        const rest = analyses.filter((x) => x.id !== a.id);
+        setAnalyses(rest);
+        if (linkedId === a.id) setLinkedId(rest[0]?.id ?? null); // 연결 중이던 것을 뺐으면 다음 것으로
+        if (rest.length === 0) setLinkEnabled(false);
+    };
 
     // 검토가 끝나 다른 화면으로 넘어갈 때 이 페이지 상태를 처음으로 되돌림
     // (next.config의 cacheComponents 때문에 다시 들어오면 이전 상태가 그대로 살아나서
@@ -486,6 +521,7 @@ export default function ReportJob({ resumeJobId }: Props) {
                                 setLinkedId(id);
                             }}
                             notSaved={requestedMissing}
+                            onDelete={handleDeleteAnalysis}
                         />
                     </div>
 
