@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import AnalysisPending from "./AnalysisPending";
 import DownloadButton from "./DownloadButton";
 import SaveButton from "./SaveButton";
+import { saveAnalysis } from "@/api/analysis/analysis.api";
 import { useAreaStores } from "./useAreaStores";
 import { getMySavedAnalysesApi } from "@/app/(protected)/my-page/_lib/myAnalysis.api";
 import MapContainer from "./MapContainer";
@@ -48,6 +49,30 @@ export default function ResultContainer({ id }: { id: string }) {
   const router = useRouter();
   const { isPending, steps, result, error } = useAnalysisResult(id);
   const batch = useAnalysisBatch(id);
+
+  // 기획서 화면의 "+ 새 상권 분석"으로 들어왔는지 (안내 문구용)
+  const [fromReport, setFromReport] = useState(false);
+  useEffect(() => {
+    try { setFromReport(sessionStorage.getItem("reportLinkFrom") === "1"); } catch { /* 무시 */ }
+  }, []);
+  // 저장 상태 표시(SaveButton)가 바로 따라오도록 key 를 바꿔 다시 확인하게 한다
+  const [saveKey, setSaveKey] = useState(0);
+  const [linking, setLinking] = useState(false);
+
+  // 기획서 AI 분석에 연결: 저장부터 하고 이동. 이미 저장됐거나 저장에 실패해도 이동은 한다
+  // (실패하면 기획서 화면에서 "저장되지 않은 분석" 안내가 뜬다)
+  const linkToReport = async () => {
+    if (linking) return;
+    setLinking(true);
+    try {
+      await saveAnalysis(id);
+      setSaveKey((k) => k + 1);
+    } catch {
+      /* 이미 저장된 경우 등 오류는 무시 */
+    }
+    try { sessionStorage.removeItem("reportLinkFrom"); } catch { /* 무시 */ }
+    router.push(`/report-job?analysis=${encodeURIComponent(id)}`);
+  };
 
   // 탭 이동: 그 분석의 상권·업종을 URL 에 실어 다시 연다
   const openTab = (item: AnalysisBatchItem) => {
@@ -165,15 +190,22 @@ export default function ResultContainer({ id }: { id: string }) {
               >
                 관련 지원사업 보러가기
               </Link>
-              <Link
-                href={`/report-job?analysis=${encodeURIComponent(id)}`}
-                className="rounded-xl bg-linear-to-r from-main-dark via-[#1D5466] via-55% to-sub whitespace-nowrap px-3 py-2.5 text-[13px] font-bold text-white transition-opacity hover:opacity-90"
-              >
-                기획서 AI 분석에 연결하기
-              </Link>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={linkToReport}
+                  disabled={linking}
+                  className={`rounded-xl bg-linear-to-r from-main-dark via-[#1D5466] via-55% to-sub whitespace-nowrap px-3 py-2.5 text-[13px] font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-60 ${fromReport ? "ring-[2px] ring-[#2bb5a0] ring-offset-[2px]" : ""}`}
+                >
+                  기획서 AI 분석에 연결하기
+                </button>
+                {fromReport && (
+                  <span className="absolute -top-[22px] left-0 whitespace-nowrap text-[12px] font-bold text-[#0b7468]">기획서 화면으로 연결돼요</span>
+                )}
+              </div>
             </div>
             <div className="flex items-center gap-1">
-              <SaveButton inputId={id} />
+              <SaveButton key={saveKey} inputId={id} />
               <DownloadButton fileName={`${result.title} 상권분석`} disabled={!!stores.isLoading} />
             </div>
           </div>
