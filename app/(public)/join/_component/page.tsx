@@ -21,15 +21,6 @@ const SOCIAL_BUTTONS = [
 // 영문 + 숫자 + 특수문자(!@#$%^&*) 각 하나 이상, 8자 이상
 const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[!@#$%^&*])[A-Za-z\d!@#$%^&*]{8,}$/;
 
-// 사업자 상태 선택지
-const BUSINESS_STATUSES = [
-    { value: "PREPARING", label: "예비 창업자" },
-    { value: "OPERATING", label: "운영 중" },
-    { value: "CLOSING", label: "폐업 예정" },
-    { value: "RELOCATING", label: "가게 이전" },
-    { value: "UNDECIDED", label: "미정" },
-];
-
 // 성별 선택지
 const SEX_OPTIONS = [
     { value: "male", label: "남성" },
@@ -145,7 +136,6 @@ export default function JoinSignUp() {
     const agreeTerms = values.agree_terms;
     const agreePrivacy = values.agree_privacy;
     const agreeMarketing = values.agree_marketing;
-    const businessStatus = values.user_business_status;
     const userSex = values.user_sex;
     const isAllAgreed = agreeTerms && agreePrivacy && agreeMarketing;
     // 이메일 입력 오류 또는 중복 확인 실패 시 빨간 테두리
@@ -515,37 +505,6 @@ export default function JoinSignUp() {
                             </div>
                             <FieldMessage message={errors.user_phone?.message} />
                         </label>
-                    </section>
-
-                    {/* 사업자 상태 */}
-                    <section className="mt-12 border-t border-[#E3E8EF] pt-10">
-                        <h2 className="flex items-baseline gap-2 text-[22px] font-bold text-[#0B1B33]">
-                            사업자 상태
-                        </h2>
-                        <div className="mt-6 flex flex-wrap gap-2">
-                            {BUSINESS_STATUSES.map((status) => {
-                                const isSelected = businessStatus === status.value;
-                                return (
-                                    <label
-                                        key={status.value}
-                                        className={`cursor-pointer rounded-full border px-4 py-2 text-[14px] transition-colors ${
-                                            isSelected
-                                                ? "border-[#0B1B33] bg-[#0B1B33] text-white"
-                                                : "border-[#D5DCE6] bg-white text-[#3D4A5C] hover:bg-[#F3F6FA]"
-                                        }`}
-                                    >
-                                        <input
-                                            type="radio"
-                                            value={status.value}
-                                            className="sr-only"
-                                            {...register("user_business_status", { required: true })}
-                                        />
-                                        {status.label}
-                                    </label>
-                                );
-                            })}
-                        </div>
-                        <p className="mt-3 text-[12px] text-[#6B7A90]">상태에 따라 맞춤 지원사업이 달라져요. 마이페이지에서 바꿀 수 있어요.</p>
                     </section>
 
                     {/* 약관 동의 */}
