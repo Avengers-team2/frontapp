@@ -82,7 +82,7 @@ export default function MyBookmarkedPostList() {
 
     return (
         <section>
-            <MyPageToast message={message} />
+            <MyPageToast message={message} compact  />
             <div className="flex h-15 items-center">
                 <p className="text-[22px] font-bold text-ink-900">총 : {pageData?.total_count ?? 0}건</p>
             </div>

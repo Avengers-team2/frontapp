@@ -117,7 +117,7 @@ export default function MyPageOverview() {
 
     return (
         <div className="flex flex-col gap-16">
-            <MyPageToast message={message} />
+            <MyPageToast message={message} compact />
 
             <OverviewSection
                 title="내 분석"
