@@ -205,19 +205,19 @@ export default function MapMotion() {
                 {/* 8. 기능 카드 3개 (떠다님: 바깥은 진입, 안쪽은 float) */}
                 <FeatureCard
                     box="left-[500px] top-[438px] w-[170px] h-[196px]" delay={2}
-                    fd="0s" iconBox="left-[53px] top-0" icon="icon-pin.svg" iw={65} ih={78} dy={-6}
+                    fd="0s" iconBox="left-[53px] top-0" icon="icon-pin.svg" iw={65} ih={78} dy={6}
                     title="주변 경쟁 상점 확인하기" desc={["후보 위치 주변 경쟁 상점을", "지도에서 바로 확인해요."]}
                     textBox="left-0 top-[134px] w-[159px] text-right"
                 />
                 <FeatureCard
                     box="left-[1189px] top-[74px] w-[160px] h-[200px]" delay={2.15}
-                    fd="-2s" iconBox="left-[10px] top-[83px]" icon="icon-donut.svg" iw={81} ih={81} dy={-4}
+                    fd="-2s" iconBox="left-[10px] top-[83px]" icon="icon-donut.svg" iw={81} ih={81} dy={4.5}
                     title="점수 근거 한눈에" desc={["폐업률 · 임대료 위험까지", "한눈에 확인할 수 있어요"]}
                     textBox="left-0 top-0 w-[160px] text-left"
                 />
                 <FeatureCard
                     box="left-[1127px] top-[486px] w-[170px] h-[210px]" delay={2.3}
-                    fd="-4s" iconBox="left-0 top-0" icon="icon-bars.svg" iw={70} ih={67} dy={0}
+                    fd="-4s" iconBox="left-0 top-0" icon="icon-bars.svg" iw={70} ih={67} dy={-2}
                     title="탭으로 한 화면 비교" desc={["경쟁 · 고객 · 매출을", "한 화면에서 비교해요."]}
                     textBox="left-[3px] top-[134px] w-[167px] text-left"
                 />
