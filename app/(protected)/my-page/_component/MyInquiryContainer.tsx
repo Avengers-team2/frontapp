@@ -1,28 +1,24 @@
 "use client"
 
-import { createInquiryApi, getMyInquiriesApi, getMyInquiryApi } from "@/api/inquiry/inquiry.api";
+import { getMyInquiriesApi, getMyInquiryApi } from "@/api/inquiry/inquiry.api";
 import ErrorComponent from "@/components/common/ErrorComponent";
 import Loading from "@/components/common/Loading";
 import {
     InquiryListItem,
     InquiryStatusLabel,
-    InquiryType,
     InquiryTypeLabel,
 } from "@/types/inquiry/inquiry.type";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import Pagination from "../../posts/_component/Pagination";
-import { labelClass, secondaryButtonClass, sectionTitleClass } from "../edit/_component/fieldStyle";
-import InquiryTypeSelect from "./InquiryTypeSelect";
+import MyPageToast from "./MyPageToast";
+import useToast from "./useToast";
 
 const PAGE_SIZE = 10;
-const MAX_TITLE = 100;
-const MAX_CONTENT = 2000;
-const MY_INQUIRIES_KEY = "myInquiries";
-
-const fieldClass =
-    "w-full rounded-xl border-[1.2px] border-line-strong bg-white px-4.75 text-lg text-ink-900 placeholder:text-ink-200 focus:border-sub focus:outline-none";
+export const MY_INQUIRIES_KEY = "myInquiries";
+export const INQUIRY_CREATED_FLAG = "inquiryCreated"; // 작성 화면에서 등록 후 돌아왔을 때 알림을 띄우기 위한 표시
 
 // 날짜 → "2026-11-04" 형식
 const formatDate = (value: string | null) => {
@@ -31,102 +27,12 @@ const formatDate = (value: string | null) => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-// 마이페이지 문의하기: 위쪽 문의 작성 폼 + 아래쪽 내 문의 내역(누르면 답변 펼치기)
+// 마이페이지 문의하기: 내 문의 내역(누르면 답변 펼치기) + [문의 작성하기] 버튼 → /my-page/inquiry/write
 export default function MyInquiryContainer() {
     return (
         <div className="pt-12">
-            <InquiryForm />
             <MyInquiryList />
         </div>
-    );
-}
-
-// ----- 문의 작성 -----
-function InquiryForm() {
-    const queryClient = useQueryClient();
-    const [type, setType] = useState<InquiryType>("PAYMENT");
-    const [title, setTitle] = useState("");
-    const [content, setContent] = useState("");
-    const [errorMessage, setErrorMessage] = useState("");
-
-    const reset = () => {
-        setType("PAYMENT");
-        setTitle("");
-        setContent("");
-        setErrorMessage("");
-    }
-
-    const createMutation = useMutation({
-        mutationFn: () => createInquiryApi({ inquiry_type: type, inquiry_title: title.trim(), inquiry_content: content.trim() }),
-        onSuccess: () => {
-            reset();
-            queryClient.invalidateQueries({ queryKey: [MY_INQUIRIES_KEY] });
-            window.alert("문의가 등록됐어요. 답변이 달리면 내 문의 내역에서 확인할 수 있어요.");
-        },
-        onError: (error) => setErrorMessage(error.message),
-    });
-
-    const handleSubmit = () => {
-        if (!title.trim() || !content.trim()) {
-            setErrorMessage("제목과 내용을 입력해 주세요.");
-            return;
-        }
-        setErrorMessage("");
-        createMutation.mutate();
-    }
-
-    return (
-        <section>
-            <h2 className={sectionTitleClass}>문의 작성</h2>
-
-            <div className="mt-8 flex flex-col gap-7">
-                <div>
-                    <p className={labelClass}>문의 유형</p>
-                    <div className="mt-3">
-                        <InquiryTypeSelect value={type} onChange={setType} />
-                    </div>
-                </div>
-
-                <label className="block">
-                    <p className={labelClass}>제목</p>
-                    <input
-                        value={title}
-                        maxLength={MAX_TITLE}
-                        onChange={(e) => setTitle(e.target.value)}
-                        placeholder="제목을 입력해 주세요."
-                        className={`${fieldClass} mt-3 h-14.5`}
-                    />
-                </label>
-
-                <label className="block">
-                    <p className={labelClass}>내용</p>
-                    <textarea
-                        value={content}
-                        maxLength={MAX_CONTENT}
-                        onChange={(e) => setContent(e.target.value)}
-                        placeholder="문의 내용을 자세히 적어 주세요."
-                        className={`${fieldClass} mt-3 h-60 resize-none py-4 leading-[1.6]`}
-                    />
-                    <div className="mt-2.5 flex justify-end text-base text-ink-400">
-                        <span>{content.length.toLocaleString()} / {MAX_CONTENT.toLocaleString()}자</span>
-                    </div>
-                </label>
-            </div>
-
-            {errorMessage && <p className="mt-4 text-lg font-semibold text-danger">{errorMessage}</p>}
-
-            <div className="mt-8 flex justify-end gap-2.5">
-                <button type="button" onClick={reset} className={secondaryButtonClass}>취소</button>
-                <button
-                    type="button"
-                    onClick={handleSubmit}
-                    disabled={createMutation.isPending}
-                    className="flex h-13 items-center rounded-full bg-main-dark px-7.5 text-xl font-semibold text-white disabled:opacity-50"
-                >
-                    확인
-                </button>
-            </div>
-        </section>
     );
 }
 
@@ -143,11 +49,32 @@ function MyInquiryList() {
     const pageData = data?.data;
     const inquiries = pageData?.items ?? [];
 
+    // 작성 화면에서 등록하고 돌아왔으면 알림 한 번 띄우기
+    const { message, showToast } = useToast();
+    useEffect(() => {
+        try {
+            if (sessionStorage.getItem(INQUIRY_CREATED_FLAG)) {
+                sessionStorage.removeItem(INQUIRY_CREATED_FLAG);
+                showToast("문의를 등록했어요");
+            }
+        } catch {}
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     return (
-        <section className="mt-20">
+        <section>
+            <MyPageToast message={message} />
             <div className="flex items-end justify-between">
-                <h2 className="text-[26px] font-bold text-ink-900">내 문의 내역</h2>
-                <p className="text-lg text-ink-400">총 {pageData?.total_count ?? 0}건</p>
+                <div className="flex items-end gap-4">
+                    <h2 className="text-[26px] font-bold text-ink-900">내 문의 내역</h2>
+                    <p className="text-lg text-ink-400">총 {pageData?.total_count ?? 0}건</p>
+                </div>
+                <Link
+                    href="/my-page/inquiry/write"
+                    className="flex h-12 items-center rounded-full border border-main-dark bg-white px-6.5 text-lg font-bold text-main-dark transition-colors hover:bg-main-dark hover:text-white"
+                >
+                    문의 작성하기
+                </Link>
             </div>
             <div className="mt-4 h-0.5 bg-sub" />
 
