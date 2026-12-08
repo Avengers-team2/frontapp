@@ -292,7 +292,7 @@ export default function AnalysisFormContainer() {
             else scrollToY(top);
         };
         const timer = window.setTimeout(() => {
-            if (!focusRequest.id.startsWith("analysis-")) {
+            if (focusRequest.id.startsWith("analysis-field-")) {
                 const el = document.getElementById(focusRequest.id);
                 const heading = el?.closest("section")?.querySelector("h2") ?? el;
                 const headerHeight = document.querySelector("header")?.getBoundingClientRect().height ?? 90;
