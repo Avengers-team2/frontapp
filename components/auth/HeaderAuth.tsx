@@ -9,6 +9,7 @@ import { toLoginHref } from "@/lib/loginRedirect";
 import useAuthStore from "@/stores/useAuthStore";
 import type { User } from "@/types/user";
 import { getMySubscription, isPremium } from "../../app/(protected)/subscription/_lib/subscription";
+import NotificationBell from "./NotificationBell";
 
 type HeaderAuthProps = {
     variant: "dark" | "white";
@@ -187,7 +188,7 @@ function ProfileMenu({ user, variant }: { user: User; variant: "dark" | "white" 
     );
 }
 
-// 헤더 오른쪽 영역: 로그인 상태면 프로필 아바타(올리면 메뉴), 아니면 로그인/회원가입 버튼
+// 헤더 오른쪽 영역: 로그인 상태면 알림 종 + 프로필 아바타(올리면 메뉴), 아니면 로그인/회원가입 버튼
 export default function HeaderAuth({ variant }: HeaderAuthProps) {
     const user = useAuthStore((state) => state.user);
     const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -201,7 +202,12 @@ export default function HeaderAuth({ variant }: HeaderAuthProps) {
     }, []);
 
     if (mounted && isAuthenticated && user) {
-        return <ProfileMenu user={user} variant={variant} />;
+        return (
+            <div className="flex items-center gap-5">
+                <NotificationBell variant={variant} />
+                <ProfileMenu user={user} variant={variant} />
+            </div>
+        );
     }
 
     // 로그인하고 나면 지금 보던 페이지로 돌아오도록 주소를 함께 보낸다.
