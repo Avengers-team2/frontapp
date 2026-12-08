@@ -74,6 +74,50 @@ const SUMMARY_FIELDS: { name: keyof JoinFormValues; label: string; passwordOnly?
 ];
 
 // 회원가입 페이지
+// 약관 "보기" 팝업에 들어갈 내용 (문단 단위)
+const TERMS_TEXT = [
+    "제1조(목적) 본 약관은 회사가 제공하는 서비스의 이용과 관련하여 회사와 이용자 간의 권리, 의무 및 책임사항을 규정함을 목적으로 합니다.",
+    "제2조(정의) \"서비스\"란 회사가 제공하는 모든 서비스를 의미하며, \"이용자\"란 본 약관에 따라 서비스를 이용하는 회원 및 비회원을 말합니다.",
+    "제3조(약관의 효력 및 변경) 본 약관은 서비스 화면에 게시하거나 기타의 방법으로 이용자에게 공지함으로써 효력이 발생하며, 관련 법령을 위배하지 않는 범위에서 개정될 수 있습니다.",
+    "제4조(이용자의 의무) 이용자는 관계 법령, 본 약관의 규정, 이용안내 및 서비스와 관련하여 공지한 주의사항을 준수하여야 하며, 서비스 운영을 방해하는 행위를 해서는 안 됩니다.",
+    "제5조(서비스 이용제한 및 중지) 회사는 이용자가 본 약관을 위반하거나 서비스의 정상적인 운영을 방해한 경우 서비스 이용을 제한하거나 중지할 수 있습니다.",
+    "제6조(면책조항) 회사는 천재지변, 불가항력적 사유로 서비스를 제공할 수 없는 경우 책임이 면제됩니다.",
+];
+
+const PRIVACY_TEXT = [
+    "수집 항목: 이름, 이메일 주소, 휴대전화번호 (서비스 특성에 따라 추가 가능)",
+    "수집 목적: 회원 가입 및 관리, 서비스 제공, 본인 확인, 고객 문의 응대",
+    "보유 및 이용 기간: 회원 탈퇴 시 또는 수집·이용 목적 달성 시까지 (단, 관계 법령에 따라 일정 기간 보관)",
+    "동의 거부 권리 및 불이익: 이용자는 동의를 거부할 권리가 있으며, 동의 거부 시 회원 가입 및 서비스 이용이 제한될 수 있습니다.",
+];
+
+// 약관 내용을 보여 주는 팝업 (닫기 버튼 또는 바깥 영역을 누르면 닫힌다)
+function PolicyModal({ title, paragraphs, onClose }: { title: string; paragraphs: string[]; onClose: () => void }) {
+    return (
+        <div className="font-noto fixed inset-0 z-50 flex items-center justify-center bg-[#0B1B33]/40 p-4" onClick={onClose}>
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={title}
+                className="flex max-h-[80vh] w-full max-w-[560px] flex-col rounded-2xl bg-white shadow-xl"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <div className="flex items-center justify-between border-b border-[#E3E8EF] px-8 py-6">
+                    <h3 className="text-[18px] font-bold text-[#0B1B33]">{title}</h3>
+                    <button type="button" onClick={onClose} className="text-[14px] text-[#8A96A8] cursor-pointer hover:text-[#0B1B33]">
+                        닫기
+                    </button>
+                </div>
+                <div className="flex flex-col gap-4 overflow-y-auto px-8 py-8 text-[14px] leading-relaxed text-[#3D4A5C]">
+                    {paragraphs.map((p) => (
+                        <p key={p}>{p}</p>
+                    ))}
+                </div>
+            </div>
+        </div>
+    );
+}
+
 export default function JoinSignUp() {
     const router = useRouter();
 
@@ -132,6 +176,8 @@ export default function JoinSignUp() {
         pattern: { value: phoneRegex, message: "휴대폰 번호 형식에 맞게 입력해 주세요." },
     });
 
+    // 약관 "보기" 팝업으로 보여 줄 항목 (null 이면 닫힘)
+    const [policy, setPolicy] = useState<"terms" | "privacy" | null>(null);
     const values = useWatch({ control });
     const agreeTerms = values.agree_terms;
     const agreePrivacy = values.agree_privacy;
@@ -523,6 +569,13 @@ export default function JoinSignUp() {
                             전체 동의
                         </label>
 
+                        {policy && (
+                            <PolicyModal
+                                title={policy === "terms" ? "(필수) 서비스 이용약관" : "(필수) 개인정보 수집 · 이용"}
+                                paragraphs={policy === "terms" ? TERMS_TEXT : PRIVACY_TEXT}
+                                onClose={() => setPolicy(null)}
+                            />
+                        )}
                         <div className="mt-4 flex flex-col gap-3 text-[14px] text-[#3D4A5C]">
                             <div id="join-field-agree_terms">
                                 <div className={`flex items-center justify-between ${shake("agree_terms")}`}>
@@ -538,7 +591,7 @@ export default function JoinSignUp() {
                                     {/* 약관 내용은 아직 없음 , 보기 기능은 추후 연결????????? */}
                                     <span className="flex items-center gap-2">
                                         <FieldCheck inline show={isGood("agree_terms")} />
-                                        <button type="button" className="text-[13px] text-[#8A96A8] cursor-pointer">보기 ›</button>
+                                        <button type="button" onClick={() => setPolicy("terms")} className="text-[13px] text-[#8A96A8] cursor-pointer">보기 ›</button>
                                     </span>
                                 </div>
                                 <FieldMessage message={errors.agree_terms?.message} />
@@ -556,7 +609,7 @@ export default function JoinSignUp() {
                                     </label>
                                     <span className="flex items-center gap-2">
                                         <FieldCheck inline show={isGood("agree_privacy")} />
-                                        <button type="button" className="text-[13px] text-[#8A96A8] cursor-pointer">보기 ›</button>
+                                        <button type="button" onClick={() => setPolicy("privacy")} className="text-[13px] text-[#8A96A8] cursor-pointer">보기 ›</button>
                                     </span>
                                 </div>
                                 <FieldMessage message={errors.agree_privacy?.message} />
