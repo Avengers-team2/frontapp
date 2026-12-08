@@ -48,7 +48,7 @@ export default function MemberEditContainer() {
 
     return (
         <main className="mx-auto w-[90%] max-w-360 pb-20 pt-43">
-            <MyPageToast message={message} />
+            <MyPageToast message={message} compact />
 
             <section className="border-b border-ink-900 pb-17.5">
                 <h1 className="mt-3 text-5xl font-bold leading-[1.3] text-ink-900">회원정보 수정</h1>

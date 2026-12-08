@@ -133,7 +133,7 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
 
     return (
         <main className="mx-auto w-[90%] max-w-[1440px] pb-50 pt-43">
-            <MyPageToast message={toastMessage} />
+            <MyPageToast message={toastMessage} compact />
             <section className="border-b border-ink-900 pb-6.5">
             </section>
 

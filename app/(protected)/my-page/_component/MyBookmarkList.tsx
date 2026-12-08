@@ -98,7 +98,7 @@ export default function MyBookmarkList() {
 
     return (
         <section>
-            <MyPageToast message={message} />
+            <MyPageToast message={message} compact />
             <MyPageListHeader total={list.length} placeholder="관심 지원사업을 검색해 주세요" onSearch={setKeyword} />
 
             <div className="mt-15.25 h-0.5 bg-sub" />
