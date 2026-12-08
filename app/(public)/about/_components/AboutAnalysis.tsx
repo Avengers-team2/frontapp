@@ -1,6 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
-import Reveal from "./shared/Reveal";
+import MapMotion from "./map/MapMotion";
 import { Rise, RiseTitle } from "./shared/Rise";
 import { analysisPoints } from "../_data/aboutData";
 
@@ -18,16 +17,8 @@ export default function AboutAnalysis() {
             />
 
             <div className="relative z-[1] w-full h-[1077px]">
-            {/* 오른쪽 지도 그래픽: 서서히 나타남 */}
-            <Reveal from="fade" delay={300} className="absolute top-[135px] left-1/2 -translate-x-1/2 w-[1440px] h-[807px]">
-                <Image
-                    src="/assets/images/about/analysis-illust-v2.png"
-                    alt="상권 분석 화면 예시"
-                    width={1922}
-                    height={1077}
-                    className="max-w-none w-[1440px] h-[807px]"
-                />
-            </Reveal>
+            {/* 오른쪽 지도 그래픽: 여러 레이어로 조립, 화면에 들어오면 모션 재생 */}
+            <MapMotion />
 
             {/* 왼쪽 글: 아래에서 차례로 올라옴 */}
             <div className="absolute top-[315px] left-[max(24px,calc(50%_-_650px))] w-[512px]">
