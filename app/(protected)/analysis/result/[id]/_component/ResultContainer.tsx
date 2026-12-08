@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import AnalysisPending from "./AnalysisPending";
@@ -8,6 +8,8 @@ import DownloadButton from "./DownloadButton";
 import SaveButton from "./SaveButton";
 import { useAreaStores } from "./useAreaStores";
 import { getMySavedAnalysesApi } from "@/app/(protected)/my-page/_lib/myAnalysis.api";
+import { ApiError, saveAnalysis } from "@/api/analysis/analysis.api";
+import { toLoginHref } from "@/lib/loginRedirect";
 import MapContainer from "./MapContainer";
 import ForecastResult from "./result/ForecastResult";
 import { useAnalysisResult } from "./useAnalysisResult";
@@ -48,6 +50,29 @@ export default function ResultContainer({ id }: { id: string }) {
   const router = useRouter();
   const { isPending, steps, result, error } = useAnalysisResult(id);
   const batch = useAnalysisBatch(id);
+  const [goingToReport, setGoingToReport] = useState(false);
+
+  // 기획서 AI 분석으로 넘어가기 전에 이 분석결과를 저장한다 (이미 저장돼 있으면 저장은 건너뛴다).
+  // 저장에 실패하면 넘어가지 않고 알린다. 넘어갈 때 ?analysis= 로 이 분석을 같이 넘긴다.
+  const goReportJob = async () => {
+    if (goingToReport) return;
+    setGoingToReport(true);
+    try {
+      const alreadySaved = await getMySavedAnalysesApi()
+        .then((res) => (res.data ?? []).some((a) => String(a.input_id) === id))
+        .catch(() => false);
+      if (!alreadySaved) await saveAnalysis(id);
+      router.push(`/report-job?analysis=${encodeURIComponent(id)}`);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        window.location.href = toLoginHref();
+        return;
+      }
+      window.alert("분석결과를 저장하지 못해 기획서 AI 분석으로 넘어가지 않았어요. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setGoingToReport(false);
+    }
+  };
 
   // 탭 이동: 그 분석의 상권·업종을 URL 에 실어 다시 연다
   const openTab = (item: AnalysisBatchItem) => {
@@ -160,12 +185,14 @@ export default function ResultContainer({ id }: { id: string }) {
               >
                 관련 지원사업 보러가기
               </Link>
-              <Link
-                href={`/report-job?analysis=${encodeURIComponent(id)}`}
-                className="rounded-xl bg-linear-to-r from-main-dark via-[#1D5466] via-55% to-sub whitespace-nowrap px-3 py-2.5 text-[13px] font-bold text-white transition-opacity hover:opacity-90"
+              <button
+                type="button"
+                onClick={goReportJob}
+                disabled={goingToReport}
+                className="rounded-xl bg-linear-to-r from-main-dark via-[#1D5466] via-55% to-sub whitespace-nowrap px-3 py-2.5 text-[13px] font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
               >
                 기획서 AI 분석에 연결하기
-              </Link>
+              </button>
             </div>
             <div className="flex items-center gap-1">
               <SaveButton inputId={id} />
