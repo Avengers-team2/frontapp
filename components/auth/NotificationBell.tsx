@@ -3,27 +3,16 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import {
+    deleteNotificationApi,
+    getNotificationsApi,
+    readAllNotificationsApi,
+    readNotificationApi,
+    type NotificationItem,
+    type NotificationKind,
+} from "@/api/notification/notification.api";
 
 // 로그인 후 종 아이콘과 알림 패널. 누르거나 올리면 패널이 펼쳐지고, Esc로 닫는다.
-
-type NotificationKind = "comment" | "reply" | "like" | "deadline";
-type NotificationItem = {
-    id: number;
-    kind: NotificationKind;
-    title: string;
-    href: string;
-    time: string;
-    desc?: string; // 문장으로 직접 쓸 안내 (있으면 개수 문구 대신 이것을 쓴다)
-    count?: number; // 댓글·좋아요 개수
-    dday?: number; // 마감까지 남은 일수
-};
-
-// 댓글 탭에 묶이는 알림 종류
-const COMMENT_KINDS: NotificationKind[] = ["comment", "reply"];
-
-function fetchNotifications(): Promise<NotificationItem[]> {
-    return Promise.resolve([]);
-}
 
 // 알림이 이 개수 이상이면 앞의 몇 개만 보여 주고 "..." 로 줄인다
 const COLLAPSE_AT = 3;
@@ -32,66 +21,99 @@ const PREVIEW_COUNT = 2;
 const ALL_COLLAPSE_AT = 6;
 const ALL_PREVIEW_COUNT = 5;
 
-const TABS: { key: "all" | NotificationKind; label: string }[] = [
+type TabKey = "all" | "comment" | "like" | "support";
+
+const TABS: { key: TabKey; label: string }[] = [
     { key: "all", label: "전체" },
     { key: "comment", label: "댓글" },
     { key: "like", label: "좋아요" },
-    { key: "deadline", label: "지원사업" },
+    { key: "support", label: "지원사업" },
 ];
 
 const KIND_META: Record<NotificationKind, { icon: string; bg: string }> = {
-    comment: { icon: "💬", bg: "linear-gradient(140deg,#8B6CFF,#5B8CFF)" },
-    reply: { icon: "↩", bg: "linear-gradient(140deg,#3D8BFF,#22C3A6)" },
-    like: { icon: "♥", bg: "linear-gradient(140deg,#FF7A93,#B04FD0)" },
-    deadline: { icon: "⏰", bg: "linear-gradient(140deg,#FFB547,#FF7A45)" },
+    COMMENT: { icon: "💬", bg: "linear-gradient(140deg,#8B6CFF,#5B8CFF)" },
+    REPLY: { icon: "↩", bg: "linear-gradient(140deg,#3D8BFF,#22C3A6)" },
+    LIKE: { icon: "♥", bg: "linear-gradient(140deg,#FF7A93,#B04FD0)" },
 };
 
-function describe(item: NotificationItem): string {
-    if (item.desc) return item.desc;
-    if (item.kind === "comment") return `새 댓글 ${item.count}개`;
-    if (item.kind === "like") return `좋아요 ${item.count}개`;
-    return `마감 D-${item.dday}`;
+const DESCRIBE: Record<NotificationKind, string> = {
+    COMMENT: "댓글",
+    REPLY: "답글",
+    LIKE: "좋아요",
+};
+
+function matchesTab(item: NotificationItem, tab: TabKey): boolean {
+    if (tab === "all") return true;
+    if (tab === "comment") return item.kind === "COMMENT" || item.kind === "REPLY";
+    if (tab === "like") return item.kind === "LIKE";
+    return false; // 지원사업 알림은 아직 API에 없다
 }
 
 export default function NotificationBell({ variant }: { variant: "dark" | "white" }) {
     const [open, setOpen] = useState(false);
     const [items, setItems] = useState<NotificationItem[]>([]);
-    const [tab, setTab] = useState<"all" | NotificationKind>("all");
-    // 읽은 알림 번호 (모두 읽음 또는 항목을 누르면 여기에 들어간다)
-    const [readIds, setReadIds] = useState<number[]>([]);
-    const isRead = (id: number) => readIds.includes(id);
-    const unreadCount = items.filter((item) => !isRead(item.id)).length;
-    const markRead = (id: number) => setReadIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
-    const markAllRead = () => setReadIds(items.map((item) => item.id));
-    const removeItem = (id: number) => setItems((list) => list.filter((item) => item.id !== id));
+    const [unreadCount, setUnreadCount] = useState(0);
+    const [tab, setTab] = useState<TabKey>("all");
+
+    // 목록을 서버 기준으로 다시 맞춘다 (요청이 실패했을 때 화면을 되돌리는 데 쓴다)
+    const reload = () => {
+        getNotificationsApi()
+            .then((res) => {
+                if (!res.data) return;
+                setItems(res.data.items);
+                setUnreadCount(res.data.unreadCount);
+            })
+            .catch(() => {});
+    };
 
     useEffect(() => {
         let cancelled = false;
-        fetchNotifications().then((data) => {
-            if (!cancelled) setItems(data);
-        });
+        getNotificationsApi()
+            .then((res) => {
+                if (cancelled || !res.data) return;
+                setItems(res.data.items);
+                setUnreadCount(res.data.unreadCount);
+            })
+            .catch(() => {});
         return () => {
             cancelled = true;
         };
     }, []);
 
+    // 항목을 누르면 그 알림만 읽음 처리한다 (이미 읽었으면 아무 일도 없다)
+    const markRead = (item: NotificationItem) => {
+        if (item.isRead) return;
+        setItems((list) => list.map((n) => (n.notificationId === item.notificationId ? { ...n, isRead: true } : n)));
+        setUnreadCount((count) => Math.max(0, count - 1));
+        readNotificationApi(item.notificationId).catch(reload);
+    };
+
+    const markAllRead = () => {
+        setItems((list) => list.map((n) => ({ ...n, isRead: true })));
+        setUnreadCount(0);
+        readAllNotificationsApi().catch(reload);
+    };
+
+    // × 버튼: 목록에서 빼고 서버에서도 지운다
+    const removeItem = (item: NotificationItem) => {
+        setItems((list) => list.filter((n) => n.notificationId !== item.notificationId));
+        if (!item.isRead) setUnreadCount((count) => Math.max(0, count - 1));
+        deleteNotificationApi(item.notificationId).catch(reload);
+    };
 
     // 기본은 살짝 불투명한 바탕, 올리면 더 진해진다
     const tone = variant === "dark"
         ? "text-white bg-white/20 hover:bg-white/35"
         : "text-[#1F3A5F] bg-white/50 hover:bg-white/70";
 
-    const filtered = items.filter((item) =>
-        tab === "all" || (tab === "comment" ? COMMENT_KINDS.includes(item.kind) : item.kind === tab),
-    );
+    const filtered = items.filter((item) => matchesTab(item, tab));
     // 전체 탭은 6개 이상이면 5개만, 종류 탭은 3개 이상이면 2개만 보여 준다. 삭제하면 아래 것이 올라온다
-    const isAllTab = tab === "all";
-    const limit = isAllTab
+    const limit = tab === "all"
         ? (filtered.length >= ALL_COLLAPSE_AT ? ALL_PREVIEW_COUNT : filtered.length)
         : (filtered.length >= COLLAPSE_AT ? PREVIEW_COUNT : filtered.length);
     const collapsed = limit < filtered.length;
     const visible = filtered.slice(0, limit);
-    const moreHref = tab === "deadline" ? "/support" : "/my-page";
+    const moreHref = tab === "support" ? "/support" : "/my-page";
 
     return (
         <div
@@ -133,7 +155,11 @@ export default function NotificationBell({ variant }: { variant: "dark" | "white
                 <svg viewBox="0 0 640 640" className="size-[22px]" fill="currentColor" aria-hidden="true">
                     <path d="M320 64C306.7 64 296 74.7 296 88L296 97.7C214.6 109.3 152 179.4 152 264L152 278.5C152 316.2 142 353.2 123 385.8L101.1 423.2C97.8 429 96 435.5 96 442.2C96 463.1 112.9 480 133.8 480L506.2 480C527.1 480 544 463.1 544 442.2C544 435.5 542.2 428.9 538.9 423.2L517 385.7C498 353.1 488 316.1 488 278.4L488 263.9C488 179.3 425.4 109.2 344 97.6L344 87.9C344 74.6 333.3 63.9 320 63.9zM488.4 432L151.5 432L164.4 409.9C187.7 370 200 324.6 200 278.5L200 264C200 197.7 253.7 144 320 144C386.3 144 440 197.7 440 264L440 278.5C440 324.7 452.3 370 475.5 409.9L488.4 432zM252.1 528C262 556 288.7 576 320 576C351.3 576 378 556 387.9 528L252.1 528z" />
                 </svg>
-                {unreadCount > 0 && <span aria-hidden="true" className="absolute right-0 top-0 size-3 rounded-full bg-danger" />}
+                {unreadCount > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-none text-white">
+                        {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                )}
             </button>
 
             {/* 아이콘과 패널 사이 틈도 이 영역 안이라, 포인터가 틈을 지나도 패널이 닫히지 않는다 */}
@@ -188,11 +214,11 @@ export default function NotificationBell({ variant }: { variant: "dark" | "white
                             <li className="px-4 py-6 text-center text-[13px] text-ink-500">알림이 없습니다</li>
                         ) : (
                             visible.map((item) => (
-                                <li key={item.id} className="relative">
+                                <li key={item.notificationId} className="relative">
                                     <Link
-                                        href={item.href}
+                                        href={`/posts/${item.postId}`}
                                         onClick={() => {
-                                            markRead(item.id);
+                                            markRead(item);
                                             setOpen(false);
                                         }}
                                         className="notif-row flex items-center gap-3 py-2.5 pl-4 pr-10 hover:bg-surface"
@@ -200,23 +226,23 @@ export default function NotificationBell({ variant }: { variant: "dark" | "white
                                         <span
                                             aria-hidden="true"
                                             className={`flex size-9 shrink-0 items-center justify-center rounded-full text-[15px] text-white transition-opacity ${
-                                                isRead(item.id) ? "opacity-40 grayscale" : ""
+                                                item.isRead ? "opacity-40 grayscale" : ""
                                             }`}
                                             style={{ background: KIND_META[item.kind].bg }}
                                         >
                                             {KIND_META[item.kind].icon}
                                         </span>
                                         <span className="min-w-0 flex-1">
-                                            <b className={`block truncate text-[14px] font-bold ${isRead(item.id) ? "text-ink-500" : "text-ink-900"}`}>{item.title}</b>
+                                            <b className={`block truncate text-[14px] font-bold ${item.isRead ? "text-ink-500" : "text-ink-900"}`}>{item.postTitle}</b>
                                             <span className="block truncate whitespace-nowrap text-[13px] text-ink-500">
-                                                {describe(item)} · {item.time}
+                                                {DESCRIBE[item.kind]} {item.count}개
                                             </span>
                                         </span>
                                     </Link>
                                     <button
                                         type="button"
                                         aria-label="알림 삭제"
-                                        onClick={() => removeItem(item.id)}
+                                        onClick={() => removeItem(item)}
                                         className="absolute right-3 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-[16px] leading-none text-ink-300 hover:bg-surface hover:text-ink-700"
                                     >
                                         ×
