@@ -132,14 +132,12 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
     const pillClass = "whitespace-pre rounded-full border border-line bg-white px-5 py-3 text-[15px] font-semibold text-ink-700 shadow-[0px_4px_14px_0px_rgba(11,27,51,0.05)]";
 
     return (
-        <main className="mx-auto w-[90%] max-w-[1440px] pb-50 pt-43">
+        <main className="mx-auto w-[90%] max-w-360 pb-50 pt-20">
             <MyPageToast message={toastMessage} compact />
-            <section className="border-b border-ink-900 pb-6.5">
-            </section>
 
-            <Link href="/posts" className="mt-11 inline-block whitespace-pre text-base font-medium text-ink-500">{"←  목록으로"}</Link>
+            <Link href="/posts" className="mt-20 ml-12 inline-block whitespace-pre text-base font-medium text-ink-500">{"←  목록으로"}</Link>
 
-            <article className="mt-15.75 px-10.5">
+            <article className="mt-10 px-10.5">
                 <PostDetailHeader
                     post={post}
                     isOwner={isOwner}

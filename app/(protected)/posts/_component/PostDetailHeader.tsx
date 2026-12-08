@@ -21,7 +21,7 @@ export default function PostDetailHeader({post, isOwner, onEdit, onDelete, onRep
     const buttonClass = "rounded-full border border-line bg-white px-5 py-2 text-[15px] font-semibold shadow-[0px_4px_14px_0px_rgba(11,27,51,0.05)]";
 
     return (
-        <div className="rounded-xl border border-[#CFE9E4] bg-white px-5 pb-7 pt-5">
+        <div className="border-b border-[#CFE9E4] bg-white px-5 pb-10 pt-5">
             <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3.5">
                     <div className="size-11.25 shrink-0 rounded-full bg-sub" />
