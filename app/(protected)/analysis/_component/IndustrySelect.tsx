@@ -74,7 +74,7 @@ export default function IndustrySelect({ value, invalid, onChange }: IndustrySel
                 {columns.map((col, i) => (
                     <div key={col.title} className={`min-h-[260px] ${i > 0 ? "border-l border-line" : ""}`}>
                         <p className="border-b border-line px-6 py-4 text-[16px] font-semibold text-ink-700">{col.title}</p>
-                        <ul className="max-h-[320px] overflow-y-auto py-2">
+                        <ul data-lenis-prevent className="max-h-[320px] overflow-y-auto overscroll-contain py-2">
                             {col.items.map((item) => {
                                 const selected = col.selected === item;
                                 return (
