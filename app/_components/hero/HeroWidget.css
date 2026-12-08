@@ -24,10 +24,6 @@
     0%, 100% { border-color: rgba(43,179,163,0.45); box-shadow: 0 12px 32px rgba(0,0,0,0.35), 0 0 16px rgba(43,179,163,0.15); }
     50% { border-color: rgba(43,179,163,0.7); box-shadow: 0 12px 32px rgba(0,0,0,0.35), 0 0 16px rgba(43,179,163,0.15); }
 }
-@keyframes hw-flow {
-    0% { stroke-dashoffset: 24px; animation-timing-function: ease-in-out; }
-    75%, 100% { stroke-dashoffset: calc(-1 * var(--len)); }
-}
 @keyframes hw-halo {
     0% { r: 9px; opacity: 0.35; }
     100% { r: 16px; opacity: 0; }
@@ -47,7 +43,6 @@
         hw-float var(--fp, 5.6s) ease-in-out calc(var(--d) + 0.4s + var(--fd, 0s)) infinite,
         hw-glow 4s ease-in-out calc(var(--d) + 0.4s) infinite;
 }
-.hw-on .hw-flow { animation: hw-flow 3.2s linear calc(var(--d) + 0.5s) infinite; }
 .hw-on .hw-sheen { animation: hw-sheen 4s linear calc(var(--d) + 0.8s + var(--sd, 0s)) infinite; }
 .hw-on .hw-dotIn { animation: hw-anchorIn 0.25s ease-out calc(var(--d) + 0.8s) both; }
 .hw-on .hw-dot { animation: hw-breathe 2s ease-in-out calc(var(--d) + 1.05s) infinite; }
@@ -58,10 +53,6 @@
 
 .hw-on .hw-halo { animation: hw-halo 2.4s ease-out var(--pd) infinite backwards; }
 .hw-halo { opacity: 0.35; }
-.hw-flow {
-    stroke-dashoffset: 24px;
-    filter: drop-shadow(0 0 4px rgba(95,224,200,0.8));
-}
 .hw-sheen {
     translate: -40px 0;
     background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.7), rgba(255,255,255,0));
@@ -77,7 +68,7 @@
 @media (prefers-reduced-motion: reduce) {
     .hw-item { opacity: 1; }
     .hw-on .hw-halo, .hw-on .hw-anchor, .hw-on .hw-line, .hw-on .hw-card, .hw-on .hw-fill, .hw-on .hw-gaugeArc,
-    .hw-on .hw-flow, .hw-on .hw-sheen, .hw-on .hw-dotIn, .hw-on .hw-dot { animation: none; }
+    .hw-on .hw-sheen, .hw-on .hw-dotIn, .hw-on .hw-dot { animation: none; }
     .hw-dotIn { opacity: 1; }
     .hw-line { stroke-dashoffset: 0; }
     .hw-root { transition: none; }
