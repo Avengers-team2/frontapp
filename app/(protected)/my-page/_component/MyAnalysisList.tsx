@@ -54,7 +54,7 @@ export default function MyAnalysisList() {
 
     return (
         <section>
-            <MyPageToast message={message} />
+            <MyPageToast message={message} compact />
             <MyPageListHeader total={analyses.length} placeholder="저장한 분석을 검색해 주세요" onSearch={setKeyword} />
 
             <div className="mt-6 h-0.5 bg-sub" />

@@ -126,7 +126,7 @@ export default function PaymentInfoContainer() {
 
     return (
         <main className="mx-auto w-[90%] max-w-[1440px] pb-20 pt-43">
-            <MyPageToast message={message} />
+            <MyPageToast message={message} compact />
 
             <section className="border-b border-ink-900 pb-17.5">
                 <p className="text-[15px] leading-normal text-ink-400">

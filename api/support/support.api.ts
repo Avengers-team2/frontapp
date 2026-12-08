@@ -76,7 +76,7 @@ export async function searchPrograms({ keyword, scope, analysis }: ProgramSearch
 }
 
 export async function getMyAnalyses(): Promise<MyAnalysisOption[]> {
-    const res = await fetch(`${BASE_URL}/analyses/me`, { credentials: "include" });
+    const res = await fetch(`${BASE_URL}/analyses/saved`, { credentials: "include" });
     if (!res.ok) return [];
     const list: MyAnalysisResponse[] = (await res.json()).data;
     return list.map((a) => ({ inputId: a.input_id, label: a.label, summary: a.summary }));
@@ -109,6 +109,39 @@ export async function toggleSupportBookmark(source: string, sourceId: string): P
     if (!res.ok) throw new Error("관심 지원사업을 저장하지 못했습니다.");
     const data: BookmarkStatusResponse = (await res.json()).data;
     return data.is_bookmarked;
+}
+
+export type DeadlineAlertItem = {
+    key: string;
+    title: string;
+    dday: number;
+    detailUrl: string | null;
+};
+
+const ALERT_DDAYS = [0, 2];
+
+type MyBookmarkResponse = {
+    source: string;
+    source_id: string;
+    title: string;
+    dday: number | null;
+    detail_url: string | null;
+    is_available: boolean;
+};
+
+export async function getDeadlineAlerts(): Promise<DeadlineAlertItem[]> {
+    const res = await fetch(`${BASE_URL}/bookmarks/support/me`, { credentials: "include" });
+    if (!res.ok) return [];
+    const list: MyBookmarkResponse[] = (await res.json()).data ?? [];
+    return list
+        .filter((b) => b.is_available && b.dday !== null && ALERT_DDAYS.includes(b.dday))
+        .sort((a, b) => (a.dday ?? 0) - (b.dday ?? 0))
+        .map((b) => ({
+            key: bookmarkKey(b.source, b.source_id),
+            title: b.title,
+            dday: b.dday as number,
+            detailUrl: b.detail_url,
+        }));
 }
 
 export async function getMyBookmarkKeys(): Promise<string[]> {
