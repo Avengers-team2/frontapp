@@ -104,7 +104,7 @@ export default function MyAnalysisList() {
                                 {/* TODO: /analyses/saved 응답에 상권 코드·업종 코드가 생기면 쿼리(area·areaName·industry·industryCode)도 붙이기 → 지금은 지도 점포 마커·경쟁 현황이 비어 보일 수 있음 */}
                                 <Link
                                     href={`/analysis/result/${analysis.input_id}`}
-                                    className="flex h-10 items-center rounded-full border border-line bg-white px-4 text-base font-semibold text-ink-700 shadow-[0px_4px_14px_0px_rgba(11,27,51,0.05)]"
+                                    className="flex h-10 items-center rounded-full border border-line bg-white px-4 text-base font-semibold text-ink-700 shadow-[0px_4px_14px_0px_rgba(11,27,51,0.05)] transition-colors hover:bg-surface"
                                 >
                                     결과 보기
                                 </Link>
