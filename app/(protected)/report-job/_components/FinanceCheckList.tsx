@@ -1,12 +1,13 @@
 "use client"
 
-import type { FinanceCheck } from "../_lib/reportExport";
+import type { FinanceCheck, FixItem } from "../_lib/reportExport";
 import { isUnreadable } from "../_lib/reportExport";
 import { FIT_LABEL, type FitLevel } from "../_lib/marketCompare";
 import Reveal from "./Reveal";
 
 type Props = {
     checks: FinanceCheck[];
+    fixes?: FixItem[]; // 위쪽 보완할 점 (같은 문장이면 여기선 짧게)
     fileType: string;
     onOpenOriginal: () => void; // 원본 기획서 탭으로 이동
 };
@@ -27,9 +28,22 @@ const FALLBACK_FIX: Partial<Record<FitLevel, string>> = {
 // 검토 필요 → 확인 불가 → 적합(보완 있음) → 적합(보완 없음) (같은 순위끼리는 받은 순서 그대로)
 const rankOf = (c: FinanceCheck) => (c.fit === "REVIEW" ? 0 : c.fit === "UNKNOWN" ? 1 : c.fix ? 2 : 3);
 
+// 긴 합산식("A + B + C … = 합계")이면 합계와 구성 항목으로 나눈다 (구성 항목 3개 초과일 때만)
+function splitSum(original: string): { total: string | null; parts: string[] } | null {
+    const eq = original.lastIndexOf("=");
+    const left = eq >= 0 ? original.slice(0, eq) : original;
+    const parts = left.split("+").map((p) => p.trim()).filter(Boolean);
+    if (parts.length <= 3) return null;
+    return { total: eq >= 0 ? original.slice(eq + 1).trim() || null : null, parts };
+}
+
+const norm = (v: string) => v.replace(/\s+/g, "");
+// 위쪽 보완할 점 몇 번째와 같은 문장인지 (없으면 0)
+const fixNumber = (fixes: FixItem[], text: string) => fixes.findIndex((f) => norm(f.text) === norm(text)) + 1;
+
 const IMAGE_TYPES = ["png", "jpg", "jpeg"];
 
-export default function FinanceCheckList({ checks, fileType, onOpenOriginal }: Props) {
+export default function FinanceCheckList({ checks, fixes = [], fileType, onOpenOriginal }: Props) {
     // 백엔드가 준 점검 결과가 없으면 영역 전체를 숨긴다
     if (checks.length === 0) return null;
 
@@ -93,33 +107,57 @@ export default function FinanceCheckList({ checks, fileType, onOpenOriginal }: P
                     const isFit = c.fit === "FIT";
                     const fix = isFit ? null : (c.fix ?? FALLBACK_FIX[c.fit]);
                     const tip = isFit ? c.fix : null; // 적합이지만 보완하면 좋은 점
+                    const sum = c.original && !isUnreadable(c.original) ? splitSum(c.original) : null;
                     return (
                         <li key={`${c.label}-${i}`} className="rounded-[14px] border border-[#e8edf4] bg-white px-[20px] py-[16px]">
                             <div className="flex items-start justify-between gap-[12px]">
-                                <p className="text-[20px] font-bold text-[#111] break-keep">{c.label}</p>
+                                <p className="min-w-0 text-[20px] font-bold text-[#111] break-keep">{c.label}</p>
                                 <span
                                     className="shrink-0 h-[28px] px-[12px] flex items-center rounded-full text-[14px] font-bold"
                                     style={{ color: badge.color, backgroundColor: badge.bg }}
                                 >
-                                    {FIT_LABEL[c.fit]}
+                                    {isFit ? "계산 일치" : FIT_LABEL[c.fit]}
                                 </span>
                             </div>
+                            {tip && (
+                                <span className="mt-[6px] inline-flex h-[24px] items-center rounded-full bg-[#f1fbf8] px-[10px] text-[13px] font-bold text-[#0b7468]">
+                                    보완하면 좋은 점 있음
+                                </span>
+                            )}
                             {c.fitReason && <p className="mt-[4px] text-[15px] leading-[1.5] text-[#6b6b6b] break-keep">{c.fitReason}</p>}
-                            <p className={`mt-[6px] text-[17px] ${isUnreadable(c.original) ? "text-[#6b6b6b]" : "font-semibold text-[#2b2b2b]"}`}>
-                                {isUnreadable(c.original) ? "읽지 못했어요" : c.original}
-                            </p>
-                            {c.formula && <p className="mt-[4px] text-[15px] leading-[1.5] text-[#6b6b6b] break-keep">{c.formula}</p>}
+                            {isUnreadable(c.original) ? (
+                                <p className="mt-[6px] text-[17px] text-[#6b6b6b]">읽지 못했어요</p>
+                            ) : sum ? (
+                                <div className="mt-[6px]">
+                                    {sum.total ? (
+                                        <p className="text-[20px] font-bold text-[#2b2b2b] [overflow-wrap:anywhere]">{sum.total}</p>
+                                    ) : (
+                                        <p className="text-[17px] font-semibold text-[#2b2b2b]">합산 항목 {sum.parts.length}개</p>
+                                    )}
+                                    <details className="mt-[4px] text-[15px] text-[#6b6b6b]">
+                                        <summary className="cursor-pointer font-semibold text-[#0b7468]">자세히 보기</summary>
+                                        <ul className="mt-[6px] flex flex-col gap-[2px] leading-[1.5]">
+                                            {sum.parts.map((p, k) => (
+                                                <li key={`${k}-${p}`} className="[overflow-wrap:anywhere]">+ {p}</li>
+                                            ))}
+                                        </ul>
+                                    </details>
+                                </div>
+                            ) : (
+                                <p className="mt-[6px] text-[17px] font-semibold text-[#2b2b2b] [overflow-wrap:anywhere]">{c.original}</p>
+                            )}
+                            {c.formula && <p className="mt-[4px] text-[15px] leading-[1.5] text-[#6b6b6b] break-keep [overflow-wrap:anywhere]">{c.formula}</p>}
                             {fix && (
                                 <p className="mt-[10px] rounded-r-[8px] border-l-[3px] border-[#1a3b71] bg-[#f3f6fb] px-[14px] py-[10px] text-[17px] leading-[1.55] text-[#111] break-keep">
                                     <span className="mr-[6px] font-bold text-[#1a3b71]">수정 방법</span>
-                                    {fix}
+                                    {fixNumber(fixes, fix) > 0 ? `위 보완할 점 ${fixNumber(fixes, fix)}번을 따라 고쳐 주세요.` : fix}
                                 </p>
                             )}
                             {tip && (
                                 <div className="mt-[8px]">
                                     <p className="text-[15px] font-bold text-[#0b7468]">보완하면 좋은 점</p>
                                     <p className="mt-[8px] rounded-[10px] border-l-[3px] border-[#2bb3a3] bg-[#f1fbf8] px-[12px] py-[10px] text-[17px] leading-[1.6] text-[#3a4456] break-keep">
-                                        {tip}
+                                        {fixNumber(fixes, tip) > 0 ? `위 보완할 점 ${fixNumber(fixes, tip)}번을 참고해 주세요.` : tip}
                                     </p>
                                 </div>
                             )}

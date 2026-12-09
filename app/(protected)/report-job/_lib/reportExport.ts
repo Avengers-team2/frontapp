@@ -5,7 +5,8 @@ export type { AreaComparison, CompareRow, CompareVerdict, CompareGroup } from ".
 
 // name: 검토 보고서 항목 이름, shortName: 점수 카드용 짧은 이름
 export type ScoreItem = { name: string; shortName: string; score: number; grade: string };
-export type FixItem = { item: string; text: string };
+export type FixTag = "finance" | "area" | "plan"; // 재무 / 상권 / 기획서
+export type FixItem = { item: string; text: string; tag: FixTag };
 
 // 재무 수치 점검 한 줄 (백엔드 finance_checks). result: 일치 / 불일치 / 근거 누락 → 그 밖의 값은 UNKNOWN 으로 두고 rawResult 를 그대로 보여 준다
 export type FinanceResult = "MATCH" | "MISMATCH" | "MISSING" | "UNKNOWN";
@@ -33,6 +34,7 @@ export type ReportResult = {
     totalGrade: string;   // 종합 등급 (우수 / 보통 / 미흡 / 매우 미흡)
     items: ScoreItem[];   // 항목별 점수 6개
     summary: string;      // 종합 의견
+    finalOpinion: string; // 최종 의견 (없으면 빈 문자열)
     fixes: FixItem[];     // 보완할 점
     pdf: { fileName: string; pages: number | null; size: string; url: string | null; previewUrl: string | null }; // previewUrl: 보고서 PDF 미리보기(inline)
     originalUrl: string | null; // 원본 기획서 미리보기 주소
@@ -75,6 +77,41 @@ export async function getReportResult(jobId: number | null): Promise<ReportResul
 // 백엔드 결과(ReportResultDTO) → 화면 데이터 (raw: 백엔드가 준 JSON 그대로)
 // ─────────────────────────────────────────
 const FIX_COUNT = 5; // 보완할 점: 개선 제안 우선순위 상위 5개
+const FIX_FINANCE_MAX = 3; // 그중 재무 오류는 최대 3개 (남는 칸이 없으면 재무로 채움)
+
+// 곱셈 기호 통일: 숫자 사이의 x / X / * → ×
+export const normalizeTimes = (v: string) => v.replace(/(?<=[\d)\s])\s*[xX*]\s*(?=[\d(])/g, " × ").replace(/\s{2,}/g, " ");
+
+// 백엔드 suggestions 에는 category 가 없어서 문장으로 구분한다 (category 가 오면 그 값을 우선 사용)
+// 재무: 백엔드가 재무 점검 결과로 만드는 문장("○○ 수치 오류" / "손익분기점 …") + 재무 항목 이름이 들어간 경우
+function tagOf(s: Raw, financeLabels: string[]): FixTag {
+    const c = String(s.category ?? "").trim();
+    if (["finance", "재무"].includes(c)) return "finance";
+    if (["area", "상권"].includes(c)) return "area";
+    if (["plan", "기획서"].includes(c)) return "plan";
+    const problem = String(s.problem ?? "");
+    if (/수치 오류|손익분기점/.test(problem) || financeLabels.some((l) => l && problem.startsWith(l))) return "finance";
+    if (/상권 (분석|비교|데이터)|상권과|상권의|상권 분석/.test(`${problem} ${s.action ?? ""}`)) return "area";
+    return "plan";
+}
+
+// 재무 최대 3개 + 나머지 채우고, 남는 칸은 재무로 채운다. 순서는 원래 우선순위 그대로
+function pickFixes(list: FixItem[]): FixItem[] {
+    const chosen = new Set<number>();
+    let finance = 0;
+    list.forEach((f, i) => {
+        if (chosen.size >= FIX_COUNT) return;
+        if (f.tag === "finance") {
+            if (finance >= FIX_FINANCE_MAX) return;
+            finance += 1;
+        }
+        chosen.add(i);
+    });
+    list.forEach((_, i) => {
+        if (chosen.size < FIX_COUNT) chosen.add(i);
+    });
+    return list.filter((_, i) => chosen.has(i));
+}
 
 function formatBytes(bytes: number | null | undefined) {
     if (!bytes) return "";
@@ -114,6 +151,7 @@ const FIT_LEVELS = new Set<string>(["FIT", "REVIEW", "UNKNOWN"]);
 const FIT_FROM_RESULT: Record<FinanceResult, FitLevel> = { MATCH: "FIT", MISMATCH: "REVIEW", MISSING: "UNKNOWN", UNKNOWN: "UNKNOWN" };
 
 // finance_checks / financeChecks 둘 다 대응
+const norm = (v: string | null) => (v === null ? null : normalizeTimes(v));
 function toFinanceChecks(raw: Raw): FinanceCheck[] {
     const list = raw.financeChecks ?? raw.finance_checks;
     if (!Array.isArray(list)) return [];
@@ -124,13 +162,13 @@ function toFinanceChecks(raw: Raw): FinanceCheck[] {
         const fit = FIT_LEVELS.has(c.fit) ? (c.fit as FitLevel) : FIT_FROM_RESULT[result];
         return {
             label: String(c.label ?? ""),
-            original: text(c.original),
-            formula: text(c.formula),
+            original: norm(text(c.original)),
+            formula: norm(text(c.formula)),
             result,
             rawResult,
             fit,
             fitReason: text(c.fitReason ?? c.fit_reason),
-            fix: text(c.fix),
+            fix: norm(text(c.fix)),
         };
     });
 }
@@ -145,10 +183,15 @@ function toReportResult(raw: any): ReportResult {
         grade: i.grade,
     }));
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const fixes: FixItem[] = (raw.suggestions ?? []).slice(0, FIX_COUNT).map((s: any) => ({
-        item: s.problem,
-        text: s.action,
-    }));
+    const financeChecks = toFinanceChecks(raw);
+    const financeLabels = financeChecks.map((c) => c.label);
+    const fixes: FixItem[] = pickFixes(
+        (raw.suggestions ?? []).map((s: Raw) => ({
+            item: normalizeTimes(String(s.problem ?? "")),
+            text: normalizeTimes(String(s.action ?? "")),
+            tag: tagOf(s, financeLabels),
+        })),
+    );
 
     return {
         jobId: raw.reportJobId,
@@ -159,13 +202,14 @@ function toReportResult(raw: any): ReportResult {
         totalGrade: raw.totalGrade ?? "",
         items,
         summary: raw.summary ?? "",
+        finalOpinion: String(raw.finalOpinion ?? raw.final_opinion ?? "").trim(),
         fixes,
         pdf: { fileName: raw.pdfFileName, pages: null, size: formatBytes(raw.pdfSize), url: null, previewUrl: raw.pdfPreviewUrl ?? raw.pdf_preview_url ?? null },
         originalUrl: raw.originalUrl ?? null,
         fileType: String(raw.fileType ?? raw.file_type ?? getExt(raw.fileName ?? "")).toLowerCase().replace(/^\./, ""),
         linkedAnalysis: toLinkedAnalysis(raw.linkedAnalysis),
         areaComparison: normalizeComparison(raw.areaComparison),
-        financeChecks: toFinanceChecks(raw),
+        financeChecks,
     };
 }
 

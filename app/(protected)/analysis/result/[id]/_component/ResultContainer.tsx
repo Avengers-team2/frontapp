@@ -220,7 +220,10 @@ export default function ResultContainer({ id }: { id: string }) {
                   기획서 AI 분석에 연결하기
                 </button>
                 {fromReport && (
-                  <span className="absolute -top-[22px] left-0 whitespace-nowrap text-[12px] font-bold text-[#0b7468]">기획서 화면으로 연결돼요</span>
+                  <span className="absolute bottom-full left-0 z-10 mb-[8px] whitespace-nowrap rounded-[8px] border border-[#2bb5a0] bg-[#e6f7f4] px-[10px] py-[4px] text-[12px] leading-[18px] font-bold text-[#0b7468] shadow-[0_2px_6px_rgba(11,27,51,0.12)]">
+                    기획서 화면으로 연결돼요
+                    <span className="absolute -bottom-[4px] left-[20px] size-[8px] rotate-45 border-r border-b border-[#2bb5a0] bg-[#e6f7f4]" />
+                  </span>
                 )}
               </div>
             </div>
