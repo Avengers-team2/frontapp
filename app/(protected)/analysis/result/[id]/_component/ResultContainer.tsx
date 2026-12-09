@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import AnalysisPending from "./AnalysisPending";
 import DownloadButton from "./DownloadButton";
@@ -71,6 +70,23 @@ export default function ResultContainer({ id }: { id: string }) {
     }
     try { sessionStorage.removeItem("reportLinkFrom"); } catch { /* 무시 */ }
     router.push(`/report-job?analysis=${encodeURIComponent(id)}`);
+    // 뒤로가기로 돌아오면 이 화면이 그대로 복원될 수 있으므로 버튼을 다시 누를 수 있게 푼다
+    setLinking(false);
+  };
+
+  // 관련 지원사업: 저장부터 하고 지원사업 화면으로 간다. 저장에 실패해도 이동은 한다
+  const linkToSupport = async () => {
+    if (linking) return;
+    setLinking(true);
+    try {
+      await saveAnalysis(id);
+      setSaveKey((k) => k + 1);
+    } catch {
+      /* 이미 저장된 경우 등 오류는 무시 */
+    }
+    router.push(`/support?input_id=${encodeURIComponent(id)}`);
+    // 뒤로가기로 돌아오면 이 화면이 그대로 복원될 수 있으므로 버튼을 다시 누를 수 있게 푼다
+    setLinking(false);
   };
 
   // 탭 이동: 그 분석의 상권·업종을 URL 에 실어 다시 연다
@@ -178,12 +194,14 @@ export default function ResultContainer({ id }: { id: string }) {
         {result && (
           <div className="flex shrink-0 items-center justify-between gap-6 border-t border-line px-6 py-3 print:hidden">
             <div className="flex items-center gap-2">
-              <Link
-                href={`/support?input_id=${encodeURIComponent(id)}`}
-                className="rounded-xl bg-main-dark whitespace-nowrap px-3 py-2.5 text-[13px] font-bold text-white transition-colors hover:bg-sub"
+              <button
+                type="button"
+                onClick={linkToSupport}
+                disabled={linking}
+                className="rounded-xl bg-main-dark whitespace-nowrap px-3 py-2.5 text-[13px] font-bold text-white transition-colors hover:bg-sub disabled:cursor-default disabled:opacity-60"
               >
                 관련 지원사업 보러가기
-              </Link>
+              </button>
               <div className="relative">
                 <button
                   type="button"

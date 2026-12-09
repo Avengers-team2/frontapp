@@ -137,7 +137,7 @@ export default function ForecastResult({ result, inputId, stores, placeholder = 
             <div className="space-y-2">
               <div className="grid grid-cols-2 gap-2.5">
                 <MoneyBox
-                  label={"3개월 예측 매출\n(2025년 4분기 데이터 기준)"}
+                  label={"3개월 예측 매출"}
                   value={result.noData ? result.seoulAverage?.sales ?? "?" : noSales ? "?" : result.predictedSales}
                   note={result.noData ? result.seoulAverage?.note ?? NO_CALC : noSales ? NO_CALC : result.predictedNote}
                 />
