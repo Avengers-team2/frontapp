@@ -8,7 +8,6 @@ import Link from "next/link";
 import { getMySubscription, isPremium } from "../../subscription/_lib/subscription";
 import { getMySavedAnalysesApi, MY_SAVED_ANALYSES_QUERY_KEY } from "../_lib/myAnalysis.api";
 import { getMySupportBookmarksApi, MY_SUPPORT_BOOKMARKS_QUERY_KEY } from "../_lib/myBookmark.api";
-import { BUSINESS_STATUS_OPTIONS } from "./mockData";
 
 // 프로필 + 숫자 요약 (저장한 분석 / 관심 지원사업 / 내가 쓴 글)
 export default function MyPageProfile() {
@@ -17,8 +16,6 @@ export default function MyPageProfile() {
     // 로그인 정보 (값이 없으면 빈 글자 / "미설정")
     const nickname = user?.user_nickname || "";
     const email = user?.user_email || "";
-    // DB에는 코드값(PREPARING 등)으로 저장돼 있어서 화면용 한글로 바꿈
-    const businessStatus = BUSINESS_STATUS_OPTIONS.find((s) => s.value === user?.user_business_status)?.label ?? "";
     // 프로필 사진 (S3 주소일 때만 사진, 아니면 닉네임 첫 글자)
     const profileImage = user?.user_profile?.startsWith("http") ? user.user_profile : null;
 
@@ -71,7 +68,6 @@ export default function MyPageProfile() {
                 <div>
                     <div className="flex items-center gap-3">
                         <p className="text-[34px] font-bold leading-[1.3] text-ink-900">{nickname}</p>
-                        <span className="bg-[#DDF9F4] px-3 py-0.5 text-[17px] font-semibold leading-normal text-sub-700">{businessStatus}</span>
                         {premium && (
                             <span className="flex items-center gap-1.5 bg-sub-700 px-3 py-0.5 text-[17px] font-semibold leading-normal text-white">
                                 <Crown className="size-4" strokeWidth={2.2} />
