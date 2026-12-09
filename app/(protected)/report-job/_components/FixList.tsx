@@ -16,7 +16,7 @@ type Props = {
 };
 
 export default function FixList({ fixes, compareCount = 0, onOpenCompare }: Props) {
-    const { ref, inView } = useInView<HTMLOListElement>(0.2);
+    const { ref, inView } = useInView<HTMLOListElement>(0.05);
 
     return (
         <aside className="flex-1 min-w-0">
@@ -35,10 +35,10 @@ export default function FixList({ fixes, compareCount = 0, onOpenCompare }: Prop
                 {fixes.map((fix, i) => (
                     <li
                         key={`${i}-${fix.item}`}
-                        className={`flex gap-[20px] pb-[27px] mb-[24px] border-b border-[#e8edf4] transition-all duration-[1000ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                        className={`flex gap-[20px] pb-[27px] mb-[24px] border-b border-[#e8edf4] transition-all duration-[500ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                             inView ? "opacity-100 translate-x-0" : "opacity-0 translate-x-[40px]"
                         }`}
-                        style={{ transitionDelay: `${300 + i * 180}ms` }}
+                        style={{ transitionDelay: `${100 + i * 80}ms` }}
                     >
                         <span className="shrink-0 flex items-center justify-center w-[36px] h-[36px] rounded-full bg-[#2bb3a3] text-[16px] font-bold text-white">
                             {i + 1}

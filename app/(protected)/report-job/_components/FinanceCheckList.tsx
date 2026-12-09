@@ -52,8 +52,10 @@ export default function FinanceCheckList({ checks, fixes = [], fileType, onOpenO
     const isImage = IMAGE_TYPES.includes(fileType);
 
     return (
-        <Reveal className="mt-[56px]">
-            <h3 className="text-[24px] font-bold text-[#111]">재무 수치 점검</h3>
+        <div className="mt-[56px]">
+            <Reveal>
+                <h3 className="text-[24px] font-bold text-[#111]">재무 수치 점검</h3>
+            </Reveal>
 
             {isImage && (
                 <div className="mt-[20px] flex items-start gap-[12px] rounded-[14px] border border-[#cfeee8] bg-[#f0f8f7] px-[20px] py-[14px]">
@@ -109,7 +111,7 @@ export default function FinanceCheckList({ checks, fixes = [], fileType, onOpenO
                     const tip = isFit ? c.fix : null; // 적합이지만 보완하면 좋은 점
                     const sum = c.original && !isUnreadable(c.original) ? splitSum(c.original) : null;
                     return (
-                        <li key={`${c.label}-${i}`} className="rounded-[14px] border border-[#e8edf4] bg-white px-[20px] py-[16px]">
+                        <Reveal as="li" key={`${c.label}-${i}`} className="rounded-[14px] border border-[#e8edf4] bg-white px-[20px] py-[16px]">
                             <div className="flex items-start justify-between gap-[12px]">
                                 <p className="min-w-0 text-[20px] font-bold text-[#111] break-keep">{c.label}</p>
                                 <span
@@ -161,10 +163,10 @@ export default function FinanceCheckList({ checks, fixes = [], fileType, onOpenO
                                     </p>
                                 </div>
                             )}
-                        </li>
+                        </Reveal>
                     );
                 })}
             </ul>
-        </Reveal>
+        </div>
     );
 }

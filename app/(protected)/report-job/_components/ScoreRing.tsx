@@ -22,7 +22,7 @@ const TONES = {
 
 // 카드용 점수 링 (224px 광채 + 192px 링 + 144px 구슬)
 export default function ScoreRing({ score, tone }: Props) {
-    const { ref, inView } = useInView<HTMLDivElement>(0.3);
+    const { ref, inView } = useInView<HTMLDivElement>(0.1);
     const gid = useId();
     const t = TONES[tone];
     const hasScore = score !== null;
