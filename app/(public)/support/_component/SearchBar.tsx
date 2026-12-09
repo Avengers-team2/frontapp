@@ -2,47 +2,32 @@
 
 import { ChevronDown, Search, X } from "lucide-react";
 import { useState } from "react";
-import type { BusinessStage } from "@/api/support/support.api";
+import type { SearchFilter } from "@/api/support/support.api";
 
-const STAGES: { value: BusinessStage; label: string }[] = [
-    { value: "all", label: "전체 대상" },
-    { value: "preparing", label: "예비창업자" },
-    { value: "operating", label: "창업자" },
+const FILTER_GROUPS: { label: string; options: { value: SearchFilter; label: string }[] }[] = [
+    {
+        label: "검색 범위",
+        options: [
+            { value: "title", label: "공고명" },
+            { value: "organization", label: "기관명" },
+        ],
+    },
+    {
+        label: "지원 대상",
+        options: [
+            { value: "preparing", label: "예비창업자" },
+            { value: "operating", label: "창업자" },
+        ],
+    },
 ];
 
-type DropdownProps<T extends string> = {
-    value: T;
-    options: { value: T; label: string }[];
-    onChange: (value: T) => void;
-    label: string;
-    width: string;
-};
-
-function Dropdown<T extends string>({ value, options, onChange, label, width }: DropdownProps<T>) {
-    return (
-        <div className="relative shrink-0">
-            <select
-                value={value}
-                onChange={(e) => onChange(e.target.value as T)}
-                aria-label={label}
-                className={`h-15 ${width} appearance-none rounded-full border-[1.5px] border-[#CFE9E4] bg-white pl-6 pr-10 text-[17px] text-ink-700 focus:border-sub focus:outline-none`}
-            >
-                {options.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-            </select>
-            <ChevronDown aria-hidden className="pointer-events-none absolute right-5 top-1/2 size-5 -translate-y-1/2 text-ink-700" />
-        </div>
-    );
-}
-
 type SearchBarProps = {
-    stage: BusinessStage;
-    onStageChange: (stage: BusinessStage) => void;
+    filter: SearchFilter;
+    onFilterChange: (filter: SearchFilter) => void;
     onSearch: (keyword: string) => void;
 };
 
-export default function SearchBar({ stage, onStageChange, onSearch }: SearchBarProps) {
+export default function SearchBar({ filter, onFilterChange, onSearch }: SearchBarProps) {
     const [keyword, setKeyword] = useState("");
 
     return (
@@ -53,7 +38,24 @@ export default function SearchBar({ stage, onStageChange, onSearch }: SearchBarP
             }}
             className="flex w-full max-w-240 items-center gap-4"
         >
-            <Dropdown value={stage} options={STAGES} onChange={onStageChange} label="지원 대상" width="w-40" />
+            <div className="relative shrink-0">
+                <select
+                    value={filter}
+                    onChange={(e) => onFilterChange(e.target.value as SearchFilter)}
+                    aria-label="검색 조건"
+                    className="h-15 w-40 appearance-none rounded-full border-[1.5px] border-[#CFE9E4] bg-white pl-6 pr-10 text-[17px] text-ink-700 focus:border-sub focus:outline-none"
+                >
+                    <option value="all">전체</option>
+                    {FILTER_GROUPS.map((group) => (
+                        <optgroup key={group.label} label={group.label}>
+                            {group.options.map((o) => (
+                                <option key={o.value} value={o.value}>{o.label}</option>
+                            ))}
+                        </optgroup>
+                    ))}
+                </select>
+                <ChevronDown aria-hidden className="pointer-events-none absolute right-5 top-1/2 size-5 -translate-y-1/2 text-ink-700" />
+            </div>
 
             <div className="flex h-15 flex-1 items-center rounded-full border-[1.5px] border-[#CFE9E4] bg-white pl-7 pr-2 shadow-[0px_4px_14px_0px_rgba(43,179,163,0.08)] focus-within:border-sub">
                 <input
