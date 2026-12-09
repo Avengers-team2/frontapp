@@ -13,12 +13,31 @@ type Props = {
     onSelect: (id: number) => void;
     notSaved?: boolean; // ?analysis=id가 저장 목록에 없는 경우
     onDelete?: (a: SavedAnalysis) => void; // 저장 목록에서 빼기 (없으면 아이콘을 숨김)
+    busy?: boolean; // 업로드·검토 시작 중이면 안내 박스의 버튼을 막는다
+    onReviewWithoutLink?: () => void; // 매출 데이터 없는 상권 안내 → 기획서만 검토하기
+    onPickAnother?: () => void; // 매출 데이터 없는 상권 안내 → 선택을 풀고 다른 상권 분석 고르기
 };
 
 const EMPTY_TEXT = "저장한 상권 분석이 없어요. 상권 분석 후 결과를 저장해 주세요.";
+const NO_SALES_NOTICE = "선택한 상권에 이 업종의 매출 데이터가 없어 상권 비교를 할 수 없어요.";
 
-export default function AnalysisLinkWidget({ enabled, onToggle, analyses, loading, selectedId, onSelect, notSaved = false, onDelete }: Props) {
+export default function AnalysisLinkWidget({
+    enabled,
+    onToggle,
+    analyses,
+    loading,
+    selectedId,
+    onSelect,
+    notSaved = false,
+    onDelete,
+    busy = false,
+    onReviewWithoutLink,
+    onPickAnother,
+}: Props) {
     const selected = analyses.find((a) => a.id === selectedId) ?? null;
+    const selectedNotComparable = enabled && selected !== null && !selected.comparable;
+    // 고를 수 있는 다른 비교 가능 분석이 없으면 새 상권 분석으로 안내한다
+    const hasOtherComparable = selected !== null && analyses.some((a) => a.id !== selected.id && a.comparable);
     const [query, setQuery] = useState("");
     const listRef = useRef<HTMLDivElement>(null);
 
@@ -161,7 +180,14 @@ export default function AnalysisLinkWidget({ enabled, onToggle, analyses, loadin
                                         {isSelected && <span className="h-[6px] w-[6px] rounded-full bg-white" />}
                                     </span>
                                     <span className="min-w-0 flex-1">
-                                        <span className="block truncate text-[15px] leading-[22px] font-bold text-[#111]">{a.title}</span>
+                                        <span className="flex items-center gap-[8px]">
+                                            <span className="truncate text-[15px] leading-[22px] font-bold text-[#111]">{a.title}</span>
+                                            {!a.comparable && (
+                                                <span className="shrink-0 rounded-full bg-[#f1f3f5] px-[8px] py-[1px] text-[12px] leading-[18px] font-semibold text-[#6b6b6b]">
+                                                    매출 데이터 없음
+                                                </span>
+                                            )}
+                                        </span>
                                         <span className="block truncate text-[13px] leading-[18px] text-[#8a94a6]">
                                             {a.region} · {formatSavedDate(a.savedAt)} 저장
                                         </span>
@@ -197,6 +223,58 @@ export default function AnalysisLinkWidget({ enabled, onToggle, analyses, loadin
                 )}
             </div>
 
+            {/* 매출 데이터가 없는 상권을 골랐을 때: 상권 비교를 만들 수 없다고 알리고 선택지를 준다 */}
+            {selectedNotComparable && (
+                <div role="status" className="mt-[16px] flex items-start gap-[12px] rounded-[14px] border border-[#cfeee8] bg-[#f0f8f7] px-[20px] py-[14px]">
+                    <svg
+                        className="mt-[2px] h-[24px] w-[24px] shrink-0 text-[#2bb3a3]"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                    >
+                        <circle cx="12" cy="12" r="10" />
+                        <path d="M12 16v-4" />
+                        <path d="M12 8h.01" />
+                    </svg>
+                    <div className="min-w-0 flex-1">
+                        <p className="text-[15px] leading-[24px] text-[#0b5e55]">{NO_SALES_NOTICE}</p>
+                        <div className="mt-[12px] flex flex-wrap items-center gap-[10px]">
+                            <button
+                                type="button"
+                                disabled={busy}
+                                onClick={onReviewWithoutLink}
+                                className="h-[40px] cursor-pointer rounded-full bg-[#13284a] px-[20px] text-[14px] font-bold text-white transition-colors hover:bg-[#1d3a66] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+                            >
+                                기획서만 검토하기
+                            </button>
+                            <button
+                                type="button"
+                                disabled={busy}
+                                onClick={onPickAnother}
+                                className="h-[40px] cursor-pointer rounded-full border border-[#13284a] bg-white px-[20px] text-[14px] font-bold text-[#13284a] transition-colors hover:bg-[#f3f6fa] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+                            >
+                                다른 상권 분석 연결하기
+                            </button>
+                        </div>
+                        {!hasOtherComparable && (
+                            <Link
+                                href="/analysis?from=report-job"
+                                onClick={() => {
+                                    try { sessionStorage.setItem("reportLinkFrom", "1"); } catch { /* 안내만 생략 */ }
+                                }}
+                                className="mt-[10px] inline-block text-[14px] font-bold text-[#0b7468] hover:underline"
+                            >
+                                새 상권 분석하기 →
+                            </Link>
+                        )}
+                    </div>
+                </div>
+            )}
+
             {/* 안내 문구 */}
             <div className="mt-[16px] flex min-h-[24px] items-center justify-between gap-[16px]">
                 <p className="flex items-center gap-[8px] text-[14px] leading-[21px]">
@@ -204,6 +282,8 @@ export default function AnalysisLinkWidget({ enabled, onToggle, analyses, loadin
                         <span className="text-[#8a94a6]">상권 분석 없이 기획서 내용만으로 검토해요.</span>
                     ) : !loading && analyses.length === 0 ? (
                         <span className="text-[#8a94a6]">{EMPTY_TEXT}</span>
+                    ) : selectedNotComparable ? (
+                        <span className="text-[#8a94a6]">이 상권 분석은 비교에 쓰지 않고, 기획서 내용만으로 검토해요.</span>
                     ) : selected ? (
                         <>
                             <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#2bb5a0]">

@@ -202,6 +202,20 @@ export async function startReportJob(
     return { ...toJob(d), areaNotices: Array.isArray(notices) ? notices : [] };
 }
 
+// 연결할 상권 분석의 비교 가능 여부 (GET /reports/analyses)
+// comparable=false 면 매출 데이터가 없어 상권 비교(B 양식)를 만들 수 없다
+export type ReportAnalysisOption = { analysisId: number; comparable: boolean; notComparableReason: string | null };
+
+export async function getReportAnalysisOptions(): Promise<ReportAnalysisOption[]> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const list = await request<any[] | null>("/analyses");
+    return (list ?? []).map((o) => ({
+        analysisId: o.analysisId ?? o.analysis_id,
+        comparable: (o.comparable ?? true) !== false,
+        notComparableReason: o.notComparableReason ?? o.not_comparable_reason ?? null,
+    }));
+}
+
 // 안내 문구는 백엔드에 저장되지 않아서, 결과 화면에서 읽을 수 있게 sessionStorage에 잠시 보관한다
 const noticeKey = (jobId: number) => `startfit_area_notices_${jobId}`;
 
@@ -257,6 +271,23 @@ export async function getReportExportUrl(id: number): Promise<ReportExportDownlo
         fileName: d.fileName ?? d.file_name,
         expiresIn: d.expiresIn ?? d.expires_in,
     };
+}
+
+// 원본 기획서 파일 바이트 (DOCX 미리보기용, GET /reports/jobs/{id}/original)
+export async function getReportOriginalBuffer(id: number, signal?: AbortSignal): Promise<ArrayBuffer> {
+    let res: Response;
+    try {
+        res = await fetch(`${API_URL}${REPORT_PREFIX}/jobs/${id}/original`, {
+            credentials: "include",
+            headers: authHeaders(),
+            signal,
+        });
+    } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") throw e;
+        throw new ApiError(0, "원본 파일을 불러오지 못했어요.");
+    }
+    if (!res.ok) throw new ApiError(res.status, "원본 파일을 불러오지 못했어요.");
+    return res.arrayBuffer();
 }
 
 // 7. 검토 결과 조회 (COMPLETED만) — 화면용 변환은 reportExport.ts의 getReportResult에서

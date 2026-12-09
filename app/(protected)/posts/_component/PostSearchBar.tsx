@@ -2,7 +2,7 @@
 
 import { PostSort, PostSortLabel } from "@/enums/post.enum";
 import useAuthStore from "@/stores/useAuthStore";
-import { Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { SubmitEvent, useState } from "react";
 
@@ -47,18 +47,18 @@ export default function PostSearchBar({keyword, sort, onKeywordChange, onSortCha
                 />
             </form>
 
-            {/* 기본 화살표는 숨기고(appearance-none) ▾ 를 따로 배치 */}
+            {/* 기본 화살표는 숨기고(appearance-none) ChevronDown 아이콘을 따로 배치 */}
             <div className="relative">
                 <select
                     value={sort}
                     onChange={(e) => onSortChange(e.target.value as PostSort)}
-                    className="h-full w-34 appearance-none rounded-xl border border-line bg-white pl-4.5 pr-8 text-base text-ink-700 focus:outline-none"
+                    className="h-full w-34 appearance-none rounded-full border-[1.5px] border-[#CFE9E4] bg-white pl-6 pr-10 text-base text-ink-700 focus:border-sub focus:outline-none"
                 >
                     {Object.values(PostSort).map((s) => (
                         <option key={s} value={s}>{PostSortLabel[s]}</option>
                     ))}
                 </select>
-                <span className="pointer-events-none absolute right-4.5 top-1/2 -translate-y-1/2 text-xs text-ink-700">▾</span>
+                <ChevronDown aria-hidden className="pointer-events-none absolute right-5 top-1/2 size-5 -translate-y-1/2 text-ink-700" />
             </div>
 
             <button
