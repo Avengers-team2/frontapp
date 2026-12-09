@@ -2,8 +2,11 @@
 
 import { createPostApi, getPostDetailApi, updatePostApi } from "@/api/post/post.api";
 import { uploadImageApi } from "@/api/upload/upload.api";
+import DraftRestoreModal from "@/components/common/DraftRestoreModal";
 import Loading from "@/components/common/Loading";
 import { PostCategoryLabel, PostWritableCategories } from "@/enums/post.enum";
+import { loadDraft, removeDraft, saveDraft } from "@/lib/formDraft";
+import useAuthStore from "@/stores/useAuthStore";
 import { PostCreateRequest } from "@/types/post/post.type";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Editor, EditorContent, useEditor } from "@tiptap/react";
@@ -24,6 +27,13 @@ const MAX_CONTENT = 5000; // 내용 최대 글자 수
 const MAX_TITLE = 200;    // 제목 최대 글자 수 (백엔드 String(200))
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 사진 최대 5MB (백엔드와 같음)
 const MAX_IMAGES = 10;                  // 게시글당 사진 최대 장수 (백엔드와 같음)
+
+// 글쓰기 작성 중인 내용 (임시 저장용, 수정 모드는 저장 안 함)
+interface PostDraft {
+    post_category: PostCreateRequest["post_category"] | "";
+    post_title: string;
+    post_content: string; // 에디터 HTML (사진 주소 포함)
+}
 
 // 글쓰기 / 글 수정 공용 폼 (주제 / 제목 / 내용 / 취소 · 등록)
 // 내용은 Tiptap 에디터: 글 사이 원하는 자리에 사진을 넣을 수 있고, 본문은 HTML로 저장
@@ -53,9 +63,11 @@ export default function PostForm({mode, params}: PostFormProps) {
     const [textLength, setTextLength] = useState(0);       // 글자 수 (사진·서식 제외)
     const [imageUrls, setImageUrls] = useState<string[]>([]); // 본문 안 사진 (위에서부터 순서대로)
     const [contentError, setContentError] = useState(false);
+    const [contentHtml, setContentHtml] = useState("");     // 에디터 HTML (임시 저장용)
 
     // 에디터 내용이 바뀌면 글자 수·사진 목록 다시 세기
     const syncFromEditor = (ed: Editor) => {
+        setContentHtml(ed.getHTML());
         setTextLength(ed.getText().length);
         setImageUrls(collectImageUrls(ed));
         if (ed.getText().trim().length > 0 || collectImageUrls(ed).length > 0) setContentError(false);
@@ -65,13 +77,14 @@ export default function PostForm({mode, params}: PostFormProps) {
     // 편집할 사진: 팝업에 띄울 임시 주소(preview) + 편집 후 본문 사진 주소를 바꾸는 함수(replace)
     const [editTarget, setEditTarget] = useState<{ preview: string; replace: (newSrc: string) => void } | null>(null);
     // 이번에 올린 사진의 원본 파일 (S3 주소 → 파일). 있으면 S3에서 다시 받지 않고 이걸로 편집
-    const localFilesRef = useRef(new Map<string, File>());
+    // (ref 대신 state 로 한 번만 만들어 두고 안의 값만 바꿔 씀: 에디터 설정에 넘기는 함수가 ref 를 읽으면 React 규칙 검사에 걸려서)
+    const [localFiles] = useState(() => new Map<string, File>());
 
     // 1) 이번에 올린 사진이면 원본 파일로, 아니면 S3 주소에서 사진을 받아서
     // 2) 내 컴퓨터 임시 주소를 만들어 편집 팝업 열기
     const openImageEdit = async (src: string, replace: (newSrc: string) => void) => {
         try {
-            let blob: Blob | undefined = localFilesRef.current.get(src);
+            let blob: Blob | undefined = localFiles.get(src);
             if (!blob) {
                 const response = await fetch(src);
                 if (!response.ok) throw new Error();
@@ -92,7 +105,7 @@ export default function PostForm({mode, params}: PostFormProps) {
     const handleImageEditApply = async (file: File) => {
         if (!editTarget) return;
         const url = await uploadOne(file);
-        localFilesRef.current.set(url, file);
+        localFiles.set(url, file);
         editTarget.replace(url);
         closeImageEdit();
     }
@@ -141,6 +154,7 @@ export default function PostForm({mode, params}: PostFormProps) {
     const saveMutation = useMutation({
         mutationFn: (body: PostCreateRequest) => isEdit ? updatePostApi(postId, body) : createPostApi(body),
         onSuccess: (res) => {
+            if (!isEdit && userId !== null) removeDraft("post", userId); // 등록했으니 작성 중인 내용 지우기
             queryClient.invalidateQueries({ queryKey: ["posts"] });
             if (isEdit) queryClient.invalidateQueries({ queryKey: ["post", postId] });
             const savedId = res.data?.post_id;
@@ -247,7 +261,7 @@ export default function PostForm({mode, params}: PostFormProps) {
 
         // 올린 사진의 원본 파일 기억해 두기 (편집할 때 씀)
         results.forEach((r, i) => {
-            if (r.status === "fulfilled") localFilesRef.current.set(r.value, targets[i]);
+            if (r.status === "fulfilled") localFiles.set(r.value, targets[i]);
         });
 
         const uploaded = results
@@ -262,6 +276,48 @@ export default function PostForm({mode, params}: PostFormProps) {
     }
 
     const selectedCategory = useWatch({ control, name: "post_category" });
+    const title = useWatch({ control, name: "post_title" });
+
+    // ===== 작성 중인 내용 임시 저장 (글쓰기만) =====
+    // 1) 처음 들어왔을 때 저장된 내용이 있으면 "이어서 할까요?" 팝업
+    // 2) 고르기 전(draftReady = false)에는 저장하지 않음 (빈 화면이 저장된 내용을 덮어쓰지 않게)
+    // 3) 고른 뒤에는 바뀔 때마다 저장, 다 지우면 저장된 내용도 지움
+    // 4) 등록에 성공하면 지움 (saveMutation onSuccess)
+    // 글쓰기는 로그인 확인(LoginGuard)이 끝난 뒤 브라우저에서만 그려지므로, 처음 값을 만들 때 바로 저장소를 읽어도 됨
+    const userId = useAuthStore((state) => state.user?.user_id ?? null);
+    const isDraftBlank = (d: PostDraft) =>
+        !d.post_category && !d.post_title.trim() && (!d.post_content || d.post_content === "<p></p>");
+    const [savedDraft, setSavedDraft] = useState<PostDraft | null>(() => {
+        if (isEdit || userId === null) return null;
+        const draft = loadDraft<PostDraft>("post", userId);
+        return draft && !isDraftBlank(draft) ? draft : null;
+    });
+    const [draftReady, setDraftReady] = useState(() => savedDraft === null);
+
+    useEffect(() => {
+        if (isEdit || userId === null || !draftReady) return;
+        const draft: PostDraft = { post_category: selectedCategory ?? "", post_title: title ?? "", post_content: contentHtml };
+        if (isDraftBlank(draft)) removeDraft("post", userId);
+        else saveDraft("post", userId, draft);
+    }, [isEdit, userId, draftReady, selectedCategory, title, contentHtml]);
+
+    // 팝업 "이어서 작성" → 저장된 주제·제목·내용 다시 채우기
+    const handleDraftContinue = () => {
+        if (!savedDraft || !editor) return;
+        if (savedDraft.post_category) setValue("post_category", savedDraft.post_category);
+        setValue("post_title", savedDraft.post_title);
+        editor.commands.setContent(savedDraft.post_content);
+        syncFromEditor(editor);
+        setDraftReady(true);
+        setSavedDraft(null);
+    }
+
+    // 팝업 "새로 작성" → 저장된 내용 지우고 빈 칸으로
+    const handleDraftNew = () => {
+        if (userId !== null) removeDraft("post", userId);
+        setDraftReady(true);
+        setSavedDraft(null);
+    }
     const isEmpty = textLength === 0 && imageUrls.length === 0;
 
     if (isEdit && isLoading) return <Loading />
@@ -329,6 +385,7 @@ export default function PostForm({mode, params}: PostFormProps) {
                             onImage={handleImageClick}
                         />
                         <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleImageChange} className="hidden" />
+                        {savedDraft && <DraftRestoreModal onContinue={handleDraftContinue} onNew={handleDraftNew} />}
                         {editTarget && (
                             <PostImageEditModal imageSrc={editTarget.preview} onApply={handleImageEditApply} onClose={closeImageEdit} />
                         )}
