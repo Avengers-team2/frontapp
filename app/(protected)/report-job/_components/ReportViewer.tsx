@@ -156,13 +156,22 @@ export default function ReportViewer({ data, tab }: Props) {
 
                         <h3 className="mt-[32px] text-[20px] font-bold leading-[1.5] text-[#111]">3. 보완할 점</h3>
                         <ul className="mt-[7px]">
-                            {data.fixes.map((fix) => (
-                                <li key={fix.item} className="mt-[10px] first:mt-0">
+                            {data.fixes.map((fix, i) => (
+                                <li key={`${i}-${fix.item}`} className="mt-[10px] first:mt-0">
                                     <p className="text-[19px] font-bold leading-[1.7] text-[#2b2b2b]">{fix.item}</p>
                                     <p className="text-[17px] leading-[1.7] text-[#4b5563]">{fix.text}</p>
                                 </li>
                             ))}
                         </ul>
+
+                        {data.finalOpinion && (
+                            <>
+                                <h3 className="mt-[34px] text-[20px] font-bold leading-[1.5] text-[#111]">4. 최종 의견</h3>
+                                <p className="mt-[7px] whitespace-pre-line text-[19px] leading-[1.7] text-[#2b2b2b] break-keep [overflow-wrap:anywhere]">
+                                    {data.finalOpinion}
+                                </p>
+                            </>
+                        )}
                     </article>
                 ) : data.originalUrl && isImage ? (
                     imgFailed ? (

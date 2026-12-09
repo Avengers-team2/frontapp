@@ -9,8 +9,6 @@ import SaveButton from "./SaveButton";
 import { saveAnalysis } from "@/api/analysis/analysis.api";
 import { useAreaStores } from "./useAreaStores";
 import { getMySavedAnalysesApi } from "@/app/(protected)/my-page/_lib/myAnalysis.api";
-import { ApiError, saveAnalysis } from "@/api/analysis/analysis.api";
-import { toLoginHref } from "@/lib/loginRedirect";
 import MapContainer from "./MapContainer";
 import ForecastResult from "./result/ForecastResult";
 import { useAnalysisResult } from "./useAnalysisResult";
@@ -51,30 +49,6 @@ export default function ResultContainer({ id }: { id: string }) {
   const router = useRouter();
   const { isPending, steps, result, error } = useAnalysisResult(id);
   const batch = useAnalysisBatch(id);
-  const [goingToReport, setGoingToReport] = useState(false);
-
-  // 기획서 AI 분석으로 넘어가기 전에 이 분석결과를 저장한다 (이미 저장돼 있으면 저장은 건너뛴다).
-  // 저장에 실패하면 넘어가지 않고 알린다. 넘어갈 때 ?analysis= 로 이 분석을 같이 넘긴다.
-  const goReportJob = async () => {
-    if (goingToReport) return;
-    setGoingToReport(true);
-    try {
-      const alreadySaved = await getMySavedAnalysesApi()
-        .then((res) => (res.data ?? []).some((a) => String(a.input_id) === id))
-        .catch(() => false);
-      if (!alreadySaved) await saveAnalysis(id);
-      router.push(`/report-job?analysis=${encodeURIComponent(id)}`);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        window.location.href = toLoginHref();
-        return;
-      }
-      window.alert("분석결과를 저장하지 못해 기획서 AI 분석으로 넘어가지 않았어요. 잠시 후 다시 시도해 주세요.");
-    } finally {
-      setGoingToReport(false);
-    }
-  };
-
   // 기획서 화면의 "+ 새 상권 분석"으로 들어왔는지 (안내 문구용)
   const [fromReport, setFromReport] = useState(false);
   useEffect(() => {
@@ -220,7 +194,10 @@ export default function ResultContainer({ id }: { id: string }) {
                   기획서 AI 분석에 연결하기
                 </button>
                 {fromReport && (
-                  <span className="absolute -top-[22px] left-0 whitespace-nowrap text-[12px] font-bold text-[#0b7468]">기획서 화면으로 연결돼요</span>
+                  <span className="absolute bottom-full left-0 z-10 mb-[8px] whitespace-nowrap rounded-[8px] border border-[#2bb5a0] bg-[#e6f7f4] px-[10px] py-[4px] text-[12px] leading-[18px] font-bold text-[#0b7468] shadow-[0_2px_6px_rgba(11,27,51,0.12)]">
+                    기획서 화면으로 연결돼요
+                    <span className="absolute -bottom-[4px] left-[20px] size-[8px] rotate-45 border-r border-b border-[#2bb5a0] bg-[#e6f7f4]" />
+                  </span>
                 )}
               </div>
             </div>
