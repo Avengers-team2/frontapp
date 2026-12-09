@@ -1,11 +1,10 @@
 "use client"
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Crown } from "lucide-react";
 import Link from "next/link";
 import { SubmitEvent, useState } from "react";
 import {
-    cancelSubscription,
     getMySubscription,
     isPremium,
     METHOD_LABEL,
@@ -13,6 +12,7 @@ import {
 import MyPageSideNav from "../../_component/MyPageSideNav";
 import MyPageToast from "../../_component/MyPageToast";
 import useToast from "../../_component/useToast";
+import CancelSubscriptionModal from "./CancelSubscriptionModal";
 import { inputClass, labelClass, secondaryButtonClass, sectionTitleClass } from "../../edit/_component/fieldStyle";
 
 // 2026-12-30 형식
@@ -54,19 +54,13 @@ export default function PaymentInfoContainer() {
     const premium = isPremium(subscription);
     const cancelScheduled = premium && !!subscription?.cancelAtPeriodEnd;
 
-    // 구독 해지 (이용 종료일까지는 계속 사용)
-    const cancelMutation = useMutation({
-        mutationFn: cancelSubscription,
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["mySubscription"] });
-            showToast("구독 해지를 신청했어요");
-        },
-        onError: (error) => window.alert(error.message),
-    });
+    // 구독 해지 팝업 (비밀번호 / 소셜은 이메일 인증번호 확인 후 해지, 이용 종료일까지는 계속 사용)
+    const [isCancelOpen, setIsCancelOpen] = useState(false);
 
-    const handleCancel = () => {
-        if (!window.confirm(`구독을 해지할까요?\n${toDate(subscription?.periodEnd)}까지는 계속 이용할 수 있어요.`)) return;
-        cancelMutation.mutate();
+    const handleCanceled = () => {
+        setIsCancelOpen(false);
+        queryClient.invalidateQueries({ queryKey: ["mySubscription"] });
+        showToast("구독 해지를 신청했어요");
     };
 
     // 결제 수단 입력값
@@ -163,11 +157,10 @@ export default function PaymentInfoContainer() {
                                     {!cancelScheduled && (
                                         <button
                                             type="button"
-                                            onClick={handleCancel}
-                                            disabled={cancelMutation.isPending}
+                                            onClick={() => setIsCancelOpen(true)}
                                             className="flex h-12 items-center rounded-full border border-danger bg-white px-7 text-lg font-semibold text-danger transition-colors hover:bg-danger hover:text-white disabled:opacity-60"
                                         >
-                                            {cancelMutation.isPending ? "해지 중" : "구독 해지"}
+                                            구독 해지
                                         </button>
                                     )}
                                 </div>
@@ -333,6 +326,14 @@ export default function PaymentInfoContainer() {
                     </section>
                 </div>
             </div>
+
+            {isCancelOpen && (
+                <CancelSubscriptionModal
+                    periodEnd={toDate(subscription?.periodEnd)}
+                    onClose={() => setIsCancelOpen(false)}
+                    onCanceled={handleCanceled}
+                />
+            )}
         </main>
     );
 }
