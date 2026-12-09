@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { SubmitEvent, useEffect, useRef, useState } from "react";
 import { updateProfileApi, updateProfileImageApi } from "../_lib/profile.api";
 import { helperClass, inputClass, labelClass, secondaryButtonClass, sectionTitleClass } from "./fieldStyle";
+import PhotoCropModal from "./PhotoCropModal";
 import ProfilePhotoModal from "./ProfilePhotoModal";
 
 const DEFAULT_PROFILE = "/users/default.jpg"; // 백엔드 users.user_profile 기본값과 같음
@@ -80,6 +81,20 @@ export default function ProfileEditForm({onSaved}: ProfileEditFormProps) {
     // 프로필 사진 변경 팝업
     const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
 
+    // 사진 자르기 팝업 (고른 사진 주소, 없으면 닫힘)
+    const [cropSrc, setCropSrc] = useState<string | null>(null);
+
+    const closeCrop = () => {
+        if (cropSrc) URL.revokeObjectURL(cropSrc); // 임시 주소 정리
+        setCropSrc(null);
+    }
+
+    // 자르기 "적용" → 잘라 낸 사진 업로드
+    const handleCropApply = (file: File) => {
+        closeCrop();
+        photoMutation.mutate(file);
+    }
+
     // 사진 변경 버튼 → 팝업 열기
     const handlePhotoClick = () => {
         if (!user) {
@@ -113,7 +128,7 @@ export default function ProfileEditForm({onSaved}: ProfileEditFormProps) {
             window.alert("사진은 5MB 이하만 올릴 수 있어요.");
             return;
         }
-        photoMutation.mutate(file);
+        setCropSrc(URL.createObjectURL(file)); // 바로 올리지 않고 자르기 팝업 먼저
     }
 
     return (
@@ -132,6 +147,9 @@ export default function ProfileEditForm({onSaved}: ProfileEditFormProps) {
                     {photoMutation.isPending ? "올리는 중" : resetPhotoMutation.isPending ? "바꾸는 중" : "사진 변경"}
                 </button>
                 <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
+                {cropSrc && (
+                    <PhotoCropModal imageSrc={cropSrc} onApply={handleCropApply} onClose={closeCrop} />
+                )}
                 {isPhotoModalOpen && (
                     <ProfilePhotoModal
                         onUpload={handlePhotoUpload}
