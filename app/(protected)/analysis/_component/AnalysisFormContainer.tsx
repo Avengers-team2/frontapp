@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { useLenis } from "lenis/react";
 import { FieldMessage, goToField, shakeClass } from "@/components/form/FormMotion";
 import { toLoginHref } from "@/lib/loginRedirect";
+import DraftRestoreModal from "@/components/common/DraftRestoreModal";
+import { loadDraft, removeDraft, saveDraft } from "@/lib/formDraft";
+import useAuthStore from "@/stores/useAuthStore";
 import { useForm, useWatch } from "react-hook-form";
 import { ApiError, createAnalysisInput, type AnalysisInputCreateRequest } from "@/api/analysis/analysis.api";
 import {
@@ -146,6 +149,20 @@ function restoreDraft(saved: Partial<AnalysisFormValues>): AnalysisFormValues {
     };
 }
 
+// 상권분석 작성 중인 내용 (임시 저장용): 분석 목록 전체 + 열려 있던 분석 번호
+interface AnalysisDraft {
+    items: Partial<AnalysisFormValues>[];
+    openIndex: number;
+}
+
+// 아무것도 입력 안 한 분석인지 (처음 값과 모두 같은지)
+const isBlankValues = (v: Partial<AnalysisFormValues>) => {
+    const fresh = freshValues();
+    return (Object.keys(fresh) as (keyof AnalysisFormValues)[]).every(
+        (key) => JSON.stringify(v[key] ?? fresh[key]) === JSON.stringify(fresh[key]),
+    );
+};
+
 export default function AnalysisFormContainer() {
     const { control, handleSubmit, setValue, reset } = useForm<AnalysisFormValues>({ defaultValues: DEFAULT_VALUES });
 
@@ -198,6 +215,31 @@ export default function AnalysisFormContainer() {
     const [analyses, setAnalyses] = useState<AnalysisFormValues[]>(() => [freshValues()]);
     const [openIndex, setOpenIndex] = useState(0);
     const [collapsed, setCollapsed] = useState(false);
+
+    // ===== 작성 중인 내용 임시 저장 =====
+    // 1) 처음 들어왔을 때 저장된 내용이 있으면 "이어서 할까요?" 팝업
+    //    (결과 화면 "조건 수정"으로 왔거나 ?address= 로 왔으면 그쪽 흐름을 따르고 팝업은 안 띄움)
+    // 2) 고르기 전(draftReady = false)에는 저장하지 않음 (빈 화면이 저장된 내용을 덮어쓰지 않게)
+    // 3) 고른 뒤에는 바뀔 때마다 저장, 다 지우면 저장된 내용도 지움
+    // 4) 분석 요청에 성공하면 지움 (onSubmit)
+    // ※ 아래 "조건 수정" 되살리기 effect 보다 먼저 있어야 FORM_RESTORE_KEY 를 확인할 수 있음
+    const userId = useAuthStore((state) => state.user?.user_id ?? null);
+    const [savedDraft, setSavedDraft] = useState<AnalysisDraft | null>(null);
+    const [draftReady, setDraftReady] = useState(false);
+
+    useEffect(() => {
+        if (userId === null || draftReady || savedDraft) return;
+        let otherFlow = false;
+        try {
+            otherFlow = !!sessionStorage.getItem(FORM_RESTORE_KEY)
+                || !!new URLSearchParams(window.location.search).get("address")?.trim();
+        } catch {
+            // 무시
+        }
+        const draft = otherFlow ? null : loadDraft<AnalysisDraft>("analysis", userId);
+        if (draft && Array.isArray(draft.items) && draft.items.some((item) => !isBlankValues(item))) setSavedDraft(draft);
+        else setDraftReady(true);
+    }, [userId, draftReady, savedDraft]);
 
     // 결과 화면에서 "조건 수정"으로 들어왔으면 직전에 제출한 입력값을 채워 둔다.
     // useWatch 가 구독을 시작한 뒤에 reset 해야 values 가 따라 바뀐다 (그래서 이 위치).
@@ -284,6 +326,35 @@ export default function AnalysisFormContainer() {
         }, 400);
     };
     const list = collapsed ? analyses : analyses.map((a, i) => (i === openIndex ? values : a));
+
+    // 입력이 바뀔 때마다 임시 저장 (고르기 전에는 저장 안 함)
+    const listJson = JSON.stringify(list);
+    useEffect(() => {
+        if (userId === null || !draftReady) return;
+        const items = JSON.parse(listJson) as AnalysisFormValues[];
+        if (items.every(isBlankValues)) removeDraft("analysis", userId);
+        else saveDraft("analysis", userId, { items, openIndex } satisfies AnalysisDraft);
+    }, [listJson, openIndex, userId, draftReady]);
+
+    // 팝업 "이어서 작성" → 저장된 분석 목록 다시 채우기 (예산을 건드렸는지는 저장된 값 그대로)
+    const handleDraftContinue = () => {
+        if (!savedDraft) return;
+        const items = savedDraft.items.map((item) => ({ ...restoreDraft(item), budgetTouched: item.budgetTouched ?? false }));
+        const index = Math.min(Math.max(0, savedDraft.openIndex), items.length - 1);
+        setAnalyses(items);
+        setOpenIndex(index);
+        setCollapsed(false);
+        reset(items[index]);
+        setDraftReady(true);
+        setSavedDraft(null);
+    };
+
+    // 팝업 "새로 작성" → 저장된 내용 지우고 빈 칸으로
+    const handleDraftNew = () => {
+        if (userId !== null) removeDraft("analysis", userId);
+        setDraftReady(true);
+        setSavedDraft(null);
+    };
 
     useEffect(() => {
         if (!focusRequest) return;
@@ -421,6 +492,7 @@ export default function AnalysisFormContainer() {
                 ids.push(input_id);
             }
             const input_id = ids[0];
+            if (userId !== null) removeDraft("analysis", userId); // 분석 요청했으니 작성 중인 내용 지우기
             // 한 번에 만든 분석들을 결과 화면의 탭으로 보여 주려고 남긴다
             try {
                 const batch: AnalysisBatchItem[] = all.map((v, i) => ({
@@ -484,6 +556,7 @@ export default function AnalysisFormContainer() {
 
     return (
         <>
+            {savedDraft && <DraftRestoreModal onContinue={handleDraftContinue} onNew={handleDraftNew} />}
             <section className="relative overflow-hidden bg-navy-950 px-[5%] pt-20">
                 <div
                     aria-hidden
