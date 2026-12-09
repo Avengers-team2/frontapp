@@ -321,8 +321,8 @@ export default function ReportJob({ resumeJobId }: Props) {
         if (resumeJobId !== null) router.replace("/report-job");
     };
 
-    // 분석 시작하기
-    const handleStart = async () => {
+    // 분석 시작하기 (withoutLink: 상권 분석 연결 없이 기획서만 검토)
+    const handleStart = async (withoutLink = false) => {
         if (!job || uploading || uploadError || starting || sent) return;
         if (job.status !== "PENDING") return;
         if (!isLoggedIn) return setModal("login");
@@ -334,15 +334,29 @@ export default function ReportJob({ resumeJobId }: Props) {
         }
         if (!ok) return setModal("premium");
 
-        await runStart(false);
+        await runStart(false, withoutLink);
+    };
+
+    // 매출 데이터가 없는 상권 안내 → "기획서만 검토하기": 연결을 끄고 바로 검토를 시작한다
+    // (파일을 아직 올리지 않았으면 연결만 끄고, 시작은 파일을 올린 뒤 시작 버튼으로)
+    const handleReviewWithoutLink = () => {
+        setLinkEnabled(false);
+        if (job) handleStart(true);
+    };
+
+    // 매출 데이터가 없는 상권 안내 → "다른 상권 분석 연결하기": 선택을 풀고 목록에서 다시 고르게 한다
+    const handlePickAnother = () => {
+        setRequestedMissing(false);
+        setLinkedId(null);
     };
 
     // 실제 시작 요청. 상권을 연결했으면 analysisId를 함께 보내 서버가 불일치를 확인한다
-    const runStart = async (force: boolean) => {
+    // (withoutLink: 방금 연결을 껐어도 state 반영 전이라 직접 받아서 연결 없이 보낸다)
+    const runStart = async (force: boolean, withoutLink = false) => {
         if (!job) return;
         setStarting(true);
         try {
-            const started = await startReportJob(job.id, linkEnabled ? linkedId : null, force);
+            const started = await startReportJob(job.id, linkEnabled && !withoutLink ? linkedId : null, force);
             saveAreaNotices(job.id, started.areaNotices);
             saveActiveJob(job.id);
             setStarting(false);
@@ -522,6 +536,9 @@ export default function ReportJob({ resumeJobId }: Props) {
                             }}
                             notSaved={requestedMissing}
                             onDelete={handleDeleteAnalysis}
+                            busy={uploading || starting || sent}
+                            onReviewWithoutLink={handleReviewWithoutLink}
+                            onPickAnother={handlePickAnother}
                         />
                     </div>
 

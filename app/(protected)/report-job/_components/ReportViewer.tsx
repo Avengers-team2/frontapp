@@ -2,13 +2,57 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ReportResult } from "../_lib/reportExport";
-import { ApiError, getReportExportUrl } from "../_lib/reportJob";
+import { ApiError, getReportExportUrl, getReportOriginalBuffer } from "../_lib/reportJob";
 import Image from "next/image";
 
 type Props = {
     data: ReportResult;
     tab: "original" | "report";
 };
+
+// DOCX 원본 미리보기: 브라우저에서 docx-preview 로 HTML 로 그린다 (클라이언트 전용이라 동적 import)
+function DocxPreview({ jobId }: { jobId: number }) {
+    const containerRef = useRef<HTMLDivElement>(null);
+    const [status, setStatus] = useState<"loading" | "done" | "error">("loading");
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const container = containerRef.current;
+        (async () => {
+            try {
+                const buffer = await getReportOriginalBuffer(jobId, controller.signal);
+                const { renderAsync } = await import("docx-preview");
+                if (controller.signal.aborted || !container) return;
+                container.innerHTML = "";
+                await renderAsync(buffer, container, undefined, { inWrapper: true, ignoreWidth: false, breakPages: true });
+                if (!controller.signal.aborted) setStatus("done");
+            } catch {
+                if (!controller.signal.aborted) setStatus("error");
+            }
+        })();
+        return () => controller.abort();
+    }, [jobId]);
+
+    return (
+        <div key="original" className="relative w-full max-w-[768px] h-full mx-auto bg-[#f3f5f8] overflow-auto">
+            <style>{`
+                .docx-preview-box .docx-wrapper { background: #f3f5f8 !important; padding: 0 !important; gap: 16px; }
+                .docx-preview-box .docx-wrapper > section.docx { background: #fff; margin: 0 auto !important; box-shadow: none; }
+            `}</style>
+            <div ref={containerRef} className={`docx-preview-box ${status === "done" ? "" : "invisible"}`} />
+            {status === "loading" && (
+                <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="w-[40px] h-[40px] rounded-full border-[3px] border-[#2bb3a3]/20 border-t-[#2bb3a3] animate-spin" />
+                </div>
+            )}
+            {status === "error" && (
+                <div className="absolute inset-0 flex items-center justify-center bg-white px-[40px] text-center text-[19px] text-[#6b6b6b]">
+                    DOCX 미리보기를 불러오지 못했어요. 보고서 탭에서 결과를 확인해 주세요.
+                </div>
+            )}
+        </div>
+    );
+}
 
 export default function ReportViewer({ data, tab }: Props) {
     const [downloading, setDownloading] = useState(false);
@@ -173,6 +217,8 @@ export default function ReportViewer({ data, tab }: Props) {
                             </>
                         )}
                     </article>
+                ) : data.fileType === "docx" ? (
+                    <DocxPreview key={`docx-${data.jobId}`} jobId={data.jobId} />
                 ) : data.originalUrl && isImage ? (
                     imgFailed ? (
                         <div
@@ -205,9 +251,7 @@ export default function ReportViewer({ data, tab }: Props) {
                         key="original"
                         className="flex items-center justify-center w-full max-w-[768px] h-full mx-auto bg-white px-[40px] text-center text-[19px] text-[#6b6b6b] animate-in fade-in duration-500"
                     >
-                        {data.fileType === "docx"
-                            ? "DOCX 파일은 미리보기를 지원하지 않아요. 보고서 탭에서 결과를 확인해 주세요."
-                            : "원본 기획서 미리보기를 불러오지 못했어요."}
+                        원본 기획서 미리보기를 불러오지 못했어요.
                     </div>
                 )}
             </div>
