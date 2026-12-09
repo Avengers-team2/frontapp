@@ -123,6 +123,13 @@ export default function ReportJob({ resumeJobId }: Props) {
         };
     }, [isLoggedIn, refreshPremium]);
 
+    // 구독이 확인되면 열려 있던 구독 안내 모달을 닫는다
+    // (cacheComponents 때문에 결제 후 돌아와도 modal state가 그대로 살아 있다)
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- 외부(구독 상태) 변화에 맞춰 모달을 닫는다
+        if (premium === true && modal === "premium") setModal(null);
+    }, [premium, modal]);
+
     const [job, setJob] = useState<Job | null>(null);                                       // 서버에 올라간 요청
     const [pendingFile, setPendingFile] = useState<{ name: string; size: number } | null>(null); // 업로드 중 표시용
     const [uploading, setUploading] = useState(false);

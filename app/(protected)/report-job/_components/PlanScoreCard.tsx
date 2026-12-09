@@ -13,7 +13,7 @@ export default function PlanScoreCard({ data }: Props) {
     const weak = data.items.filter((i) => isWeak(i.score));
 
     return (
-        <Reveal delay={150} className="relative h-[520px] overflow-hidden rounded-[24px] border border-[#e6ebf1] bg-white">
+        <Reveal className="relative h-[520px] overflow-hidden rounded-[24px] border border-[#e6ebf1] bg-white">
             <div className="absolute inset-x-0 top-0 h-[6px] bg-linear-to-r from-[#13284a] to-[#2bb3a3]" />
             <div className="flex h-full flex-col px-[40px] pt-[40px]">
                 <span className="flex h-[28px] w-fit items-center rounded-full bg-[#eef2f8] px-[10px] text-[13px] font-bold text-[#13284a]">

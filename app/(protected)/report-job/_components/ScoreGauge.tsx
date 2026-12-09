@@ -39,7 +39,7 @@ const INNER_STARS = [
 ];
 
 export default function ScoreGauge({ score, grade }: Props) {
-    const { ref, inView } = useInView<HTMLDivElement>(0.35);
+    const { ref, inView } = useInView<HTMLDivElement>(0.1);
     // 화면에 들어오면 0 → score 로 천천히 차오름 (다 차오르면 done: 반짝임 시작)
     const { value, done } = useCountUp(score, inView);
 
@@ -51,7 +51,7 @@ export default function ScoreGauge({ score, grade }: Props) {
     return (
         <div
             ref={ref}
-            className={`relative w-[430px] h-[430px] mx-auto transition-all duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            className={`relative w-[430px] h-[430px] mx-auto transition-all duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                 inView ? "opacity-100 translate-y-0 scale-100" : "opacity-0 translate-y-[60px] scale-[0.94]"
             }`}
         >

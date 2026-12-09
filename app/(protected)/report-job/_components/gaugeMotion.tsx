@@ -2,8 +2,8 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-export const FILL_DURATION = 2200; // 링이 차오르는 시간
-export const FILL_DELAY = 500;     // 위젯이 떠오른 뒤 링이 시작되기까지
+export const FILL_DURATION = 1200; // 링이 차오르는 시간
+export const FILL_DELAY = 200;     // 위젯이 떠오른 뒤 링이 시작되기까지
 
 // 네 갈래 별 모양
 export function Star({ size, color }: { size: number; color: string }) {

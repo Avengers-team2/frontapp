@@ -37,6 +37,7 @@ export default function PremiumModal({ onClose }: Props) {
                     {/* TODO: 구독 페이지 경로로 맞춰 주세요 */}
                     <Link
                         href="/subscription"
+                        onClick={onClose}
                         className="group flex items-center justify-center gap-[8px] w-[150px] h-[50px] rounded-full bg-[#13284a] text-[16px] font-bold text-white transition-colors hover:bg-[#1d3a66]"
                     >
                         구독 알아보기
