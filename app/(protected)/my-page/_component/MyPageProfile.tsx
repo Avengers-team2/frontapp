@@ -30,6 +30,7 @@ export default function MyPageProfile() {
     const { data: myAnalyses } = useQuery({
         queryKey: [MY_SAVED_ANALYSES_QUERY_KEY],
         queryFn: getMySavedAnalysesApi,
+        staleTime: 0, // 분석 저장은 결과 화면에서 하므로 들어올 때마다 새로 불러오기
     });
     const analysisCount = myAnalyses?.data?.length ?? 0;
 
