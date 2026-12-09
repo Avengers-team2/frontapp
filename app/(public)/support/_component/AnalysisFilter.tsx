@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type WheelEvent } from "react";
 import { ChevronDown } from "lucide-react";
 import type { MyAnalysisOption } from "@/api/support/support.api";
 
@@ -9,6 +9,12 @@ const extraInfo = (o: MyAnalysisOption) =>
         .split(" · ")
         .filter((part) => !o.label.includes(part))
         .join(" · ");
+
+const keepWheelInList = (e: WheelEvent<HTMLUListElement>) => {
+    const el = e.currentTarget;
+    const canScroll = e.deltaY > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0;
+    if (canScroll) e.stopPropagation();
+};
 
 type AnalysisFilterProps = {
     options: MyAnalysisOption[];
@@ -49,7 +55,7 @@ export default function AnalysisFilter({ options, selected, onChange }: Analysis
             </button>
 
             {open && (
-                <ul role="listbox" data-lenis-prevent className="absolute left-0 right-0 top-18 z-20 flex max-h-[286px] flex-col gap-1 overflow-y-auto rounded-2xl border border-line bg-white p-3 shadow-[0px_10px_30px_0px_rgba(11,27,51,0.12)]">
+                <ul role="listbox" onWheel={keepWheelInList} className="absolute left-0 right-0 top-18 z-20 flex max-h-[286px] flex-col gap-1 overflow-y-auto rounded-2xl border border-line bg-white p-3 shadow-[0px_10px_30px_0px_rgba(11,27,51,0.12)]">
                     {options.map((o) => {
                         const isSelected = selected?.inputId === o.inputId;
                         return (

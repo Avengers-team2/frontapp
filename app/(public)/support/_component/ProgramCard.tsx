@@ -40,11 +40,13 @@ const formatPeriod = (start: string | null, end: string | null) => {
     return `${f(start)} - ${f(end)}`;
 };
 
+const DDAY_LIMIT = 7;
+
 const ddayOf = (end: string | null) => {
     if (!end) return null;
     const today = new Date(new Date().toLocaleDateString("sv-SE")).getTime();
     const diff = Math.round((new Date(end.slice(0, 10)).getTime() - today) / 86400000);
-    return diff >= 0 ? diff : null;
+    return diff >= 0 && diff <= DDAY_LIMIT ? diff : null;
 };
 
 type ProgramCardProps = {

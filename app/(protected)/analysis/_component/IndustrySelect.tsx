@@ -1,9 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type WheelEvent } from "react";
 import { INDUSTRY_TREE } from "./analysis.data";
 
 type IndustryValue = { code: string; name: string };
+
+const keepWheelInList = (e: WheelEvent<HTMLUListElement>) => {
+    const el = e.currentTarget;
+    const canScroll = e.deltaY > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0;
+    if (canScroll) e.stopPropagation();
+};
+
 type IndustrySelectProps = {
     value: IndustryValue;
     invalid?: boolean;
@@ -13,22 +20,24 @@ type IndustrySelectProps = {
 // 예전 3단 열 모양: 대분류 | 중분류 | 소분류. 소분류를 고르면 그 이름에 맞는 코드를 보낸다. 상권과 상관없이 모두 고를 수 있다.
 export default function IndustrySelect({ value, invalid, onChange }: IndustrySelectProps) {
     // 처음 열 때 이미 고른 업종이 있으면 그 위치를 열어 둔다
-    const findPath = (code: string): [string, string] => {
+    const findPath = (code: string, name: string): [string, string] => {
+        let fallback: [string, string] = ["", ""];
         for (const [large, mids] of Object.entries(INDUSTRY_TREE)) {
             for (const [mid, leaves] of Object.entries(mids)) {
-                if (Object.values(leaves).includes(code)) return [large, mid];
+                if (leaves[name] === code) return [large, mid];
+                if (!fallback[0] && Object.values(leaves).includes(code)) fallback = [large, mid];
             }
         }
-        return ["", ""];
+        return fallback;
     };
-    const [initLarge, initMid] = value.code ? findPath(value.code) : ["", ""];
+    const [initLarge, initMid] = value.code ? findPath(value.code, value.name) : ["", ""];
     const [large, setLarge] = useState(initLarge);
     const [mid, setMid] = useState(initMid);
     const [syncedCode, setSyncedCode] = useState(value.code);
     if (value.code !== syncedCode) {
         setSyncedCode(value.code);
-        if (value.code) {
-            const [nextLarge, nextMid] = findPath(value.code);
+        if (value.code && INDUSTRY_TREE[large]?.[mid]?.[value.name] !== value.code) {
+            const [nextLarge, nextMid] = findPath(value.code, value.name);
             setLarge(nextLarge);
             setMid(nextMid);
         }
@@ -74,7 +83,7 @@ export default function IndustrySelect({ value, invalid, onChange }: IndustrySel
                 {columns.map((col, i) => (
                     <div key={col.title} className={`min-h-[260px] ${i > 0 ? "border-l border-line" : ""}`}>
                         <p className="border-b border-line px-6 py-4 text-[16px] font-semibold text-ink-700">{col.title}</p>
-                        <ul className="max-h-[320px] overflow-y-auto py-2">
+                        <ul onWheel={keepWheelInList} className="max-h-[440px] overflow-y-auto pb-2 [scrollbar-width:thin]">
                             {col.items.map((item) => {
                                 const selected = col.selected === item;
                                 return (

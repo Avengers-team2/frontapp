@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
     bookmarkKey, getMyAnalyses, getMyBookmarkKeys, LoginRequiredError, MyAnalysisOption,
-    searchPrograms, SearchScope, SUPPORT_BOOKMARKS_QUERY_KEY, SupportProgram, toggleSupportBookmark,
+    searchPrograms, SearchFilter, SUPPORT_BOOKMARKS_QUERY_KEY, SupportProgram, toggleSupportBookmark,
 } from "@/api/support/support.api";
 import { useQueryClient } from "@tanstack/react-query";
 import AnalysisFilter from "./AnalysisFilter";
@@ -14,9 +14,14 @@ import ScrollTopButton from "@/app/(public)/about/_components/shared/ScrollTopBu
 
 const PAGE_SIZE = 12;
 
+const SORTS = [
+    { value: "deadline", label: "마감임박순" },
+    { value: "new", label: "신규순" },
+] as const;
+type SortOrder = (typeof SORTS)[number]["value"];
+
 export default function SupportContainer() {
     const [keyword, setKeyword] = useState("");
-    const [scope, setScope] = useState<SearchScope>("all");
     const [analyses, setAnalyses] = useState<MyAnalysisOption[]>([]);
     const [selected, setSelected] = useState<MyAnalysisOption | null>(null);
     const [programs, setPrograms] = useState<SupportProgram[]>([]);
@@ -26,14 +31,17 @@ export default function SupportContainer() {
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
     const [searchKey, setSearchKey] = useState(0);
     const [reloadKey, setReloadKey] = useState(0);
+    const [sort, setSort] = useState<SortOrder>("deadline");
+    const [filter, setFilter] = useState<SearchFilter>("all");
     const visited = useRef(false);
     const sentinelRef = useRef<HTMLDivElement>(null);
     const queryClient = useQueryClient();
 
     const resetFilters = () => {
         setKeyword("");
-        setScope("all");
         setSelected(null);
+        setSort("deadline");
+        setFilter("all");
         setSearchKey((k) => k + 1);
     };
 
@@ -57,7 +65,12 @@ export default function SupportContainer() {
         let cancelled = false;
         setLoading(true);
         setError("");
-        searchPrograms({ keyword, scope, analysis: selected })
+        searchPrograms({
+            keyword,
+            scope: filter === "title" || filter === "organization" ? filter : "all",
+            stage: filter === "preparing" || filter === "operating" ? filter : "all",
+            analysis: selected,
+        })
             .then((list) => {
                 if (cancelled) return;
                 setPrograms(list);
@@ -68,7 +81,7 @@ export default function SupportContainer() {
         return () => {
             cancelled = true;
         };
-    }, [keyword, scope, selected, reloadKey]);
+    }, [keyword, filter, selected, reloadKey]);
 
     const hasMore = visibleCount < programs.length;
 
@@ -107,8 +120,17 @@ export default function SupportContainer() {
     };
 
 
+    const changeSort = (next: SortOrder) => {
+        setSort(next);
+        setVisibleCount(PAGE_SIZE);
+    };
+
+    const sorted = sort === "new"
+        ? [...programs].sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? ""))
+        : programs;
+
     const columns: SupportProgram[][] = [[], [], []];
-    programs.slice(0, visibleCount).forEach((p, i) => columns[i % 3].push(p));
+    sorted.slice(0, visibleCount).forEach((p, i) => columns[i % 3].push(p));
 
     return (
         <div className="relative min-h-screen overflow-hidden bg-white px-[5%]">
@@ -121,10 +143,9 @@ export default function SupportContainer() {
                 <div className="mt-15 flex justify-center">
                     <SearchBar
                         key={searchKey}
-                        onSearch={(k, s) => {
-                            setKeyword(k);
-                            setScope(s);
-                        }}
+                        filter={filter}
+                        onFilterChange={setFilter}
+                        onSearch={setKeyword}
                     />
                 </div>
 
@@ -175,6 +196,21 @@ export default function SupportContainer() {
                                     <b className="font-bold text-sub-700">{programs.length}건</b>이 조회되었습니다
                                 </p>
                             )}
+                            <div className="mb-10 flex justify-end gap-2">
+                                {SORTS.map(({ value, label }) => (
+                                    <button
+                                        key={value}
+                                        type="button"
+                                        aria-pressed={sort === value}
+                                        onClick={() => changeSort(value)}
+                                        className={`rounded-full px-5 py-2.5 text-[17px] font-semibold transition ${
+                                            sort === value ? "bg-main-dark text-white" : "border border-line bg-white text-ink-400 hover:bg-surface"
+                                        }`}
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
                             <div className="grid grid-cols-3 gap-x-20">
                                 {columns.map((col, c) => (
                                     <div key={c} className={`flex flex-col gap-20 ${c === 1 ? "pt-40" : ""}`}>

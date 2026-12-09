@@ -89,7 +89,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     });
     const body = await res.json().catch(() => null);
     if (!res.ok || body?.success === false) {
-        throw new SubscriptionError(res.status, body?.message ?? "요청을 처리하지 못했어요.");
+        // FastAPI HTTPException은 안내 문구를 detail 로 보내요
+        const detail = typeof body?.detail === "string" ? body.detail : undefined;
+        throw new SubscriptionError(res.status, body?.message ?? detail ?? "요청을 처리하지 못했어요.");
     }
     return body?.data as T;
 }
@@ -129,9 +131,14 @@ export async function subscribe(method: PaymentMethod): Promise<MySubscription> 
     return getMySubscription();
 }
 
-/** 구독 해지 신청 (이용 종료일까지는 계속 사용) */
-export async function cancelSubscription(): Promise<Subscription | null> {
-    return toSubscription(await request<Raw>("/subscriptions/me/cancel", { method: "POST" }));
+/** 구독 해지 인증번호 메일 보내기 (소셜 로그인 회원용, 5분 유효) */
+export async function sendCancelCode(): Promise<void> {
+    await request<null>("/subscriptions/me/cancel/code", { method: "POST" });
+}
+
+/** 본인 확인 후 구독 해지 신청 (일반 회원은 password, 소셜 회원은 메일로 받은 code / 이용 종료일까지는 계속 사용) */
+export async function cancelSubscription(body: { password?: string; code?: string }): Promise<Subscription | null> {
+    return toSubscription(await request<Raw>("/subscriptions/me/cancel", { method: "POST", body: JSON.stringify(body) }));
 }
 
 // ---------- 화면용 도우미 ----------
