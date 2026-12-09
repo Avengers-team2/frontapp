@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
     bookmarkKey, getMyAnalyses, getMyBookmarkKeys, LoginRequiredError, MyAnalysisOption,
-    searchPrograms, SearchFilter, SUPPORT_BOOKMARKS_QUERY_KEY, SupportProgram, toggleSupportBookmark,
+    BusinessStage, searchPrograms, SearchScope, SUPPORT_BOOKMARKS_QUERY_KEY, SupportProgram, toggleSupportBookmark,
 } from "@/api/support/support.api";
 import { useQueryClient } from "@tanstack/react-query";
 import AnalysisFilter from "./AnalysisFilter";
@@ -32,7 +32,8 @@ export default function SupportContainer() {
     const [searchKey, setSearchKey] = useState(0);
     const [reloadKey, setReloadKey] = useState(0);
     const [sort, setSort] = useState<SortOrder>("deadline");
-    const [filter, setFilter] = useState<SearchFilter>("all");
+    const [scopes, setScopes] = useState<SearchScope[]>([]);
+    const [stages, setStages] = useState<BusinessStage[]>([]);
     const visited = useRef(false);
     const sentinelRef = useRef<HTMLDivElement>(null);
     const queryClient = useQueryClient();
@@ -41,7 +42,8 @@ export default function SupportContainer() {
         setKeyword("");
         setSelected(null);
         setSort("deadline");
-        setFilter("all");
+        setScopes([]);
+        setStages([]);
         setSearchKey((k) => k + 1);
     };
 
@@ -65,12 +67,7 @@ export default function SupportContainer() {
         let cancelled = false;
         setLoading(true);
         setError("");
-        searchPrograms({
-            keyword,
-            scope: filter === "title" || filter === "organization" ? filter : "all",
-            stage: filter === "preparing" || filter === "operating" ? filter : "all",
-            analysis: selected,
-        })
+        searchPrograms({ keyword, scopes, stages, analysis: selected })
             .then((list) => {
                 if (cancelled) return;
                 setPrograms(list);
@@ -81,7 +78,7 @@ export default function SupportContainer() {
         return () => {
             cancelled = true;
         };
-    }, [keyword, filter, selected, reloadKey]);
+    }, [keyword, scopes, stages, selected, reloadKey]);
 
     const hasMore = visibleCount < programs.length;
 
@@ -143,8 +140,10 @@ export default function SupportContainer() {
                 <div className="mt-15 flex justify-center">
                     <SearchBar
                         key={searchKey}
-                        filter={filter}
-                        onFilterChange={setFilter}
+                        scopes={scopes}
+                        stages={stages}
+                        onScopesChange={setScopes}
+                        onStagesChange={setStages}
                         onSearch={setKeyword}
                     />
                 </div>
