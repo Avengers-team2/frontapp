@@ -2,43 +2,58 @@
 
 import { ChevronDown, Search, X } from "lucide-react";
 import { useState } from "react";
-import type { SearchScope } from "@/api/support/support.api";
+import type { BusinessStage } from "@/api/support/support.api";
 
-const SCOPES: { value: SearchScope; label: string }[] = [
-    { value: "all", label: "전체" },
-    { value: "title", label: "공고명" },
-    { value: "organization", label: "기관명" },
+const STAGES: { value: BusinessStage; label: string }[] = [
+    { value: "all", label: "전체 대상" },
+    { value: "preparing", label: "예비창업자" },
+    { value: "operating", label: "창업자" },
 ];
 
-type SearchBarProps = {
-    onSearch: (keyword: string, scope: SearchScope) => void;
+type DropdownProps<T extends string> = {
+    value: T;
+    options: { value: T; label: string }[];
+    onChange: (value: T) => void;
+    label: string;
+    width: string;
 };
 
-export default function SearchBar({ onSearch }: SearchBarProps) {
+function Dropdown<T extends string>({ value, options, onChange, label, width }: DropdownProps<T>) {
+    return (
+        <div className="relative shrink-0">
+            <select
+                value={value}
+                onChange={(e) => onChange(e.target.value as T)}
+                aria-label={label}
+                className={`h-15 ${width} appearance-none rounded-full border-[1.5px] border-[#CFE9E4] bg-white pl-6 pr-10 text-[17px] text-ink-700 focus:border-sub focus:outline-none`}
+            >
+                {options.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+            </select>
+            <ChevronDown aria-hidden className="pointer-events-none absolute right-5 top-1/2 size-5 -translate-y-1/2 text-ink-700" />
+        </div>
+    );
+}
+
+type SearchBarProps = {
+    stage: BusinessStage;
+    onStageChange: (stage: BusinessStage) => void;
+    onSearch: (keyword: string) => void;
+};
+
+export default function SearchBar({ stage, onStageChange, onSearch }: SearchBarProps) {
     const [keyword, setKeyword] = useState("");
-    const [scope, setScope] = useState<SearchScope>("all");
 
     return (
         <form
             onSubmit={(e) => {
                 e.preventDefault();
-                onSearch(keyword.trim(), scope);
+                onSearch(keyword.trim());
             }}
             className="flex w-full max-w-240 items-center gap-4"
         >
-            <div className="relative">
-                <select
-                    value={scope}
-                    onChange={(e) => setScope(e.target.value as SearchScope)}
-                    aria-label="검색 범위"
-                    className="h-15 w-34 appearance-none rounded-full border-[1.5px] border-[#CFE9E4] bg-white pl-6 pr-10 text-[17px] text-ink-700 focus:border-sub focus:outline-none"
-                >
-                    {SCOPES.map((s) => (
-                        <option key={s.value} value={s.value}>{s.label}</option>
-                    ))}
-                </select>
-                <ChevronDown aria-hidden className="pointer-events-none absolute right-5 top-1/2 size-5 -translate-y-1/2 text-ink-700" />
-            </div>
+            <Dropdown value={stage} options={STAGES} onChange={onStageChange} label="지원 대상" width="w-40" />
 
             <div className="flex h-15 flex-1 items-center rounded-full border-[1.5px] border-[#CFE9E4] bg-white pl-7 pr-2 shadow-[0px_4px_14px_0px_rgba(43,179,163,0.08)] focus-within:border-sub">
                 <input
@@ -54,7 +69,7 @@ export default function SearchBar({ onSearch }: SearchBarProps) {
                         aria-label="검색어 지우기"
                         onClick={() => {
                             setKeyword("");
-                            onSearch("", scope);
+                            onSearch("");
                         }}
                         className="mr-2 flex size-9 shrink-0 items-center justify-center rounded-full text-ink-400 hover:bg-line-light hover:text-ink-700"
                     >

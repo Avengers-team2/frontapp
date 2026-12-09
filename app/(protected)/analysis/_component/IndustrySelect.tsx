@@ -1,9 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type WheelEvent } from "react";
 import { INDUSTRY_TREE } from "./analysis.data";
 
 type IndustryValue = { code: string; name: string };
+
+const keepWheelInList = (e: WheelEvent<HTMLUListElement>) => {
+    const el = e.currentTarget;
+    const canScroll = e.deltaY > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0;
+    if (canScroll) e.stopPropagation();
+};
+
 type IndustrySelectProps = {
     value: IndustryValue;
     invalid?: boolean;
@@ -74,7 +81,7 @@ export default function IndustrySelect({ value, invalid, onChange }: IndustrySel
                 {columns.map((col, i) => (
                     <div key={col.title} className={`min-h-[260px] ${i > 0 ? "border-l border-line" : ""}`}>
                         <p className="border-b border-line px-6 py-4 text-[16px] font-semibold text-ink-700">{col.title}</p>
-                        <ul className="max-h-[320px] overflow-y-auto py-2">
+                        <ul onWheel={keepWheelInList} className="max-h-[320px] overflow-y-auto py-2">
                             {col.items.map((item) => {
                                 const selected = col.selected === item;
                                 return (
