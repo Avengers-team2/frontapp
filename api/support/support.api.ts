@@ -34,11 +34,9 @@ type MyAnalysisResponse = {
     summary: string;
 };
 
-export type SearchScope = "all" | "title" | "organization";
+export type SearchScope = "title" | "organization";
 
-export type BusinessStage = "all" | "preparing" | "operating";
-
-export type SearchFilter = "all" | "title" | "organization" | "preparing" | "operating";
+export type BusinessStage = "preparing" | "operating";
 
 export type MyAnalysisOption = {
     inputId: number;
@@ -48,8 +46,8 @@ export type MyAnalysisOption = {
 
 export type ProgramSearchParams = {
     keyword: string;
-    scope?: SearchScope;
-    stage?: BusinessStage;
+    scopes?: SearchScope[];
+    stages?: BusinessStage[];
     analysis?: MyAnalysisOption | null;
 };
 
@@ -70,10 +68,10 @@ const toProgram = (p: SupportProgramResponse): SupportProgram => ({
     matched: p.matched,
 });
 
-export async function searchPrograms({ keyword, scope = "all", stage = "all", analysis }: ProgramSearchParams): Promise<SupportProgram[]> {
+export async function searchPrograms({ keyword, scopes = [], stages = [], analysis }: ProgramSearchParams): Promise<SupportProgram[]> {
     const query = new URLSearchParams({ keyword });
-    if (scope !== "all") query.set("scope", scope);
-    if (stage !== "all") query.set("stage", stage);
+    scopes.forEach((scope) => query.append("scope", scope));
+    if (stages.length === 1) query.set("stage", stages[0]);
     if (analysis) query.set("input_id", String(analysis.inputId));
     const res = await fetch(`${BASE_URL}/support?${query.toString()}`, { credentials: "include" });
     if (res.status === 401) throw new Error("내 분석결과로 보려면 로그인이 필요해요.");
