@@ -13,6 +13,7 @@ import { useForm, useWatch } from "react-hook-form";
 import PostEditorToolbar from "./PostEditorToolbar";
 import { collectImageUrls, isHtmlContent, legacyToHtml, POST_CONTENT_CLASS, postStarterKit } from "./postEditor";
 import { PostEditorImage } from "./PostEditorImage";
+import PostImageEditModal from "./PostImageEditModal";
 
 interface PostFormProps {
     mode: "create" | "edit";
@@ -60,8 +61,44 @@ export default function PostForm({mode, params}: PostFormProps) {
         if (ed.getText().trim().length > 0 || collectImageUrls(ed).length > 0) setContentError(false);
     }
 
+    // ===== 사진 편집 (본문 사진의 편집 버튼 → 편집 팝업 → 새로 올려서 교체) =====
+    // 편집할 사진: 팝업에 띄울 임시 주소(preview) + 편집 후 본문 사진 주소를 바꾸는 함수(replace)
+    const [editTarget, setEditTarget] = useState<{ preview: string; replace: (newSrc: string) => void } | null>(null);
+    // 이번에 올린 사진의 원본 파일 (S3 주소 → 파일). 있으면 S3에서 다시 받지 않고 이걸로 편집
+    const localFilesRef = useRef(new Map<string, File>());
+
+    // 1) 이번에 올린 사진이면 원본 파일로, 아니면 S3 주소에서 사진을 받아서
+    // 2) 내 컴퓨터 임시 주소를 만들어 편집 팝업 열기
+    const openImageEdit = async (src: string, replace: (newSrc: string) => void) => {
+        try {
+            let blob: Blob | undefined = localFilesRef.current.get(src);
+            if (!blob) {
+                const response = await fetch(src);
+                if (!response.ok) throw new Error();
+                blob = await response.blob();
+            }
+            setEditTarget({ preview: URL.createObjectURL(blob), replace });
+        } catch {
+            window.alert("이 사진은 불러오지 못해서 편집할 수 없어요. 사진을 빼고 다시 올려 주세요.");
+        }
+    }
+
+    const closeImageEdit = () => {
+        if (editTarget) URL.revokeObjectURL(editTarget.preview); // 임시 주소 정리
+        setEditTarget(null);
+    }
+
+    // 편집 팝업 "적용" → 편집한 사진을 S3에 새로 올리고 본문 사진 주소를 바꿈 (예전 S3 파일은 그대로 둠)
+    const handleImageEditApply = async (file: File) => {
+        if (!editTarget) return;
+        const url = await uploadOne(file);
+        localFilesRef.current.set(url, file);
+        editTarget.replace(url);
+        closeImageEdit();
+    }
+
     const editor = useEditor({
-        extensions: [postStarterKit, PostEditorImage], // 사진에 X(빼기) 버튼
+        extensions: [postStarterKit, PostEditorImage.configure({ onEdit: (src, replace) => { openImageEdit(src, replace); } })], // 사진에 편집·X(빼기) 버튼
         content: "",
         immediatelyRender: false, // Next.js 서버 렌더링과 어긋나지 않게
         editorProps: {
@@ -208,6 +245,11 @@ export default function PostForm({mode, params}: PostFormProps) {
         const results = await Promise.allSettled(targets.map(uploadOne));
         setUploadingCount(0);
 
+        // 올린 사진의 원본 파일 기억해 두기 (편집할 때 씀)
+        results.forEach((r, i) => {
+            if (r.status === "fulfilled") localFilesRef.current.set(r.value, targets[i]);
+        });
+
         const uploaded = results
             .filter((r): r is PromiseFulfilledResult<string> => r.status === "fulfilled")
             .map((r) => r.value);
@@ -287,6 +329,9 @@ export default function PostForm({mode, params}: PostFormProps) {
                             onImage={handleImageClick}
                         />
                         <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleImageChange} className="hidden" />
+                        {editTarget && (
+                            <PostImageEditModal imageSrc={editTarget.preview} onApply={handleImageEditApply} onClose={closeImageEdit} />
+                        )}
                         <div className="relative flex-1">
                             {isEmpty && (
                                 <p className="pointer-events-none absolute left-5 top-5 text-lg text-[#9AA4B2]">내용을 입력하세요.</p>
