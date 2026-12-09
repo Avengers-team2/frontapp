@@ -18,6 +18,7 @@ const CHECKLIST = [
 const FILES = [
     { href: "/report-job/startfit_plan_template.docx", name: "StartFit_사업계획서_양식.docx", label: "빈 양식 내려받기", sub: "DOCX · 장별 표 · 계산식 · AI 검토 포인트" },
     { href: "/report-job/startfit_plan_example.pdf", name: "StartFit_사업계획서_작성예시.pdf", label: "작성 예시 보기", sub: "PDF · 모아키친 생면 파스타 예시" },
+    { href: "/report-job/startfit_plan_example.docx", name: "StartFit_사업계획서_작성예시.docx", label: "작성 예시 내려받기 (Word)", sub: "DOCX · 같은 예시를 Word에서 열어 보고 고칠 수 있어요", wide: true },
 ];
 
 export default function PlanGuideModal({ onClose }: Props) {
@@ -69,7 +70,7 @@ export default function PlanGuideModal({ onClose }: Props) {
                             key={file.href}
                             href={file.href}
                             download={file.name}
-                            className="group flex items-center justify-between h-[66px] px-[18px] rounded-[10px] border border-[#e3e8ef] bg-white shadow-[0_4px_14px_rgba(11,27,51,0.05)] transition-colors hover:bg-[#f7f9fb]"
+                            className={`group flex items-center justify-between h-[66px] px-[18px] rounded-[10px] border border-[#e3e8ef] bg-white shadow-[0_4px_14px_rgba(11,27,51,0.05)] transition-colors hover:bg-[#f7f9fb] ${"wide" in file && file.wide ? "col-span-2" : ""}`}
                         >
                             <div>
                                 <p className="text-[14px] font-semibold leading-[1.5] text-[#111]">{file.label}</p>
