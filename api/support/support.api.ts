@@ -11,6 +11,7 @@ export type SupportProgram = {
     tags: string[];
     detailUrl: string | null;
     matched: boolean;
+    matchReasons: string[];
 };
 
 type SupportProgramResponse = {
@@ -26,6 +27,7 @@ type SupportProgramResponse = {
     tags: string[];
     detail_url: string | null;
     matched: boolean;
+    match_reasons?: string[];
 };
 
 type MyAnalysisResponse = {
@@ -66,6 +68,7 @@ const toProgram = (p: SupportProgramResponse): SupportProgram => ({
     tags: p.tags,
     detailUrl: p.detail_url,
     matched: p.matched,
+    matchReasons: p.match_reasons ?? [],
 });
 
 export async function searchPrograms({ keyword, scopes = [], stages = [], analysis }: ProgramSearchParams): Promise<SupportProgram[]> {
