@@ -1,12 +1,12 @@
 import { ApiResponseDTO } from "@/types/common/common.type";
 
 // 알림 한 줄 (GET /notifications 의 data.items)
-export type NotificationKind = "COMMENT" | "REPLY" | "LIKE";
+export type NotificationKind = "COMMENT" | "REPLY" | "LIKE" | "SUPPORT_NEW";
 
 export interface NotificationItem {
     notificationId: number;
     kind: NotificationKind;
-    postId: number;
+    postId: number; // 지원사업 알림(SUPPORT_NEW)이면 분석 번호(input_id)
     postTitle: string;
     count: number;
     isRead: boolean;
