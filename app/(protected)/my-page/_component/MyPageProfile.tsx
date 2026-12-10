@@ -23,6 +23,7 @@ export default function MyPageProfile() {
     const { data: myPosts } = useQuery({
         queryKey: ["myPostsCount"],
         queryFn: () => getMyPostsApi(1, 1),
+        staleTime: 0, // 글쓰기는 게시판에서 하므로 들어올 때마다 새로 불러오기
     });
     const myPostCount = myPosts?.data?.total_count ?? 0;
 
