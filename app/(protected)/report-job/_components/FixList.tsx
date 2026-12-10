@@ -11,11 +11,12 @@ const TAG: Record<FixTag, { label: string; color: string; bg: string }> = {
 
 type Props = {
     fixes: FixItem[];
+    noticeCount?: number; // 위쪽 "보완하면 좋은 내용" 건수 (같은 내용은 이 목록에서 뺀다)
     compareCount?: number; // 상권 비교 탭 배지 숫자
     onOpenCompare?: () => void;
 };
 
-export default function FixList({ fixes, compareCount = 0, onOpenCompare }: Props) {
+export default function FixList({ fixes, noticeCount = 0, compareCount = 0, onOpenCompare }: Props) {
     const { ref, inView } = useInView<HTMLOListElement>(0.05);
 
     return (
@@ -28,6 +29,12 @@ export default function FixList({ fixes, compareCount = 0, onOpenCompare }: Prop
                         상권 비교 {compareCount}개
                     </button>{" "}
                     항목도 확인해 주세요.
+                </p>
+            )}
+
+            {fixes.length === 0 && noticeCount > 0 && (
+                <p className="mt-[20px] text-[17px] leading-[1.55] text-[#6b6b6b] break-keep">
+                    더 보완할 점은 위의 &apos;보완하면 좋은 내용&apos;에서 확인해 주세요.
                 </p>
             )}
 
