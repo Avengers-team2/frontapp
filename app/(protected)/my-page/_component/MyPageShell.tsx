@@ -11,7 +11,7 @@ interface MyPageShellProps {
 export default function MyPageShell({children, activeHref}: MyPageShellProps) {
     return (
         <main className="mx-auto w-[90%] max-w-[1440px] pb-30 pt-43">
-            <section className="border-b border-ink-900 pb-17">
+            <section className="border-b border-ink-900 pb-27.5">
                 <h1 className="mt-3 text-5xl font-bold leading-[1.3] text-ink-900">마이페이지</h1>
             </section>
 

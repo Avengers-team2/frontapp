@@ -74,9 +74,8 @@ export default function PostListContainer() {
     return (
         <main className="mx-auto w-[90%] max-w-[1440px] pb-50 pt-43">
             {/* 제목 영역 */}
-            <section className="border-b border-ink-900 pb-7.5">
+            <section className="border-b border-ink-900 pb-27.5">
                 <h1 className="mt-3 text-5xl font-bold leading-[1.3] text-ink-900">게시판</h1>
-                <p className="mt-3 text-[19px] text-ink-400">창업을 준비하는 분, 가게를 운영하는 사장님이 경험을 나누는 곳이에요.</p>
             </section>
 
             {/* 분류 탭 + 검색 / 정렬 / 글쓰기 */}
