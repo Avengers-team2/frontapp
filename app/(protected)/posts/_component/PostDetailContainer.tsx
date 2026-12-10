@@ -130,7 +130,7 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
         }
     }
 
-    const pillClass = "flex items-center gap-1.5 whitespace-pre rounded-full border border-line bg-white px-5 py-3 text-[15px] font-semibold text-ink-700 shadow-[0px_4px_14px_0px_rgba(11,27,51,0.05)] transition-colors hover:bg-surface";
+    const pillClass = "flex items-center gap-1 whitespace-pre rounded-full border border-line bg-white px-3.5 py-2 text-[13px] font-semibold text-ink-700 shadow-[0px_4px_14px_0px_rgba(11,27,51,0.05)] transition-colors hover:bg-surface";
 
     return (
         <main className="mx-auto w-[90%] max-w-360 pb-50 pt-20">
@@ -167,8 +167,8 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
                     </div>
                 )}
 
-                {/* 공감 / 북마크 / 공유 */}
-                <div className="mt-6.75 flex items-center gap-2.75">
+                {/* 공감 / 북마크 / 공유 (오른쪽 정렬, 아래에 댓글과 나누는 선) */}
+                <div className="mt-6.75 flex items-center justify-end gap-2 border-b border-[#CFE9E4] pb-6">
                     <LikeButton
                         likeCount={post.post_like_count}
                         isLiked={post.is_liked}
@@ -176,11 +176,11 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
                         onLike={handleLikeClick}
                     />
                     <button type="button" onClick={handleBookmarkClick} disabled={bookmarkMutation.isPending} className={pillClass}>
-                        <Bookmark className={`size-4.5 ${post.is_bookmarked ? "fill-main text-main" : ""}`} />
+                        <Bookmark className={`size-4 ${post.is_bookmarked ? "fill-main text-main" : ""}`} />
                         {post.is_bookmarked ? "북마크됨" : "북마크"}
                     </button>
                     <button type="button" onClick={handleShareClick} className={pillClass}>
-                        <Send className="size-4.5" />
+                        <Send className="size-4" />
                         {copied ? "링크 복사됨" : "공유"}
                     </button>
                 </div>

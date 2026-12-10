@@ -14,9 +14,9 @@ export default function LikeButton({likeCount, isLiked, disabled, onLike}: LikeB
             type="button"
             onClick={onLike}
             disabled={disabled}
-            className="flex items-center gap-1.5 whitespace-pre rounded-full border border-line bg-white px-5 py-3 text-[15px] font-semibold text-ink-700 shadow-[0px_4px_14px_0px_rgba(11,27,51,0.05)] transition-colors hover:bg-surface"
+            className="flex items-center gap-1 whitespace-pre rounded-full border border-line bg-white px-3.5 py-2 text-[13px] font-semibold text-ink-700 shadow-[0px_4px_14px_0px_rgba(11,27,51,0.05)] transition-colors hover:bg-surface"
         >
-            <Heart className={`size-4.5 ${isLiked ? "fill-danger text-danger" : ""}`} />
+            <Heart className={`size-4 ${isLiked ? "fill-danger text-danger" : ""}`} />
             {`공감 ${likeCount ?? 0}`}
         </button>
     );
