@@ -12,7 +12,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Editor, EditorContent, useEditor } from "@tiptap/react";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useRef, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { FieldErrors, useForm, useWatch } from "react-hook-form";
 import PostEditorToolbar from "./PostEditorToolbar";
 import { collectImageUrls, isHtmlContent, legacyToHtml, POST_CONTENT_CLASS, postStarterKit } from "./postEditor";
 import { PostEditorImage } from "./PostEditorImage";
@@ -50,7 +50,16 @@ export default function PostForm({mode, params}: PostFormProps) {
         formState: {
             isSubmitting, errors
         }
-    } = useForm<PostCreateRequest>({mode: "onChange"})
+    } = useForm<PostCreateRequest>({mode: "onChange", shouldFocusError: false}) // 입력 안 한 곳으로 이동은 handleInvalid에서 직접 함
+
+    // ===== 입력 안 한 곳으로 스크롤 =====
+    const categoryRef = useRef<HTMLDivElement | null>(null); // 주제 영역
+    const contentRef = useRef<HTMLDivElement | null>(null);  // 내용 영역
+
+    // 화면 가운데로 부드럽게 스크롤 (위쪽 고정 메뉴에 가리지 않게 center)
+    const scrollToField = (el: HTMLElement | null) => {
+        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
 
     // 수정 모드: 기존 글 불러오기 (상세와 같은 queryKey → 캐시가 있으면 재사용)
     const { data: detail, isLoading } = useQuery({
@@ -163,11 +172,24 @@ export default function PostForm({mode, params}: PostFormProps) {
         onError: (err) => console.error(err.message)
     });
 
+    // 등록 클릭 시 주제·제목 중 입력 안 한 게 있으면 → 1) 위에서부터 첫 번째 빈 곳 찾기 2) 그 자리로 스크롤 (제목이면 커서도 넣기)
+    const handleInvalid = (formErrors: FieldErrors<PostCreateRequest>) => {
+        if (formErrors.post_category) {
+            scrollToField(categoryRef.current);
+        } else if (formErrors.post_title) {
+            const titleInput = document.querySelector<HTMLInputElement>('input[name="post_title"]');
+            scrollToField(titleInput);
+            titleInput?.focus({ preventScroll: true }); // 커서만 넣고 스크롤은 위에서 부드럽게
+        }
+    }
+
     const onSubmit = async (body: PostCreateRequest) => {
         if (!editor) return;
         const urls = collectImageUrls(editor);
         if (editor.getText().trim().length === 0 && urls.length === 0) {
             setContentError(true);
+            scrollToField(contentRef.current); // 내용이 비어 있으면 내용 칸으로 스크롤 + 커서 넣기
+            editor.commands.focus(null, { scrollIntoView: false });
             return;
         }
         if (editor.getText().length > MAX_CONTENT) {
@@ -332,9 +354,9 @@ export default function PostForm({mode, params}: PostFormProps) {
                 <h1 className="mt-3 text-5xl font-bold leading-[1.3] text-ink-900">{isEdit ? "글 수정" : "글쓰기"}</h1>
             </section>
 
-            <form onSubmit={handleSubmit(onSubmit)} className="mt-14.5 flex flex-col gap-7.25 rounded-[20px] bg-white p-10">
+            <form onSubmit={handleSubmit(onSubmit, handleInvalid)} className="mt-14.5 flex flex-col gap-7.25 rounded-[20px] bg-white p-10">
                 {/* 주제 */}
-                <div>
+                <div ref={categoryRef}>
                     <p className={labelClass}>주제 {required}</p>
                     <input type="hidden" {...register("post_category", { required: true })} />
                     <div className="mt-2.75 flex flex-wrap items-center gap-2.25">
@@ -373,7 +395,7 @@ export default function PostForm({mode, params}: PostFormProps) {
                 </label>
 
                 {/* 내용 (서식 버튼이 있어서 label 대신 div) */}
-                <div>
+                <div ref={contentRef}>
                     <p className={labelClass}>내용 {required}</p>
                     <div className="mt-2.75 flex min-h-106.5 flex-col overflow-hidden rounded-xl border border-[#CFE9E4] bg-white focus-within:border-sub">
                         <PostEditorToolbar
