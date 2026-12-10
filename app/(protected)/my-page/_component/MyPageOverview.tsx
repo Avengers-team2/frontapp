@@ -73,6 +73,7 @@ export default function MyPageOverview() {
     const analysesQuery = useQuery({
         queryKey: [MY_SAVED_ANALYSES_QUERY_KEY],
         queryFn: getMySavedAnalysesApi,
+        staleTime: 0, // 분석 저장은 결과 화면에서 하므로 들어올 때마다 새로 불러오기
     });
     const analyses = (analysesQuery.data?.data ?? []).slice(0, PREVIEW_SIZE);
 
@@ -88,6 +89,7 @@ export default function MyPageOverview() {
     const postsQuery = useQuery({
         queryKey: ["myPostsPreview"],
         queryFn: () => getMyPostsApi(1, PREVIEW_SIZE),
+        staleTime: 0, // 글쓰기는 게시판에서 하므로 들어올 때마다 새로 불러오기
     });
     const posts = postsQuery.data?.data?.items ?? [];
 
@@ -95,6 +97,7 @@ export default function MyPageOverview() {
     const reportsQuery = useQuery({
         queryKey: ["myReportJobsPreview"],
         queryFn: () => getMyReportJobsApi(1, PREVIEW_SIZE),
+        staleTime: 0, // 기획서 검토는 검토 화면에서 하므로 들어올 때마다 새로 불러오기
     });
     const reports = reportsQuery.data?.data?.items ?? [];
 

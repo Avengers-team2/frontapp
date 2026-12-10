@@ -1,6 +1,6 @@
 "use client"
 
-import { getMyInquiriesApi, getMyInquiryApi } from "@/api/inquiry/inquiry.api";
+import { cancelMyInquiryApi, getMyInquiriesApi, getMyInquiryApi } from "@/api/inquiry/inquiry.api";
 import ErrorComponent from "@/components/common/ErrorComponent";
 import Loading from "@/components/common/Loading";
 import {
@@ -8,11 +8,12 @@ import {
     InquiryStatusLabel,
     InquiryTypeLabel,
 } from "@/types/inquiry/inquiry.type";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Pagination from "../../posts/_component/Pagination";
+import DeleteConfirmModal from "./DeleteConfirmModal";
 import MyPageToast from "./MyPageToast";
 import useToast from "./useToast";
 
@@ -92,6 +93,7 @@ function MyInquiryList() {
                             inquiry={inquiry}
                             open={openId === inquiry.inquiry_id}
                             onToggle={() => setOpenId(openId === inquiry.inquiry_id ? null : inquiry.inquiry_id)}
+                            onCanceled={() => showToast("문의를 취소했어요")}
                         />
                     ))}
                 </ul>
@@ -103,8 +105,26 @@ function MyInquiryList() {
 }
 
 // 문의 한 줄 (펼치면 내 문의 내용 + 답변)
-function InquiryRow({inquiry, open, onToggle}: {inquiry: InquiryListItem; open: boolean; onToggle: () => void}) {
+function InquiryRow({inquiry, open, onToggle, onCanceled}: {inquiry: InquiryListItem; open: boolean; onToggle: () => void; onCanceled: () => void}) {
     const answered = inquiry.inquiry_status === "ANSWERED";
+    const canceled = inquiry.inquiry_status === "CANCELED";
+    const queryClient = useQueryClient();
+    const [confirmOpen, setConfirmOpen] = useState(false);
+
+    // 문의 취소 → 1) 취소 API 2) 목록·상세 다시 불러오기 3) 팝업 닫고 알림
+    const cancelMutation = useMutation({
+        mutationFn: () => cancelMyInquiryApi(inquiry.inquiry_id),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: [MY_INQUIRIES_KEY] });
+            setConfirmOpen(false);
+            onCanceled();
+        },
+        onError: (err) => {
+            setConfirmOpen(false);
+            window.alert(err.message);
+            queryClient.invalidateQueries({ queryKey: [MY_INQUIRIES_KEY] }); // 그 사이 답변이 달렸을 수 있어서 최신 상태로
+        },
+    });
 
     // 펼쳤을 때만 상세(답변 포함)를 불러옴
     const { data, isLoading, error } = useQuery({
@@ -126,7 +146,7 @@ function InquiryRow({inquiry, open, onToggle}: {inquiry: InquiryListItem; open: 
                 <span className="flex shrink-0 items-center gap-4">
                     <span
                         className={`rounded-full px-3 py-1 text-sm font-bold ${
-                            answered ? "bg-sub-50 text-sub-700" : "bg-[#FEF3C7] text-[#B45309]"
+                            answered ? "bg-sub-50 text-sub-700" : canceled ? "bg-surface text-ink-400" : "bg-[#FEF3C7] text-[#B45309]"
                         }`}
                     >
                         {InquiryStatusLabel[inquiry.inquiry_status]}
@@ -154,13 +174,35 @@ function InquiryRow({inquiry, open, onToggle}: {inquiry: InquiryListItem; open: 
                                         </p>
                                         <p className="mt-2 whitespace-pre-wrap text-base leading-[1.7] text-ink-900">{detail.inquiry_answer}</p>
                                     </>
+                                ) : canceled ? (
+                                    <p className="text-base text-ink-300">취소한 문의예요.</p>
                                 ) : (
-                                    <p className="text-base text-ink-300">아직 답변을 준비하고 있어요.</p>
+                                    <div className="flex items-center justify-between gap-4">
+                                        <p className="text-base text-ink-300">아직 답변을 준비하고 있어요.</p>
+                                        <button
+                                            type="button"
+                                            onClick={() => setConfirmOpen(true)}
+                                            className="shrink-0 rounded-full border border-line bg-white px-4.5 py-2 text-base font-semibold text-ink-500 hover:border-danger hover:text-danger"
+                                        >
+                                            문의 취소
+                                        </button>
+                                    </div>
                                 )}
                             </div>
                         </>
                     )}
                 </div>
+            )}
+
+            {confirmOpen && (
+                <DeleteConfirmModal
+                    title="문의를 취소할까요?"
+                    cancelLabel="닫기"
+                    confirmLabel="문의 취소"
+                    isPending={cancelMutation.isPending}
+                    onCancel={() => setConfirmOpen(false)}
+                    onConfirm={() => cancelMutation.mutate()}
+                />
             )}
         </li>
     );

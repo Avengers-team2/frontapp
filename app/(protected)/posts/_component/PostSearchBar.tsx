@@ -1,10 +1,13 @@
 "use client"
 
+import { getMySanctionApi } from "@/api/sanction/sanction.api";
 import { PostSort, PostSortLabel } from "@/enums/post.enum";
 import useAuthStore from "@/stores/useAuthStore";
+import { MySanction } from "@/types/sanction/sanction.type";
 import { ChevronDown, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { SubmitEvent, useState } from "react";
+import SuspensionModal from "./SuspensionModal";
 
 interface PostSearchBarProps {
     keyword: string;
@@ -19,8 +22,18 @@ export default function PostSearchBar({keyword, sort, onKeywordChange, onSortCha
     const router = useRouter()
     const user = useAuthStore((state) => state.user);
 
+    // 정지 중이면 팝업에 보여 줄 정지 정보 (null이면 팝업 닫힘)
+    const [sanction, setSanction] = useState<MySanction | null>(null);
+
     // 입력 중인 검색어 (엔터 전까지는 목록에 반영 안 함)
     const [input, setInput] = useState(keyword);
+
+    // 바깥에서 keyword가 바뀌면(카테고리 클릭으로 초기화 등) 입력창도 맞춰 줌
+    const [prevKeyword, setPrevKeyword] = useState(keyword);
+    if (keyword !== prevKeyword) {
+        setPrevKeyword(keyword);
+        setInput(keyword);
+    }
 
     // 엔터 → 검색
     const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
@@ -28,9 +41,16 @@ export default function PostSearchBar({keyword, sort, onKeywordChange, onSortCha
         onKeywordChange(input.trim());
     }
 
-    // 글쓰기 버튼 클릭 → 로그인했으면 작성 페이지, 안 했으면 로그인 화면
-    const handleWriteClick = () => {
+    // 글쓰기 버튼 클릭 → 로그인 안 했으면 로그인 화면, 정지 중이면 팝업, 아니면 작성 페이지
+    // (정지 확인이 실패하면 그냥 이동. 등록할 때 백엔드가 한 번 더 막음)
+    const handleWriteClick = async () => {
         if (!user) return router.push("/login");
+        try {
+            const { data } = await getMySanctionApi();
+            if (data?.is_suspended) return setSanction(data);
+        } catch {
+            // 확인 실패 시 그대로 이동
+        }
         router.push("/posts/write")
     }
 
@@ -68,6 +88,8 @@ export default function PostSearchBar({keyword, sort, onKeywordChange, onSortCha
             >
                 글쓰기
             </button>
+
+            {sanction && <SuspensionModal sanction={sanction} onClose={() => setSanction(null)} />}
         </div>
     );
 }

@@ -267,7 +267,7 @@ export default function AdminSanctionDetail({ params }: { params: Promise<{ id: 
                                 <td className={tdClass}>{inquiry.inquiry_title}</td>
                                 <td className={tdClass}>{formatDate(inquiry.inquiry_created_at)}</td>
                                 <td className={tdClass}>
-                                    <StatusBadge tone={inquiry.inquiry_status === "WAITING" ? "yellow" : "green"}>
+                                    <StatusBadge tone={inquiry.inquiry_status === "WAITING" ? "yellow" : inquiry.inquiry_status === "CANCELED" ? "gray" : "green"}>
                                         {InquiryStatusLabel[inquiry.inquiry_status]}
                                     </StatusBadge>
                                 </td>

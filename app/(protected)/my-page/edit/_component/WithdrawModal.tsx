@@ -72,7 +72,7 @@ export default function WithdrawModal({onClose}: WithdrawModalProps) {
     const removedItems = [
         `저장한 분석 결과 ${analysisCount}건`,
         `관심 지원사업 ${bookmarkCount}건 · 마감 알림`,
-        "회원정보 (닉네임 · 사업자 상태)",
+        "회원정보",
     ];
 
     const handleWithdrawClick = () => {

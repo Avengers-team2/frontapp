@@ -98,11 +98,17 @@ export default function ProgramCard({ program, bookmarked, onToggleBookmark }: P
                     <span className="inline-flex h-8.75 min-w-24 items-center justify-center whitespace-nowrap rounded-full bg-white/70 px-3.5 text-[15px] font-semibold text-ink-700">
                         {program.category ?? "기타"}
                     </span>
-                    {program.matched && (
-                        <span className="inline-flex h-8.75 items-center whitespace-nowrap rounded-full bg-main/80 px-3.5 text-[15px] font-semibold text-white">
-                            내 분석 관련
-                        </span>
-                    )}
+                    {program.matched &&
+                        (program.matchReasons.length ? program.matchReasons : ["내 분석 관련"]).map((reason) => (
+                            <span
+                                key={reason}
+                                className={`inline-flex h-8.75 items-center whitespace-nowrap rounded-full px-3.5 text-[15px] font-semibold text-white ${
+                                    reason === "우리 동네" ? "bg-sub-700/85" : "bg-main/80"
+                                }`}
+                            >
+                                {reason}
+                            </span>
+                        ))}
                 </div>
 
                 <ul className="relative flex flex-wrap justify-center gap-x-3 gap-y-1">
