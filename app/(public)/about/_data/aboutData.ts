@@ -63,10 +63,11 @@ export const heroSpots = [
 
 // [TargetRoller] 움직이는 텍스트
 export const targetItems = [
-    { label: "첫 창업을 시작하는 예비 창업자", icon: "/assets/icons/about_icon1.svg" },
-    { label: "이전/확장을 고민하는 사장님", icon: "/assets/icons/about_icon4.svg" },
-    { label: "매출이 떨어져 고민인 사장님", icon: "/assets/icons/about_icon3.svg" },
-    { label: "폐업을 고민하는 사장님", icon: "/assets/icons/about_icon2.svg" },
+    { label: "첫 가게 자리를 찾는 예비 창업자", icon: "/assets/icons/about_icon1.svg" },
+    { label: "사업계획서를 점검받고 싶은 분", icon: "/assets/icons/about_icon3.svg" },
+    { label: "받을 수 있는 지원사업이 궁금한 분", icon: "/assets/icons/about_icon4.svg" },
+    { label: "우리 동네 상권이 궁금한 분", icon: "/assets/icons/about_icon2.svg" },
+    { label: "창업 정보를 나누고 싶은 분", icon: "/assets/icons/about_icon1.svg" },
 ];
 
 // [Analysis] 체크 리스트
@@ -86,25 +87,25 @@ export const inputPoints = [
 // [Situation] 상황별 카드
 export const situations = [
     {
-        tag: "예비 창업자",
+        tag: "자리 찾는 중",
         tagColor: "#2bb3a3",
         title: "이 자리, 계약해도 될까?",
-        points: ["상권 점수와 그 이유", "업종별 폐업률 · 생존율", "임대료 위험 · 지원사업 매칭"],
+        points: ["상권 점수와 그 이유", "예상 매출 · 주 고객층", "여러 상권 한 번에 비교"],
         image: "/assets/icons/situation-store.svg",
     },
     {
-        tag: "매출이 떨어지는 사장님",
+        tag: "계획 세우는 중",
         tagColor: "#2d5fae",
-        title: "원인부터 찾고, 비교분석 해봐요",
-        points: ["매출 변화 · 주변 상권 비교", "유동인구 · 경쟁 · 비용 원인 후보", "영업시간 · 메뉴 개선 시나리오"],
-        image: "/assets/icons/situation-scale.svg",
+        title: "내 계획, 숫자가 맞을까?",
+        points: ["6개 항목 점수와 보완점", "재무 수치 검산", "상권 데이터와 비교"],
+        image: "/assets/icons/situation-panel.svg",
     },
     {
-        tag: "폐업 고민 사장님",
-        tagColor: "#d9573c",
-        title: "버틸지, 정리할지 근거로 판단",
-        points: ["운영 지속 vs 폐업 비교", "손익분기 · 폐업 비용 체크", "재기 · 폐업 지원사업"],
-        image: "/assets/icons/situation-panel.svg",
+        tag: "자금 준비 중",
+        tagColor: "#b7791f",
+        title: "받을 수 있는 지원은?",
+        points: ["내 조건에 맞는 지원사업", "신청 가능 여부 확인", "분석 결과에서 바로 연결"],
+        image: "/assets/icons/situation-scale.svg",
     },
 ];
 

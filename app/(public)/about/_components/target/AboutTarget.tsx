@@ -5,10 +5,11 @@ import { useEffect, useRef, useState } from "react";
 
 // 대상 목록 (기존 aboutData의 문구·아이콘 경로로 바꿔 주세요)
 const TARGETS = [
-    { label: "첫 창업을 시작하는 예비 창업자", icon: "/assets/icons/about_icon1.svg" },
-    { label: "폐업을 고민하는 사장님", icon: "/assets/icons/about_icon2.svg" },
-    { label: "매출이 떨어져 고민인 사장님", icon: "/assets/icons/about_icon3.svg" },
-    { label: "이전/확장을 고민하는 사장님", icon: "/assets/icons/about_icon4.svg" },
+    { label: "첫 가게 자리를 찾는 예비 창업자", icon: "/assets/icons/about_icon1.svg" },
+    { label: "사업계획서를 점검받고 싶은 분", icon: "/assets/icons/about_icon3.svg" },
+    { label: "받을 수 있는 지원사업이 궁금한 분", icon: "/assets/icons/about_icon4.svg" },
+    { label: "우리 동네 상권이 궁금한 분", icon: "/assets/icons/about_icon2.svg" },
+    { label: "창업 정보를 나누고 싶은 분", icon: "/assets/icons/about_icon1.svg" },
 ];
 
 const HEADER_H = 80; // 헤더 높이
@@ -64,7 +65,7 @@ export default function AboutTarget() {
                     을 써요
                 </h2>
                 <p className="mt-[24px] text-[30px] leading-[40px] text-[#5b6b85] text-center">
-                    사업자들의 고민, StartFit이 줄여드립니다.
+                    창업 준비의 고민, StartFit이 줄여드립니다.
                 </p>
 
                 {/* 대상 목록: 활성 항목이 맨 위, 다음 항목들은 아래로 옅어짐 */}
