@@ -32,6 +32,11 @@ export interface MySavedAnalysisItem {
     predicted_sales: number | null;
     predict_quarter: string | null;
     analyzed_at: string | null;
+    // 결과 화면 링크 쿼리용 (area·areaName·industry·industryCode)
+    trdar_cd: string | null;
+    area_name: string | null;
+    industry_code: string | null;
+    industry_name: string | null;
 }
 
 // 저장한 분석 목록 — 로그인한 본인 것만
