@@ -58,6 +58,7 @@ export default function AdminInquiryDetail({ params }: { params: Promise<{ id: s
     if (isError || !inquiry) return <p className="text-sm text-[#E5484D]">{errorText(error)}</p>;
 
     const answered = inquiry.inquiry_status === "ANSWERED";
+    const canceled = inquiry.inquiry_status === "CANCELED"; // 회원이 취소한 문의는 답변 못 함
 
     return (
         <>
@@ -66,7 +67,7 @@ export default function AdminInquiryDetail({ params }: { params: Promise<{ id: s
                 backHref="/admin/inquiries"
                 backLabel="문의 목록"
                 action={
-                    <StatusBadge tone={answered ? "green" : "yellow"}>{InquiryStatusLabel[inquiry.inquiry_status]}</StatusBadge>
+                    <StatusBadge tone={answered ? "green" : canceled ? "gray" : "yellow"}>{InquiryStatusLabel[inquiry.inquiry_status]}</StatusBadge>
                 }
             />
 
@@ -83,6 +84,12 @@ export default function AdminInquiryDetail({ params }: { params: Promise<{ id: s
                 <p className="mt-5 whitespace-pre-wrap text-[15px] leading-7">{inquiry.inquiry_content}</p>
             </AdminCard>
 
+            {canceled ? (
+                <AdminCard className="mt-5 px-8 py-7">
+                    <h3 className="text-[18px] font-bold">답변 작성</h3>
+                    <p className="mt-3 text-[14px] text-[#6B7280]">회원이 취소한 문의라 답변할 수 없습니다.</p>
+                </AdminCard>
+            ) : (
             <AdminCard className="mt-5 px-8 py-7">
                 <div className="mb-4 flex items-center justify-between">
                     <h3 className="text-[18px] font-bold">{answered ? "답변 수정" : "답변 작성"}</h3>
@@ -116,6 +123,7 @@ export default function AdminInquiryDetail({ params }: { params: Promise<{ id: s
                     </div>
                 </div>
             </AdminCard>
+            )}
         </>
     );
 }

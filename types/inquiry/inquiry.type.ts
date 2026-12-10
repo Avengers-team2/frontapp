@@ -1,7 +1,7 @@
 // 회원 문의 (백엔드 inquiry_schema 와 맞춤)
 
 export type InquiryType = "PAYMENT" | "SERVICE" | "ETC";
-export type InquiryStatus = "WAITING" | "ANSWERED";
+export type InquiryStatus = "WAITING" | "ANSWERED" | "CANCELED";
 
 // 문의 유형 선택지 (화면에 보이는 순서)
 export const INQUIRY_TYPES: { value: InquiryType; label: string }[] = [
@@ -19,6 +19,7 @@ export const InquiryTypeLabel: Record<InquiryType, string> = {
 export const InquiryStatusLabel: Record<InquiryStatus, string> = {
     WAITING: "답변 대기",
     ANSWERED: "답변 완료",
+    CANCELED: "취소",
 };
 
 export interface InquiryCreateRequest {

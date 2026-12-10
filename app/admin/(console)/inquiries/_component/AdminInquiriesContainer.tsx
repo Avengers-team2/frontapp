@@ -80,7 +80,7 @@ export default function AdminInquiriesContainer() {
                                 <td className={tdClass}>{inquiry.user?.user_nickname ?? "-"}</td>
                                 <td className={tdClass}>{formatDate(inquiry.inquiry_created_at)}</td>
                                 <td className={tdClass}>
-                                    <StatusBadge tone={inquiry.inquiry_status === "WAITING" ? "yellow" : "green"}>
+                                    <StatusBadge tone={inquiry.inquiry_status === "WAITING" ? "yellow" : inquiry.inquiry_status === "CANCELED" ? "gray" : "green"}>
                                         {InquiryStatusLabel[inquiry.inquiry_status]}
                                     </StatusBadge>
                                 </td>

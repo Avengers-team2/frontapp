@@ -75,7 +75,7 @@ export interface AdminPostReport {
 
 // ----- 문의 -----
 export type InquiryType = "PAYMENT" | "SERVICE" | "ETC";
-export type InquiryStatus = "WAITING" | "ANSWERED";
+export type InquiryStatus = "WAITING" | "ANSWERED" | "CANCELED";
 
 export const InquiryTypeLabel: Record<InquiryType, string> = {
     PAYMENT: "결제·구독",
@@ -86,6 +86,7 @@ export const InquiryTypeLabel: Record<InquiryType, string> = {
 export const InquiryStatusLabel: Record<InquiryStatus, string> = {
     WAITING: "답변 대기",
     ANSWERED: "답변 완료",
+    CANCELED: "취소",
 };
 
 export interface AdminInquiryListItem {

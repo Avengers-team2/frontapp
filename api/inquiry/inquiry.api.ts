@@ -35,3 +35,12 @@ export const getMyInquiryApi = async (inquiryId: number): Promise<ApiResponseDTO
     const response = await fetch(`${BASE_URL}/${inquiryId}`, { credentials: "include" });
     return readResponse<InquiryDetail>(response, "문의를 불러오지 못했어요.");
 };
+
+// 내 문의 취소 (답변 대기 중일 때만) — PATCH /inquiries/{inquiry_id}/cancel
+export const cancelMyInquiryApi = async (inquiryId: number): Promise<ApiResponseDTO<null>> => {
+    const response = await fetch(`${BASE_URL}/${inquiryId}/cancel`, {
+        method: "PATCH",
+        credentials: "include",
+    });
+    return readResponse<null>(response, "문의를 취소하지 못했어요.");
+};
