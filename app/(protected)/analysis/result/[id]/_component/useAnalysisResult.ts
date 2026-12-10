@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, getAnalysisResultDetail, runAnalysis } from "@/api/analysis/analysis.api";
 import { toLoginHref } from "@/lib/loginRedirect";
@@ -38,6 +38,9 @@ export function runOnce(id: string) {
   return p;
 }
 
+// 이 시간 안에 결과가 오면(이미 분석한 조건이라 서버가 저장된 결과를 바로 돌려준 경우) 분석 중 팝업을 띄우지 않는다
+const POPUP_DELAY_MS = 500;
+
 // 상태코드별 안내 문구 (401 은 호출하는 쪽에서 로그인 화면으로 보낸다)
 function toMessage(err: unknown): string {
   if (err instanceof ApiError) {
@@ -65,7 +68,20 @@ export function useAnalysisResult(id: string) {
   // 단계 표시: 0 = 1단계 진행 중, 1 = 1단계 완료(2단계 진행), 2 = 2단계 완료(3단계 진행), 3 = 전부 완료
   // 결과가 먼저 와도 단계가 순서대로 체크되도록 시간을 두고, 이미 받아 둔 결과면 바로 3단계로 간다
   const [stage, setStage] = useState(cached ? 3 : 0);
+  // 분석 중 팝업은 바로 띄우지 않고 POPUP_DELAY_MS 동안 결과를 기다려 본 뒤에 띄운다
+  const [showPopup, setShowPopup] = useState(false);
+  const showPopupRef = useRef(false);
   useEffect(() => {
+    if (peekRun(id)) return;
+    const t = window.setTimeout(() => {
+      showPopupRef.current = true;
+      setShowPopup(true);
+    }, POPUP_DELAY_MS);
+    return () => window.clearTimeout(t);
+  }, [id]);
+  useEffect(() => {
+    // 팝업이 뜨기 전에는 단계 애니메이션을 돌리지 않는다
+    if (!showPopup) return;
     if (stage === 0) {
       const t = window.setTimeout(() => setStage(1), 900);
       return () => window.clearTimeout(t);
@@ -78,7 +94,7 @@ export function useAnalysisResult(id: string) {
       const t = window.setTimeout(() => setStage(3), 800);
       return () => window.clearTimeout(t);
     }
-  }, [stage, isPending]);
+  }, [stage, isPending, showPopup]);
 
   useEffect(() => {
     let alive = true;
@@ -87,6 +103,8 @@ export function useAnalysisResult(id: string) {
         if (!alive) return;
         setRaw(data);
         setIsPending(false);
+        // 팝업이 뜨기 전에 결과가 왔으면 단계 애니메이션 없이 바로 결과를 보여 준다
+        if (!showPopupRef.current) setStage(3);
       })
       .catch((err) => {
         if (!alive) return;
@@ -124,5 +142,6 @@ export function useAnalysisResult(id: string) {
   );
 
   // 단계가 다 체크될 때까지 로딩 창을 둔다 (오류면 바로 닫고 오류 화면을 보여 준다)
-  return { isPending: (isPending || stage < 3) && !error, steps, result, error };
+  // showPopup: 분석 중 팝업을 보여 줄지 (기다리는 동안 결과가 오면 false 인 채로 끝난다)
+  return { isPending: (isPending || stage < 3) && !error, showPopup, steps, result, error };
 }
