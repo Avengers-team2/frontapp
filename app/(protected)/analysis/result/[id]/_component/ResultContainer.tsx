@@ -46,7 +46,7 @@ import "../../../../../../keyframes/analysis-result.keyframe.css";
 
 export default function ResultContainer({ id }: { id: string }) {
   const router = useRouter();
-  const { isPending, steps, result, error } = useAnalysisResult(id);
+  const { isPending, showPopup, steps, result, error } = useAnalysisResult(id);
   const batch = useAnalysisBatch(id);
   // 기획서 화면의 "+ 새 상권 분석"으로 들어왔는지 (안내 문구용)
   const [fromReport, setFromReport] = useState(false);
@@ -227,7 +227,7 @@ export default function ResultContainer({ id }: { id: string }) {
         )}
       </div>
 
-      {isPending && (
+      {isPending && showPopup && (
         <AnalysisPending steps={steps} onCancel={() => router.push("/analysis")} />
       )}
     </div>
