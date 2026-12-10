@@ -6,12 +6,15 @@ import { getMySubscription, isPremium as checkPremium, SubscriptionError } from 
 import {
     ApiError,
     MismatchError,
+    InsufficientError,
     type AreaMismatch,
+    type PlanInsufficient,
     validateFile,
     getExt,
     uploadReportFile,
     startReportJob,
     saveAreaNotices,
+    markNoticePending,
     getReportJob,
     deleteReportJob,
     type ReportJob as Job,
@@ -27,6 +30,7 @@ import PremiumModal from "./modals/PremiumModal";
 import LiquidSubmitButton from "@/app/(protected)/analysis/_component/LiquidSubmitButton";
 import useAuthStore from "@/stores/useAuthStore";
 import AreaMismatchModal from "./modals/AreaMismatchModal";
+import PlanInsufficientModal from "./modals/PlanInsufficientModal";
 import AnalysisLinkWidget from "./AnalysisLinkWidget";
 import { getMyAnalyses, type SavedAnalysis } from "../_lib/analysisLink";
 import { deleteSavedAnalysesApi } from "@/app/(protected)/my-page/_lib/myAnalysis.api";
@@ -138,6 +142,7 @@ export default function ReportJob({ resumeJobId }: Props) {
     const [pollNotice, setPollNotice] = useState<string | null>(null); // 상태 확인이 멈췄을 때 모달에 보여 줄 안내
     const [starting, setStarting] = useState(false);
     const [mismatch, setMismatch] = useState<AreaMismatch | null>(null);
+    const [insufficient, setInsufficient] = useState<PlanInsufficient | null>(null);
     const [polling, setPolling] = useState(false);
     const [status, setStatus] = useState<ReportJobStatus>("PENDING");
 
@@ -213,6 +218,20 @@ export default function ReportJob({ resumeJobId }: Props) {
         setStatus("PENDING");
         clearActiveJob();
     };
+
+    // 결과 화면 안내 모달의 "분석 취소": ?reset=1 로 들어오면 파일·상권 연결 선택을 처음 상태로 돌리고 주소에서 지운다
+    const resetParam = useSearchParams().get("reset");
+    useEffect(() => {
+        if (resetParam !== "1") return;
+        /* eslint-disable react-hooks/set-state-in-effect -- 주소(외부 입력)에 맞춰 화면을 처음 상태로 되돌린다 */
+        resetPage();
+        setLinkEnabled(analyses.length > 0);
+        setLinkedId(analyses[0]?.id ?? null);
+        setRequestedMissing(false);
+        /* eslint-enable react-hooks/set-state-in-effect */
+        router.replace("/report-job");
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- resetParam 이 바뀔 때만 한 번 처리한다
+    }, [resetParam]);
 
     // 로그인이 풀린 경우(401)는 로그인 모달로
     const isAuthError = (e: unknown) => {
@@ -378,6 +397,9 @@ export default function ReportJob({ resumeJobId }: Props) {
             if (e instanceof MismatchError) {
                 if (process.env.NODE_ENV === "development") console.log("[report-job] 불일치 팝업 표시: true", e.data);
                 setMismatch(e.data);
+            } else if (e instanceof InsufficientError) {
+                if (process.env.NODE_ENV === "development") console.log("[report-job] 내용 부족 팝업 표시: true", e.data);
+                setInsufficient(e.data);
             } else if (isAuthError(e)) {
                 // 로그인 모달은 isAuthError에서 열었다
             } else if (e instanceof ApiError && e.status === 403) {
@@ -420,6 +442,7 @@ export default function ReportJob({ resumeJobId }: Props) {
 
                 if (latest.status === "COMPLETED") {
                     resetPage();
+                    markNoticePending(id); // 방금 끝났을 때만 결과 화면에서 안내 모달을 띄운다
                     router.push(`/report-job/result?job=${id}`);
                     return;
                 }
@@ -590,6 +613,16 @@ export default function ReportJob({ resumeJobId }: Props) {
                     onForce={() => {
                         setMismatch(null);
                         runStart(true);
+                    }}
+                />
+            )}
+            {insufficient && (
+                <PlanInsufficientModal
+                    data={insufficient}
+                    onClose={() => setInsufficient(null)}
+                    onForce={() => {
+                        setInsufficient(null);
+                        runStart(true, true); // 상권 연결 없이 보낸 경우에만 뜨는 모달이라 연결 없이 다시 보낸다
                     }}
                 />
             )}

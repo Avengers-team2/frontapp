@@ -95,6 +95,18 @@ export class MismatchError extends Error {
     }
 }
 
+// 상권 연결 없이 기획서만 검토하는데 내용이 부족할 때 (409 + data.kind === "plan_insufficient")
+export type PlanInsufficient = {
+    items: { key: string; label: string; enough: boolean }[];
+    financeNote: string | null;
+};
+
+export class InsufficientError extends Error {
+    constructor(public data: PlanInsufficient) {
+        super("기획서 내용이 부족해요");
+    }
+}
+
 const isDev = process.env.NODE_ENV === "development";
 
 // 요청마다 기다리는 최대 시간(ms). 넘으면 무한 로딩 대신 오류로 처리한다
@@ -144,6 +156,18 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
     // 409 + 불일치 data → 항상 MismatchError (그 외 409는 아래 ApiError)
     if (res.status === 409 && body?.data && typeof body.data === "object") {
         const d = body.data;
+        if (d.kind === "plan_insufficient") {
+            throw new InsufficientError({
+                items: Array.isArray(d.items)
+                    ? d.items.map((it: { key?: unknown; label?: unknown; enough?: unknown }) => ({
+                          key: String(it.key ?? ""),
+                          label: String(it.label ?? ""),
+                          enough: Boolean(it.enough),
+                      }))
+                    : [],
+                financeNote: d.financeNote ?? d.finance_note ?? null,
+            });
+        }
         const planRegion = d.planRegion ?? d.plan_region;
         if (planRegion !== undefined) {
             throw new MismatchError({
@@ -246,6 +270,28 @@ export async function getReportJob(id: number, signal?: AbortSignal): Promise<Re
 // 4. 검토 요청 삭제 (PENDING · FAILED만)
 export async function deleteReportJob(id: number): Promise<void> {
     await request(`/jobs/${id}`, { method: "DELETE" });
+}
+
+// 검토가 막 끝난 직후에만 결과 화면에서 안내 모달을 띄우기 위한 표시 (탭 sessionStorage, 한 번 읽으면 지워진다)
+// → 기록에서 다시 열거나 새로고침, 뒤로 가기로 돌아왔을 때는 모달이 뜨지 않는다
+const noticePendingKey = (jobId: number) => `startfit_notice_pending_${jobId}`;
+
+export function markNoticePending(jobId: number) {
+    try {
+        sessionStorage.setItem(noticePendingKey(jobId), "1");
+    } catch {
+        // 저장소를 못 쓰면 모달만 생략한다
+    }
+}
+
+export function consumeNoticePending(jobId: number): boolean {
+    try {
+        const pending = sessionStorage.getItem(noticePendingKey(jobId)) !== null;
+        sessionStorage.removeItem(noticePendingKey(jobId));
+        return pending;
+    } catch {
+        return false;
+    }
 }
 
 // 5. 다시 검토하기 (FAILED → FILE_CHECK)

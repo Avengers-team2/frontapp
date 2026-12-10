@@ -19,6 +19,26 @@ export type FinanceCheck = {
     fit: FitLevel;             // 내용 기준 적합성 (화면 배지). 백엔드가 안 주면 result 로 대신 계산
     fitReason: string | null;  // 적합성 판단 이유 한 줄
     fix: string | null;        // 수정 방법 문장
+    missingInputs: string[];   // 근거 누락일 때 기획서에 실제로 없는 값 (예: "하루 고객 수"). 예전 결과는 빈 배열
+    missingNote: string | null; // 무엇이 없어 검산하지 못했는지 + 적는 방법 안내 문장
+};
+
+// 기획서에서 빠졌거나 근거가 약한 평가 항목 (백엔드 missingItems / weakItems). 예전 결과는 빈 배열
+export type ItemNotice = { itemKey: string; label: string; guide: string };
+
+// 내용 부족·불일치 안내 (백엔드 notices). 결과 화면 박스와 팝업이 이 목록만 쓴다. 예전 결과는 빈 배열
+export type NoticeType = "ITEM_MISSING" | "UNREADABLE_CONTENT" | "FINANCE_MISSING" | "FINANCE_MISMATCH" | "ITEM_TOO_SHORT" | "NO_NUMBERS" | "HEADING_MISMATCH";
+export type Notice = { type: NoticeType; itemKey: string | null; label: string; message: string; guide: string }; // label = 백엔드 target
+// 화면에 보여 주는 유형 순서(백엔드 정렬 순서와 같다)와 이름
+export const NOTICE_ORDER: NoticeType[] = ["ITEM_MISSING", "UNREADABLE_CONTENT", "FINANCE_MISSING", "FINANCE_MISMATCH", "ITEM_TOO_SHORT", "NO_NUMBERS", "HEADING_MISMATCH"];
+export const NOTICE_TITLE: Record<NoticeType, string> = {
+    ITEM_MISSING: "빠진 항목",
+    UNREADABLE_CONTENT: "읽지 못한 내용",
+    FINANCE_MISSING: "재무 값 누락",
+    FINANCE_MISMATCH: "재무 계산 불일치",
+    ITEM_TOO_SHORT: "분량 부족",
+    NO_NUMBERS: "숫자 근거 없음",
+    HEADING_MISMATCH: "제목과 내용 불일치",
 };
 
 // 기획서에서 값을 읽지 못한 경우 (null / 빈 값 / "[판독불가]") → 화면에 "읽지 못했어요"로 표시
@@ -42,6 +62,13 @@ export type ReportResult = {
     linkedAnalysis: LinkedAnalysis | null;  // 연결한 상권 분석 (없으면 null)
     areaComparison: AreaComparison | null;  // 상권 분석 비교 (없으면 null)
     financeChecks: FinanceCheck[];          // 재무 수치 점검 (백엔드 응답이 없으면 빈 배열 → 화면에서 숨김)
+    notices: Notice[];                      // 유형별 안내 통합 목록 (없으면 빈 배열 → 안내 박스·팝업 없음)
+    missingItems: ItemNotice[];             // 기획서에서 찾지 못한 항목 (없으면 빈 배열 → 안내 박스 숨김)
+    shortItems: ItemNotice[];               // 키워드는 있으나 한두 문장뿐이라 평가하기 어려운 항목
+    weakItems: ItemNotice[];                // 숫자·기간 근거를 더하면 좋은 항목
+    financeEmpty: boolean;                  // 재무 값이 하나도 없음 → 검산 카드 대신 안내 박스
+    financeChecklist: string[];             // financeEmpty 일 때 기획서에 적어야 할 값
+    financeMissingSummary: string | null;   // "재무 검산 7개 중 N개는 기획서에 값이 없어 확인하지 못했습니다."
 };
 
 // ─────────────────────────────────────────
@@ -93,6 +120,19 @@ function tagOf(s: Raw, financeLabels: string[]): FixTag {
     if (/수치 오류|손익분기점/.test(problem) || financeLabels.some((l) => l && problem.startsWith(l))) return "finance";
     if (/상권 (분석|비교|데이터)|상권과|상권의|상권 분석/.test(`${problem} ${s.action ?? ""}`)) return "area";
     return "plan";
+}
+
+// "보완하면 좋은 내용"이 이미 알려 주는 개선 제안인지 (같은 내용이 두 번 나오지 않게 보완할 점에서는 뺀다)
+//  - 항목 안내(빠진 항목·분량 부족·숫자 근거 없음): 제안 제목이 항목 이름으로 시작하고 "찾지 못/짧/수치" 문구가 있다
+//  - 재무 안내(값 누락·계산 불일치): 제안 제목이 재무 검산 항목 이름으로 시작한다 (예: "창업 비용 합계 수치 오류")
+function coveredByNotice(problem: string, notices: Notice[]): boolean {
+    return notices.some((n) => {
+        if (!n.label || !problem.startsWith(n.label)) return false;
+        if (n.type === "FINANCE_MISSING" || n.type === "FINANCE_MISMATCH") return true;
+        if (n.type === "ITEM_MISSING" || n.type === "ITEM_TOO_SHORT") return /찾지 못|짧습니다/.test(problem);
+        if (n.type === "NO_NUMBERS") return /수치|근거/.test(problem);
+        return false;
+    });
 }
 
 // 재무 최대 3개 + 나머지 채우고, 남는 칸은 재무로 채운다. 순서는 원래 우선순위 그대로
@@ -169,8 +209,28 @@ function toFinanceChecks(raw: Raw): FinanceCheck[] {
             fit,
             fitReason: text(c.fitReason ?? c.fit_reason),
             fix: norm(text(c.fix)),
+            missingInputs: Array.isArray(c.missingInputs ?? c.missing_inputs) ? ((c.missingInputs ?? c.missing_inputs) as unknown[]).map(String) : [],
+            missingNote: norm(text(c.missingNote ?? c.missing_note)),
         };
     });
+}
+
+// notices → 화면용. 알 수 없는 유형은 버린다
+function toNotices(list: unknown): Notice[] {
+    if (!Array.isArray(list)) return [];
+    return (list as Raw[])
+        .filter((n) => NOTICE_ORDER.includes(n.type))
+        .map((n) => ({ type: n.type as NoticeType, itemKey: n.itemKey ?? n.item_key ?? null, label: String(n.target ?? n.label ?? ""), message: String(n.message ?? ""), guide: String(n.guide ?? "") }));
+}
+
+// missingItems / weakItems → 화면용 (없거나 배열이 아니면 빈 배열)
+function toItemNotices(list: unknown): ItemNotice[] {
+    if (!Array.isArray(list)) return [];
+    return (list as Raw[]).map((n) => ({
+        itemKey: String(n.itemKey ?? n.item_key ?? ""),
+        label: String(n.label ?? ""),
+        guide: String(n.guide ?? ""),
+    }));
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -185,14 +245,21 @@ function toReportResult(raw: any): ReportResult {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const financeChecks = toFinanceChecks(raw);
     const financeLabels = financeChecks.map((c) => c.label);
+    const missingItems = toItemNotices(raw.missingItems ?? raw.missing_items);
+    const notices0 = toNotices(raw.notices);
+    const notices: Notice[] =
+        notices0.length > 0
+            ? notices0
+            : missingItems.map((m) => ({ type: "ITEM_MISSING" as NoticeType, itemKey: m.itemKey, label: m.label, message: `${m.label} 내용을 찾지 못했어요.`, guide: m.guide })); // notices 가 없는 예전 결과
     const fixes: FixItem[] = pickFixes(
-        (raw.suggestions ?? []).map((s: Raw) => ({
-            item: normalizeTimes(String(s.problem ?? "")),
-            text: normalizeTimes(String(s.action ?? "")),
-            tag: tagOf(s, financeLabels),
-        })),
+        (raw.suggestions ?? [])
+            .filter((s: Raw) => !coveredByNotice(String(s.problem ?? ""), notices))
+            .map((s: Raw) => ({
+                item: normalizeTimes(String(s.problem ?? "")),
+                text: normalizeTimes(String(s.action ?? "")),
+                tag: tagOf(s, financeLabels),
+            })),
     );
-
     return {
         jobId: raw.reportJobId,
         fileName: raw.fileName,
@@ -210,6 +277,13 @@ function toReportResult(raw: any): ReportResult {
         linkedAnalysis: toLinkedAnalysis(raw.linkedAnalysis),
         areaComparison: normalizeComparison(raw.areaComparison),
         financeChecks,
+        notices,
+        missingItems,
+        shortItems: toItemNotices(raw.shortItems ?? raw.short_items),
+        weakItems: toItemNotices(raw.weakItems ?? raw.weak_items),
+        financeEmpty: raw.financeEmpty === true || raw.finance_empty === true,
+        financeChecklist: Array.isArray(raw.financeChecklist) ? raw.financeChecklist.map(String) : [],
+        financeMissingSummary: raw.financeMissingSummary ? String(raw.financeMissingSummary) : null,
     };
 }
 

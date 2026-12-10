@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react";
-import { ApiError, loadAreaNotices } from "../_lib/reportJob";
+import { useRouter } from "next/navigation";
+import { ApiError, consumeNoticePending, deleteReportJob, loadAreaNotices } from "../_lib/reportJob";
 import { countDiff, getReportResult, isWeak, type ReportResult } from "../_lib/reportExport";
 import Reveal from "../_components/Reveal";
 import ScoreGauge from "../_components/ScoreGauge";
@@ -9,6 +10,8 @@ import ScoreCards from "../_components/ScoreCards";
 import ReportViewer from "../_components/ReportViewer";
 import FixList from "../_components/FixList";
 import FinanceCheckList from "../_components/FinanceCheckList";
+import ImproveNotices from "../_components/ImproveNotices";
+import NoticeModal from "../_components/modals/NoticeModal";
 import ReportError, { type ErrorKind } from "../_components/ReportError";
 import AreaFitCard from "../_components/AreaFitCard";
 import PlanScoreCard from "../_components/PlanScoreCard";
@@ -41,6 +44,9 @@ export default function ReportExport({ jobId, failed = false }: Props) {
     const [errorKind, setErrorKind] = useState<ErrorKind>("failed");
     const [reloadKey, setReloadKey] = useState(0); // 다시 불러오기
     const [tab, setTab] = useState<Tab>("report");
+    const router = useRouter();
+    const [showNotice, setShowNotice] = useState(false); // 안내 모달 (검토가 막 끝난 직후에만)
+    const [cancelling, setCancelling] = useState(false);
     const [areaNotices, setAreaNotices] = useState<string[]>([]);
     const tabsRef = useRef<HTMLDivElement>(null);
     const rightPanelRef = useRef<HTMLDivElement>(null);
@@ -71,6 +77,7 @@ export default function ReportExport({ jobId, failed = false }: Props) {
             .then((res) => {
                 if (!alive) return;
                 setData(res);
+                setShowNotice(consumeNoticePending(jobId) && res.notices.length > 0); // 표시는 한 번 읽으면 지워진다 (새로고침·기록에서 열기·뒤로 가기에는 없음)
                 setState("done");
             })
             .catch((e) => {
@@ -86,6 +93,23 @@ export default function ReportExport({ jobId, failed = false }: Props) {
     const weakItems = data ? data.items.filter((item) => isWeak(item.score)) : [];
     const linked = data?.linkedAnalysis ?? null;
     const diffCount = linked ? countDiff(data?.areaComparison ?? null) : 0;
+
+    // 모달 버튼: 보완해서 다시 올리기(검토 기록은 남김) / 분석 취소(이 검토 건을 지우고 업로드 화면 처음 상태로)
+    const reupload = () => {
+        setShowNotice(false);
+        router.push("/report-job");
+    };
+    const cancelAnalysis = async () => {
+        if (cancelling) return;
+        setCancelling(true);
+        try {
+            if (jobId !== null) await deleteReportJob(jobId);
+        } catch {
+            // 지우지 못해도 화면 이동은 한다 (검토 기록에는 남아 있을 수 있음)
+        }
+        setShowNotice(false);
+        router.push("/report-job?reset=1");
+    };
 
     // 인사이트 띠 → 상권 분석 비교 탭으로 이동 + 스크롤
     const openCompare = () => {
@@ -202,6 +226,18 @@ export default function ReportExport({ jobId, failed = false }: Props) {
                             </>
                         )}
 
+                        {/* 보완하면 좋은 내용 (점수 영역 바로 아래, 0건이면 렌더하지 않음) */}
+                        <ImproveNotices notices={data.notices} />
+                        {showNotice && (
+                            <NoticeModal
+                                notices={data.notices}
+                                busy={cancelling}
+                                onCancel={cancelAnalysis}
+                                onReupload={reupload}
+                                onView={() => setShowNotice(false)}
+                            />
+                        )}
+
                         {/* 탭 + 보고서 + 보완할 점 */}
                         <Reveal className="mt-[160px]">
                             <div ref={tabsRef} className="flex scroll-mt-[120px] gap-[58px] border-b border-[#dde3ea]">
@@ -251,13 +287,18 @@ export default function ReportExport({ jobId, failed = false }: Props) {
                                     >
                                         <FixList
                                             fixes={data.fixes}
+                                            noticeCount={data.notices.length}
                                             compareCount={diffCount}
                                             onOpenCompare={openCompare}
                                         />
                                         {tab === "report" && (
                                             <FinanceCheckList
                                                 checks={data.financeChecks}
+                                                empty={data.financeEmpty}
+                                                checklist={data.financeChecklist}
+                                                missingSummary={data.financeMissingSummary}
                                                 fixes={data.fixes}
+                                                notices={data.notices}
                                                 fileType={data.fileType}
                                                 onOpenOriginal={() => setTab("original")}
                                             />

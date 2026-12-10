@@ -1,6 +1,6 @@
 "use client"
 
-import type { FinanceCheck, FixItem } from "../_lib/reportExport";
+import type { FinanceCheck, FixItem, Notice } from "../_lib/reportExport";
 import { isUnreadable } from "../_lib/reportExport";
 import { FIT_LABEL, type FitLevel } from "../_lib/marketCompare";
 import Reveal from "./Reveal";
@@ -8,6 +8,10 @@ import Reveal from "./Reveal";
 type Props = {
     checks: FinanceCheck[];
     fixes?: FixItem[]; // 위쪽 보완할 점 (같은 문장이면 여기선 짧게)
+    notices?: Notice[]; // 위쪽 "보완하면 좋은 내용". 재무 안내가 있는 항목은 같은 안내(수정 방법·없는 값)를 여기서 다시 보여 주지 않는다
+    empty?: boolean; // 재무 값이 하나도 없음 → 카드 대신 안내 박스 1개 + 필요한 값 목록
+    checklist?: string[]; // empty 일 때 기획서에 적어야 할 값
+    missingSummary?: string | null; // "재무 검산 7개 중 N개는 기획서에 값이 없어 확인하지 못했습니다."
     fileType: string;
     onOpenOriginal: () => void; // 원본 기획서 탭으로 이동
 };
@@ -43,9 +47,41 @@ const fixNumber = (fixes: FixItem[], text: string) => fixes.findIndex((f) => nor
 
 const IMAGE_TYPES = ["png", "jpg", "jpeg"];
 
-export default function FinanceCheckList({ checks, fixes = [], fileType, onOpenOriginal }: Props) {
+// 값이 없는 게 아니라 월 순이익이 0 이하라 계산하지 못한 경우 (missingInputs 는 비어 있고 안내 문장만 있다)
+const isNotComputable = (c: FinanceCheck) => c.rawResult === "근거 누락" && c.missingInputs.length === 0 && !!c.missingNote;
+
+export default function FinanceCheckList({ checks, fixes = [], notices = [], empty = false, checklist = [], missingSummary = null, fileType, onOpenOriginal }: Props) {
     // 백엔드가 준 점검 결과가 없으면 영역 전체를 숨긴다
     if (checks.length === 0) return null;
+
+    // 재무 값이 하나도 없으면 7개 카드를 모두 "정보 누락"으로 채우지 않고 안내 박스 하나로 대신한다
+    const noticed = new Set(notices.filter((n) => n.type === "FINANCE_MISSING" || n.type === "FINANCE_MISMATCH").map((n) => n.label));
+    // 재무 값이 하나도 없는 문서: 항목별 안내가 이미 위에 있으면 이 영역은 그리지 않는다 (값이 없는 표를 되풀이하지 않기 위함)
+    if (empty && noticed.size > 0) return null;
+
+    if (empty && checklist.length > 0) {
+        return (
+            <div className="mt-[56px]">
+                <Reveal>
+                    <h3 className="text-[24px] font-bold text-[#111]">재무 수치 점검</h3>
+                </Reveal>
+                <Reveal className="mt-[20px] rounded-[14px] border border-[#f5d5b8] bg-[#fff3e6] px-[24px] py-[20px]">
+                    <p className="text-[17px] font-bold text-[#c2410c]">기획서에서 재무 수치를 찾지 못했어요</p>
+                    <p className="mt-[6px] text-[15px] leading-[1.55] text-[#2b2b2b] break-keep">
+                        창업 비용·매출·운영 비용 같은 숫자가 없어 재무 검산 {checks.length}개를 하지 못했습니다. 아래 값을 기획서에 적으면 검산할 수 있어요.
+                    </p>
+                    <ul className="mt-[12px] flex flex-col gap-[6px]">
+                        {checklist.map((item) => (
+                            <li key={item} className="flex items-start gap-[8px] text-[15px] leading-[1.5] text-[#2b2b2b] break-keep">
+                                <span className="mt-[2px] shrink-0 text-[#c2410c]" aria-hidden="true">☐</span>
+                                {item}
+                            </li>
+                        ))}
+                    </ul>
+                </Reveal>
+            </div>
+        );
+    }
 
     const needCount = checks.filter((c) => c.fit !== "FIT").length;
     const sorted = [...checks].sort((a, b) => rankOf(a) - rankOf(b));
@@ -92,6 +128,7 @@ export default function FinanceCheckList({ checks, fixes = [], fileType, onOpenO
                     ? `재무 항목 ${checks.length}개 중 ${needCount}개를 먼저 확인해 주세요`
                     : `재무 항목 ${checks.length}개의 계산과 근거가 확인됩니다`}
             </p>
+            {missingSummary && noticed.size === 0 && <p className="mt-[8px] text-[15px] leading-[1.5] text-[#c2410c]">{missingSummary}</p>}
             {needCount > 0 && (
                 <button
                     type="button"
@@ -107,7 +144,9 @@ export default function FinanceCheckList({ checks, fixes = [], fileType, onOpenO
                 {sorted.map((c, i) => {
                     const badge = BADGE[c.fit];
                     const isFit = c.fit === "FIT";
-                    const fix = isFit ? null : (c.fix ?? FALLBACK_FIX[c.fit]);
+                    const hasNotice = noticed.has(c.label); // 위쪽 안내가 이미 "무엇이 없는지·어떻게 고치는지"를 알려 준다
+                    const fix = isFit || hasNotice ? null : (c.fix ?? c.missingNote ?? FALLBACK_FIX[c.fit]);
+                    const notComputable = isNotComputable(c);
                     const tip = isFit ? c.fix : null; // 적합이지만 보완하면 좋은 점
                     const sum = c.original && !isUnreadable(c.original) ? splitSum(c.original) : null;
                     return (
@@ -118,9 +157,21 @@ export default function FinanceCheckList({ checks, fixes = [], fileType, onOpenO
                                     className="shrink-0 h-[28px] px-[12px] flex items-center rounded-full text-[14px] font-bold"
                                     style={{ color: badge.color, backgroundColor: badge.bg }}
                                 >
-                                    {isFit ? "계산 일치" : FIT_LABEL[c.fit]}
+                                    {isFit ? "계산 일치" : notComputable ? "계산 불가" : FIT_LABEL[c.fit]}
                                 </span>
                             </div>
+                            {c.fit === "UNKNOWN" && !hasNotice && c.missingInputs.length > 0 && (
+                                <div className="mt-[8px] flex flex-wrap gap-[6px]">
+                                    {c.missingInputs.map((name) => (
+                                        <span
+                                            key={name}
+                                            className="inline-flex h-[26px] items-center rounded-full bg-[#f1f3f5] px-[10px] text-[13px] font-semibold text-[#5b6577]"
+                                        >
+                                            {name} 없음
+                                        </span>
+                                    ))}
+                                </div>
+                            )}
                             {tip && (
                                 <span className="mt-[6px] inline-flex h-[24px] items-center rounded-full bg-[#f1fbf8] px-[10px] text-[13px] font-bold text-[#0b7468]">
                                     보완하면 좋은 점 있음
