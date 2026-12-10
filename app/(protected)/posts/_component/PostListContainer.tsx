@@ -47,9 +47,10 @@ export default function PostListContainer() {
     });
     const notices = showNotices ? noticeData?.data?.items : undefined;
 
-    // 분류 탭 클릭 → 해당 분류로 필터, 1페이지로 이동
+    // 분류 탭 클릭 → 해당 분류로 필터, 검색어 초기화, 1페이지로 이동
     const handleCategoryClick = (next?: PostCategory) => {
         setCategory(next);
+        setKeyword("");
         setPage(1);
     }
 
