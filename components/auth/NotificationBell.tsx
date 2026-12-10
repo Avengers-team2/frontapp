@@ -34,19 +34,27 @@ const KIND_META: Record<NotificationKind, { icon: string; bg: string }> = {
     COMMENT: { icon: "💬", bg: "linear-gradient(140deg,#8B6CFF,#5B8CFF)" },
     REPLY: { icon: "↩", bg: "linear-gradient(140deg,#3D8BFF,#22C3A6)" },
     LIKE: { icon: "♥", bg: "linear-gradient(140deg,#FF7A93,#B04FD0)" },
+    SUPPORT_NEW: { icon: "📢", bg: "linear-gradient(140deg,#2BB3A3,#1F3A5F)" },
 };
 
 const DESCRIBE: Record<NotificationKind, string> = {
     COMMENT: "댓글",
     REPLY: "답글",
     LIKE: "좋아요",
+    SUPPORT_NEW: "내 분석에 맞는 새 지원사업",
 };
+
+// 지원사업 알림은 그 분석으로 고른 지원사업 목록의 해당 공고로, 나머지는 게시글로 간다
+const hrefOf = (item: NotificationItem) =>
+    item.kind === "SUPPORT_NEW"
+        ? `/support?input_id=${item.postId}&focus=${encodeURIComponent(item.postTitle)}`
+        : `/posts/${item.postId}`;
 
 function matchesTab(item: NotificationItem, tab: TabKey): boolean {
     if (tab === "all") return true;
     if (tab === "comment") return item.kind === "COMMENT" || item.kind === "REPLY";
     if (tab === "like") return item.kind === "LIKE";
-    return false; // 지원사업 알림은 아직 API에 없다
+    return item.kind === "SUPPORT_NEW";
 }
 
 export default function NotificationBell({ variant }: { variant: "dark" | "white" }) {
@@ -216,10 +224,19 @@ export default function NotificationBell({ variant }: { variant: "dark" | "white
                             visible.map((item) => (
                                 <li key={item.notificationId} className="relative">
                                     <Link
-                                        href={`/posts/${item.postId}`}
-                                        onClick={() => {
+                                        href={hrefOf(item)}
+                                        onClick={(e) => {
                                             markRead(item);
                                             setOpen(false);
+                                            // 이미 지원사업 화면이면 주소만 바뀌고 화면이 그대로라, 새로고침 없이 화면에 해당 공고로 이동하라고 알린다
+                                            if (item.kind === "SUPPORT_NEW" && window.location.pathname === "/support") {
+                                                e.preventDefault();
+                                                window.dispatchEvent(
+                                                    new CustomEvent("support-notice", {
+                                                        detail: { inputId: item.postId, focus: item.postTitle },
+                                                    }),
+                                                );
+                                            }
                                         }}
                                         className="notif-row flex items-center gap-3 py-2.5 pl-4 pr-10 hover:bg-surface"
                                     >
@@ -235,7 +252,7 @@ export default function NotificationBell({ variant }: { variant: "dark" | "white
                                         <span className="min-w-0 flex-1">
                                             <b className={`block truncate text-[14px] font-bold ${item.isRead ? "text-ink-500" : "text-ink-900"}`}>{item.postTitle}</b>
                                             <span className="block truncate whitespace-nowrap text-[13px] text-ink-500">
-                                                {DESCRIBE[item.kind]} {item.count}개
+                                                {item.kind === "SUPPORT_NEW" ? DESCRIBE[item.kind] : `${DESCRIBE[item.kind]} ${item.count}개`}
                                             </span>
                                         </span>
                                     </Link>

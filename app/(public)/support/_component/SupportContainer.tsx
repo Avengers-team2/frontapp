@@ -6,6 +6,7 @@ import {
     BusinessStage, searchPrograms, SearchScope, SUPPORT_BOOKMARKS_QUERY_KEY, SupportProgram, toggleSupportBookmark,
 } from "@/api/support/support.api";
 import { useQueryClient } from "@tanstack/react-query";
+import { useLenis } from "lenis/react";
 import AnalysisFilter from "./AnalysisFilter";
 import DeadlineAlert from "./DeadlineAlert";
 import ProgramCard from "./ProgramCard";
@@ -34,6 +35,13 @@ export default function SupportContainer() {
     const [sort, setSort] = useState<SortOrder>("deadline");
     const [scopes, setScopes] = useState<SearchScope[]>([]);
     const [stages, setStages] = useState<BusinessStage[]>([]);
+    const [highlightKey, setHighlightKey] = useState<string | null>(null);
+    const pending = useRef<{ inputId: number | null; focus: string | null } | null>(null);
+    const lenis = useLenis();
+    const lenisRef = useRef(lenis);
+    lenisRef.current = lenis;
+    const analysesRef = useRef(analyses);
+    analysesRef.current = analyses;
     const visited = useRef(false);
     const sentinelRef = useRef<HTMLDivElement>(null);
     const queryClient = useQueryClient();
@@ -53,14 +61,80 @@ export default function SupportContainer() {
             setReloadKey((k) => k + 1);
         }
         visited.current = true;
+        const params = new URLSearchParams(window.location.search);
+        if (params.has("input_id") || params.has("focus")) {
+            const id = params.get("input_id");
+            pending.current = { inputId: id ? Number(id) : null, focus: params.get("focus") };
+            window.history.replaceState(window.history.state, "", window.location.pathname);
+        }
         getMyAnalyses()
             .then((list) => {
                 setAnalyses(list);
-                const id = new URLSearchParams(window.location.search).get("input_id");
-                const match = id ? list.find((o) => o.inputId === Number(id)) : undefined;
+                const id = pending.current?.inputId;
+                if (!id) return;
+                const match = list.find((o) => o.inputId === id);
                 if (match) setSelected(match);
+                else pending.current = null;
             });
         getMyBookmarkKeys().then((keys) => setBookmarks(new Set(keys)));
+    }, []);
+
+    const focusProgram = (list: SupportProgram[], title: string) => {
+        const index = list.findIndex((p) => p.title === title || p.title.startsWith(title));
+        if (index < 0) return;
+        const key = bookmarkKey(list[index].source, list[index].sourceId);
+        setVisibleCount(Math.max(PAGE_SIZE, index + 1));
+        setHighlightKey(key);
+        let tries = 0;
+        const scrollToCard = () => {
+            const el = document.getElementById(`program-${key}`);
+            if (!el) {
+                if (tries++ < 20) window.setTimeout(scrollToCard, 100);
+                return;
+            }
+            const headerHeight = document.querySelector("header")?.getBoundingClientRect().height ?? 90;
+            const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - headerHeight - 40);
+            const lenisNow = lenisRef.current;
+            if (lenisNow) {
+                lenisNow.resize();
+                lenisNow.scrollTo(top, { duration: 0.8, force: true });
+            } else {
+                window.scrollTo({ top, behavior: "smooth" });
+            }
+        };
+        window.setTimeout(scrollToCard, 300);
+        window.setTimeout(() => setHighlightKey(null), 3500);
+    };
+
+    const focusFromNotice = (inputId: number | null, focus: string | null) => {
+        const match = inputId ? analysesRef.current.find((o) => o.inputId === inputId) ?? null : null;
+        if (inputId && !match) return;
+        const unchanged =
+            keyword === "" && scopes.length === 0 && stages.length === 0 && sort === "deadline" &&
+            (selected?.inputId ?? null) === (match?.inputId ?? null) && !loading;
+        if (unchanged) {
+            if (focus) focusProgram(programs, focus);
+            return;
+        }
+        pending.current = { inputId: match?.inputId ?? null, focus };
+        setKeyword("");
+        setScopes([]);
+        setStages([]);
+        setSort("deadline");
+        setSearchKey((k) => k + 1);
+        setSelected(match);
+        setReloadKey((k) => k + 1);
+    };
+    const noticeRef = useRef(focusFromNotice);
+    noticeRef.current = focusFromNotice;
+
+    useEffect(() => {
+        const onNotice = (e: Event) => {
+            const { inputId, focus } = (e as CustomEvent<{ inputId: number | null; focus: string | null }>).detail;
+            noticeRef.current(inputId, focus);
+        };
+        window.addEventListener("support-notice", onNotice);
+        return () => window.removeEventListener("support-notice", onNotice);
     }, []);
 
     useEffect(() => {
@@ -72,6 +146,11 @@ export default function SupportContainer() {
                 if (cancelled) return;
                 setPrograms(list);
                 setVisibleCount(PAGE_SIZE);
+                const target = pending.current;
+                if (target && (target.inputId === null || target.inputId === selected?.inputId)) {
+                    pending.current = null;
+                    if (target.focus) focusProgram(list, target.focus);
+                }
             })
             .catch((e: Error) => !cancelled && setError(e.message))
             .finally(() => !cancelled && setLoading(false));
@@ -216,12 +295,19 @@ export default function SupportContainer() {
                                         {col.map((p) => {
                                             const key = bookmarkKey(p.source, p.sourceId);
                                             return (
-                                                <ProgramCard
+                                                <div
                                                     key={key}
-                                                    program={p}
-                                                    bookmarked={bookmarks.has(key)}
-                                                    onToggleBookmark={() => toggleBookmark(p)}
-                                                />
+                                                    id={`program-${key}`}
+                                                    className={`rounded-[40px] transition-shadow duration-500 ${
+                                                        highlightKey === key ? "ring-4 ring-sub ring-offset-4" : ""
+                                                    }`}
+                                                >
+                                                    <ProgramCard
+                                                        program={p}
+                                                        bookmarked={bookmarks.has(key)}
+                                                        onToggleBookmark={() => toggleBookmark(p)}
+                                                    />
+                                                </div>
                                             );
                                         })}
                                     </div>
