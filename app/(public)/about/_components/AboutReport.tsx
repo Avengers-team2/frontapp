@@ -13,9 +13,9 @@ export default function AboutReport() {
                 <BrowserMock
                     shadow="shadow-none"
                     url="startfit.kr/premium/review"
-                    src="/assets/images/about/report-linked-capture.png"
+                    src="/assets/images/about/report-linked-capture-v2.png"
                     imgWidth={1960}
-                    imgHeight={4000}
+                    imgHeight={4926}
                     width={780}
                     viewHeight={660}
                     pillWidth={192}

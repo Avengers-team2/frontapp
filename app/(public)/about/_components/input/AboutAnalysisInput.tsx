@@ -13,9 +13,9 @@ export default function AboutAnalysisInput() {
                     <BrowserMock
                         shadow="shadow-none"
                         url="startfit.kr/start"
-                        src="/assets/images/about/input-capture-v2.png"
-                        imgWidth={1417}
-                        imgHeight={4000}
+                        src="/assets/images/about/input-capture-v3.png"
+                        imgWidth={1920}
+                        imgHeight={4650}
                         width={760}
                         viewHeight={635}
                         pillWidth={129}
