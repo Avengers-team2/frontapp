@@ -15,7 +15,7 @@ export default function AboutSituation() {
         <section className="w-full h-[1050px] pt-[188px] bg-white">
             <div className="w-[1240px] mx-auto">
                 <h2 className="font-bold text-[40px] leading-[1.3] text-[#0b1b33]">
-                    <RiseTitle lines={[[{ text: "창업 전부터 이전과 폐업 고민까지" }], [{ text: "지금 상황에 맞춰 시작하세요" }]]} />
+                    <RiseTitle lines={[[{ text: "자리 찾기부터 계획 점검, 지원사업까지" }], [{ text: "지금 단계에 맞춰 시작하세요" }]]} />
                 </h2>
 
                 <ul className="flex gap-[24px] mt-[50px] ml-[10px]">
