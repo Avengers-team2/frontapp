@@ -28,6 +28,13 @@ export default function PostSearchBar({keyword, sort, onKeywordChange, onSortCha
     // 입력 중인 검색어 (엔터 전까지는 목록에 반영 안 함)
     const [input, setInput] = useState(keyword);
 
+    // 바깥에서 keyword가 바뀌면(카테고리 클릭으로 초기화 등) 입력창도 맞춰 줌
+    const [prevKeyword, setPrevKeyword] = useState(keyword);
+    if (keyword !== prevKeyword) {
+        setPrevKeyword(keyword);
+        setInput(keyword);
+    }
+
     // 엔터 → 검색
     const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
