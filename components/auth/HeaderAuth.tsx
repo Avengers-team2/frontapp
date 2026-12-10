@@ -201,7 +201,12 @@ export default function HeaderAuth({ variant }: HeaderAuthProps) {
         setMounted(true);
     }, []);
 
-    if (mounted && isAuthenticated && user) {
+    // 마운트 전에는 로그인 여부를 아직 모르니, 로그인 버튼을 먼저 그리지 않고 자리만 비워 둔다 (새로고침 때 깜빡임 방지)
+    if (!mounted) {
+        return <div aria-hidden="true" className="h-12" />;
+    }
+
+    if (isAuthenticated && user) {
         return (
             <div className="flex items-center gap-5">
                 <NotificationBell variant={variant} />
