@@ -10,8 +10,8 @@ interface MyPageShellProps {
 // 마이페이지 공통 틀 (제목 / 프로필 / 왼쪽 메뉴 + 오른쪽 내용)
 export default function MyPageShell({children, activeHref}: MyPageShellProps) {
     return (
-        <main className="mx-auto w-[90%] max-w-[1440px] pb-30 pt-43">
-            <section className="border-b border-ink-900 pb-27.5">
+        <main className="mx-auto w-[90%] max-w-[1440px] pb-30 pt-32">
+            <section className="border-b border-ink-900 pb-15">
                 <h1 className="mt-3 text-5xl font-bold leading-[1.3] text-ink-900">마이페이지</h1>
             </section>
 

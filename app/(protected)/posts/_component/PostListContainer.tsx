@@ -72,9 +72,9 @@ export default function PostListContainer() {
     }
 
     return (
-        <main className="mx-auto w-[90%] max-w-[1440px] pb-50 pt-43">
+        <main className="mx-auto w-[90%] max-w-[1440px] pb-50 pt-32">
             {/* 제목 영역 */}
-            <section className="border-b border-ink-900 pb-27.5">
+            <section className="border-b border-ink-900 pb-15">
                 <h1 className="mt-3 text-5xl font-bold leading-[1.3] text-ink-900">게시판</h1>
             </section>
 
