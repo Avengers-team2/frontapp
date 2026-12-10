@@ -6,12 +6,23 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { deleteSavedAnalysesApi, getMySavedAnalysesApi, MY_SAVED_ANALYSES_QUERY_KEY } from "../_lib/myAnalysis.api";
+import { deleteSavedAnalysesApi, getMySavedAnalysesApi, MY_SAVED_ANALYSES_QUERY_KEY, type MySavedAnalysisItem } from "../_lib/myAnalysis.api";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 import MyPageListHeader from "./MyPageListHeader";
 import MyPageToast from "./MyPageToast";
 import SelectAllBar from "./SelectAllBar";
 import useToast from "./useToast";
+
+// 결과 화면 주소. 결과 화면은 상권·업종을 쿼리로 받아 지도 점포 마커·검색창 문구를 그린다 (상권 분석 입력 화면과 같은 쿼리)
+function toResultHref(a: MySavedAnalysisItem): string {
+    const query = new URLSearchParams();
+    if (a.trdar_cd) query.set("area", a.trdar_cd);
+    if (a.area_name) query.set("areaName", a.area_name);
+    if (a.industry_name) query.set("industry", a.industry_name);
+    if (a.industry_code) query.set("industryCode", a.industry_code);
+    const qs = query.toString();
+    return `/analysis/result/${a.input_id}${qs ? `?${qs}` : ""}`;
+}
 
 // 내 분석 (저장한 분석 목록) — 결과 보기, 체크해서 여러 건 삭제
 export default function MyAnalysisList() {
@@ -102,9 +113,8 @@ export default function MyAnalysisList() {
                             </label>
                             <div className="flex items-center gap-8">
                                 {/* 결과 화면으로 이동 (기획서 검토의 PDF 다운로드 버튼과 같은 모양) */}
-                                {/* TODO: /analyses/saved 응답에 상권 코드·업종 코드가 생기면 쿼리(area·areaName·industry·industryCode)도 붙이기 → 지금은 지도 점포 마커·경쟁 현황이 비어 보일 수 있음 */}
                                 <Link
-                                    href={`/analysis/result/${analysis.input_id}`}
+                                    href={toResultHref(analysis)}
                                     className="flex h-10 items-center rounded-full border border-line bg-white px-4 text-base font-semibold text-ink-700 shadow-[0px_4px_14px_0px_rgba(11,27,51,0.05)] transition-colors hover:bg-surface"
                                 >
                                     결과 보기
