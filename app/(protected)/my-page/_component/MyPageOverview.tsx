@@ -89,6 +89,7 @@ export default function MyPageOverview() {
     const postsQuery = useQuery({
         queryKey: ["myPostsPreview"],
         queryFn: () => getMyPostsApi(1, PREVIEW_SIZE),
+        staleTime: 0, // 글쓰기는 게시판에서 하므로 들어올 때마다 새로 불러오기
     });
     const posts = postsQuery.data?.data?.items ?? [];
 
@@ -96,6 +97,7 @@ export default function MyPageOverview() {
     const reportsQuery = useQuery({
         queryKey: ["myReportJobsPreview"],
         queryFn: () => getMyReportJobsApi(1, PREVIEW_SIZE),
+        staleTime: 0, // 기획서 검토는 검토 화면에서 하므로 들어올 때마다 새로 불러오기
     });
     const reports = reportsQuery.data?.data?.items ?? [];
 

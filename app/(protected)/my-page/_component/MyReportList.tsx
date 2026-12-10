@@ -55,7 +55,8 @@ export default function MyReportList() {
     const { data, isLoading, error } = useQuery({
         queryKey: ["myReportJobs", page],
         queryFn: () => getMyReportJobsApi(page, PAGE_SIZE),
-        placeholderData: keepPreviousData
+        placeholderData: keepPreviousData,
+        staleTime: 0, // 기획서 검토는 검토 화면에서 하므로 들어올 때마다 새로 불러오기
     });
 
     const pageData = data?.data;

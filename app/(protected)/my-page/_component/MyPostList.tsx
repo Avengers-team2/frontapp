@@ -38,7 +38,8 @@ export default function MyPostList() {
     const { data, isLoading, error } = useQuery({
         queryKey: ["myPosts", page, keyword],
         queryFn: () => getMyPostsApi(page, PAGE_SIZE, keyword || undefined),
-        placeholderData: keepPreviousData
+        placeholderData: keepPreviousData,
+        staleTime: 0, // 글쓰기는 게시판에서 하므로 들어올 때마다 새로 불러오기
     });
 
     const pageData = data?.data;
