@@ -40,6 +40,8 @@ export default function SupportContainer() {
     const lenis = useLenis();
     const lenisRef = useRef(lenis);
     lenisRef.current = lenis;
+    const analysesRef = useRef(analyses);
+    analysesRef.current = analyses;
     const visited = useRef(false);
     const sentinelRef = useRef<HTMLDivElement>(null);
     const queryClient = useQueryClient();
@@ -103,6 +105,37 @@ export default function SupportContainer() {
         window.setTimeout(scrollToCard, 300);
         window.setTimeout(() => setHighlightKey(null), 3500);
     };
+
+    const focusFromNotice = (inputId: number | null, focus: string | null) => {
+        const match = inputId ? analysesRef.current.find((o) => o.inputId === inputId) ?? null : null;
+        if (inputId && !match) return;
+        const unchanged =
+            keyword === "" && scopes.length === 0 && stages.length === 0 && sort === "deadline" &&
+            (selected?.inputId ?? null) === (match?.inputId ?? null) && !loading;
+        if (unchanged) {
+            if (focus) focusProgram(programs, focus);
+            return;
+        }
+        pending.current = { inputId: match?.inputId ?? null, focus };
+        setKeyword("");
+        setScopes([]);
+        setStages([]);
+        setSort("deadline");
+        setSearchKey((k) => k + 1);
+        setSelected(match);
+        setReloadKey((k) => k + 1);
+    };
+    const noticeRef = useRef(focusFromNotice);
+    noticeRef.current = focusFromNotice;
+
+    useEffect(() => {
+        const onNotice = (e: Event) => {
+            const { inputId, focus } = (e as CustomEvent<{ inputId: number | null; focus: string | null }>).detail;
+            noticeRef.current(inputId, focus);
+        };
+        window.addEventListener("support-notice", onNotice);
+        return () => window.removeEventListener("support-notice", onNotice);
+    }, []);
 
     useEffect(() => {
         let cancelled = false;

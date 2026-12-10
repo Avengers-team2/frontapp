@@ -228,10 +228,14 @@ export default function NotificationBell({ variant }: { variant: "dark" | "white
                                         onClick={(e) => {
                                             markRead(item);
                                             setOpen(false);
-                                            // 이미 지원사업 화면이면 주소만 바뀌고 화면이 그대로라, 새로 불러와서 해당 공고로 이동시킨다
+                                            // 이미 지원사업 화면이면 주소만 바뀌고 화면이 그대로라, 새로고침 없이 화면에 해당 공고로 이동하라고 알린다
                                             if (item.kind === "SUPPORT_NEW" && window.location.pathname === "/support") {
                                                 e.preventDefault();
-                                                window.location.assign(hrefOf(item));
+                                                window.dispatchEvent(
+                                                    new CustomEvent("support-notice", {
+                                                        detail: { inputId: item.postId, focus: item.postTitle },
+                                                    }),
+                                                );
                                             }
                                         }}
                                         className="notif-row flex items-center gap-3 py-2.5 pl-4 pr-10 hover:bg-surface"
