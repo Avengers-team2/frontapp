@@ -8,7 +8,7 @@ type Props = {
 const CHECKLIST = [
     { title: "사업 아이템 및 차별성", desc: "무엇을 팔고, 경쟁 업체와 무엇이 다른지" },
     { title: "시장성 및 고객 분석", desc: "주요 고객, 상권 특징, 직접 조사한 수요 근거" },
-    { title: "사업 모델 및 수익성", desc: "객단가 × 하루 고객 × 영업일 = 월 매출, 운영 비용 표" },
+    { title: "사업 모델 및 수익성", desc: "객단가 × 하루 고객 × 영업일 = 월 매출,\n운영 비용 표" },
     { title: "마케팅 전략", desc: "시기별 홍보 방법과 예산, 숫자로 된 목표" },
     { title: "운영 및 실행 계획", desc: "영업시간, 인력, 오픈까지의 일정" },
     { title: "위험 관리", desc: "생길 수 있는 위험과 대비책" },
@@ -50,7 +50,7 @@ export default function PlanGuideModal({ onClose }: Props) {
                             </span>
                             <div>
                                 <p className="text-[14px] font-semibold leading-[1.5] text-[#111]">{item.title}</p>
-                                <p className="mt-[2px] text-[13px] leading-[1.5] text-[#6b6b6b]">{item.desc}</p>
+                                <p className="mt-[2px] text-[13px] leading-[1.5] whitespace-pre-line text-[#6b6b6b]">{item.desc}</p>
                             </div>
                         </li>
                     ))}
