@@ -111,13 +111,16 @@ export default function FinanceCheckList({ checks, fixes = [], notices = [], emp
                     </svg>
                     <div className="text-[15px] leading-[24px] text-[#0b5e55]">
                         <p>이미지에서 읽은 숫자는 실제와 다를 수 있어요. 원본 기획서와 한 번 더 비교해 확인해 주세요.</p>
-                        <button
-                            type="button"
-                            onClick={onOpenOriginal}
-                            className="mt-[8px] h-[36px] px-[16px] rounded-full border border-[#2bb3a3] bg-white text-[14px] font-semibold text-[#0b5e55] cursor-pointer transition-colors hover:bg-[#e6f6f3]"
-                        >
-                            원본 기획서 보기
-                        </button>
+                        {/* 확인할 항목이 있으면 아래 버튼 하나로 안내한다 (같은 동작의 버튼 중복 방지) */}
+                        {needCount === 0 && (
+                            <button
+                                type="button"
+                                onClick={onOpenOriginal}
+                                className="mt-[8px] h-[36px] px-[16px] rounded-full border border-[#2bb3a3] bg-white text-[14px] font-semibold text-[#0b5e55] cursor-pointer transition-colors hover:bg-[#e6f6f3]"
+                            >
+                                원본 기획서 보기
+                            </button>
+                        )}
                     </div>
                 </div>
             )}
