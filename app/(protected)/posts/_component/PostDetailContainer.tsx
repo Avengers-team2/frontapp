@@ -136,9 +136,9 @@ export default function PostDetailContainer({params}: PostDetailContainerProps) 
         <main className="mx-auto w-[90%] max-w-360 pb-50 pt-20">
             <MyPageToast message={toastMessage} compact />
 
-            <Link href="/posts" className="mt-20 ml-12 inline-block whitespace-pre text-base font-medium text-ink-500">{"←  목록으로"}</Link>
+            <Link href="/posts" className="mt-7 ml-12 inline-block whitespace-pre text-base font-medium text-ink-500">{"←  목록으로"}</Link>
 
-            <article className="mt-10 px-10.5">
+            <article className="px-10.5">
                 <PostDetailHeader
                     post={post}
                     isOwner={isOwner}
