@@ -231,7 +231,7 @@ export default function SupportContainer() {
                     <AnalysisFilter options={analyses} selected={selected} onChange={setSelected} />
                 </div>
 
-                <section aria-live="polite" className="mt-30">
+                <section aria-live="polite" className="mt-14">
                     {loading ? (
                         <p className="py-20 text-center text-[19px] text-ink-400">지원사업을 불러오는 중입니다…</p>
                     ) : error ? (
