@@ -207,7 +207,8 @@ export async function uploadReportFile(file: File): Promise<ReportJob> {
 
 // 2. 검토 시작 (PENDING → FILE_CHECK)
 // analysisId가 있을 때만 백엔드가 지역·업종 불일치를 확인한다 (불일치면 MismatchError, force: true면 건너뜀)
-export type StartedReportJob = ReportJob & { areaNotices: string[] };
+// reused: 같은 파일·같은 상권으로 끝난 검토가 있어 그 결과를 그대로 받은 경우 (id는 그 검토 번호)
+export type StartedReportJob = ReportJob & { areaNotices: string[]; reused: boolean };
 
 export async function startReportJob(
     id: number,
@@ -223,7 +224,7 @@ export async function startReportJob(
         timeoutMs: TIMEOUT_START,
     });
     const notices = d?.areaNotices ?? d?.area_notices;
-    return { ...toJob(d), areaNotices: Array.isArray(notices) ? notices : [] };
+    return { ...toJob(d), areaNotices: Array.isArray(notices) ? notices : [], reused: Boolean(d?.reused) };
 }
 
 // 연결할 상권 분석의 비교 가능 여부 (GET /reports/analyses)
