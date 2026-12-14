@@ -6,6 +6,7 @@ import Loading from "@/components/common/Loading";
 import { ReportJobStatus } from "@/types/report";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import Pagination from "../../posts/_component/Pagination";
 import DeleteConfirmModal from "./DeleteConfirmModal";
@@ -179,6 +180,13 @@ export default function MyReportList() {
                                     </label>
                                     <div className="flex items-center gap-8">
                                         {report.reportJobStatus === "COMPLETED" && (
+                                            <div className="flex items-center gap-2">
+                                            <Link
+                                                href={`/report-job/result?job=${report.reportJobId}`}
+                                                className="flex h-10 items-center rounded-full border border-line bg-white px-4 text-base font-semibold text-ink-700 shadow-[0px_4px_14px_0px_rgba(11,27,51,0.05)]"
+                                            >
+                                                결과 보기
+                                            </Link>
                                             <button
                                                 type="button"
                                                 onClick={() => handleDownloadClick(report.reportJobId)}
@@ -187,6 +195,7 @@ export default function MyReportList() {
                                             >
                                                 {downloadingId === report.reportJobId ? "준비 중..." : "PDF 다운로드"}
                                             </button>
+                                            </div>
                                         )}
                                         {/* 날짜 ↔ 휴지통 간격은 내 분석 목록과 같게 (gap-4) */}
                                         <div className="flex items-center gap-4">

@@ -383,6 +383,12 @@ export default function ReportJob({ resumeJobId }: Props) {
         setStarting(true);
         try {
             const started = await startReportJob(job.id, linkEnabled && !withoutLink ? linkedId : null, force);
+            // 이미 검토한 파일(같은 상권 연결)이면 분석 팝업 없이 저장된 결과로 바로 이동 (방금 올린 요청은 서버가 지움)
+            if (started.reused) {
+                resetPage();
+                router.push(`/report-job/result?job=${started.id}`);
+                return;
+            }
             saveAreaNotices(job.id, started.areaNotices);
             saveActiveJob(job.id);
             setStarting(false);
